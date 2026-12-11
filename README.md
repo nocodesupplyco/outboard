@@ -3,8 +3,6 @@
   <img src="./.github/outboard-logotype.svg" alt="Outboard" width="220">
 </picture>
 
-# Outboard
-
 Edit your own site from your phone, through your own repository.
 
 Outboard bolts onto a site you already have. Your team signs in on the
