@@ -1,0 +1,72 @@
+{
+  "$schema": "corpus/global/v0.1",
+  "columns": [
+    {
+      "links": [
+        {
+          "label": "Meridian",
+          "target": "page.home"
+        },
+        {
+          "label": "Product",
+          "target": "page.product"
+        },
+        {
+          "label": "Pricing",
+          "target": "page.pricing"
+        },
+        {
+          "label": "About Meridian",
+          "target": "page.about"
+        },
+        {
+          "label": "Blog",
+          "target": "page.blog"
+        },
+        {
+          "label": "Resources & Guides",
+          "target": "page.resources"
+        }
+      ]
+    },
+    {
+      "links": [
+        {
+          "label": "Talk to sales",
+          "target": "page.contact"
+        },
+        {
+          "label": "Scratch",
+          "target": "page.scratch"
+        },
+        {
+          "label": "Start free",
+          "target": "page.signup"
+        }
+      ]
+    },
+    {
+      "links": [
+        {
+          "label": "Outboard on GitHub",
+          "target": "https://github.com/nocodesupplyco/outboard"
+        },
+        {
+          "label": "Mast framework",
+          "target": "https://github.com/nocodesupplyco/mast"
+        },
+        {
+          "label": "Outboard spec",
+          "target": "https://github.com/nocodesupplyco/outboard/blob/main/docs/outboard/contracts.md"
+        }
+      ]
+    }
+  ],
+  "social": [
+    {
+      "label": "GitHub",
+      "icon": "github-logo",
+      "target": "https://github.com/nocodesupplyco/outboard"
+    }
+  ]
+}

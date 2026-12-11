@@ -1,0 +1,16 @@
+/* Banner's look (themes): square corners, tighter type, everything in its own words. The
+   bar is the release's tint; an open panel is one flat sheet of paper, its head and its
+   rows ruled off, times in mono capitals, the message box an outlined square. */
+.dock--bar { font-size: 12px; letter-spacing: 0; }
+.dock--bar .dock__rel { font-weight: 600; color: var(--ink); }
+.dock--bar .pill__btn--labelled, .dock--bar .pill__view, .pill__segbtn { font-weight: 500; }
+.dock--bar .state { border-radius: var(--r); background: var(--paper); }
+:is(.sb--bar, .sb--sheet-bar) .sb__head { border-bottom: 1px solid var(--rule-c); min-height: calc(var(--h) + var(--uf) * 4); padding-bottom: calc(var(--uf) * 2); }
+:is(.sb--bar, .sb--sheet-bar) .sb__title { font-weight: 600; }
+:is(.sb--bar, .sb--sheet-bar) .sb__list { padding-left: 0; padding-right: 0; }
+:is(.sb--bar, .sb--sheet-bar) .sb__list > .card { border-radius: 0; border-bottom: 1px solid var(--rule-c); padding-left: calc(var(--ui) * 4.5); padding-right: calc(var(--ui) * 4.5); }
+:is(.sb--bar, .sb--sheet-bar) .item { border-radius: 0; }
+.icon-btn--resolved, .sb__headtools .btn { border-radius: var(--r); }
+.composer__card { border-radius: var(--r); box-shadow: 0 0 0 1px var(--ink); }
+.send { border-radius: var(--r); }
+.avatar, .face { letter-spacing: 0; }

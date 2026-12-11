@@ -1,0 +1,41 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      # pnpm version comes from package.json's packageManager field —
+      # pinning it here too makes action-setup error out on the mismatch.
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install
+        run: pnpm install --frozen-lockfile
+
+      - name: Build
+        run: pnpm build
+
+      - name: Typecheck
+        run: pnpm typecheck
+
+      - name: Test
+        run: pnpm test
+
+      # Outboard as npm would install it: its internal packages vendored, nothing
+      # left that only this workspace can resolve.
+      - name: Stage the Outboard package
+        run: pnpm --filter @nocodesupplyco/outboard run pack:npm --no-tarball
+
+      - name: Validate fixture corpus
+        run: node packages/data/validator/dist/cli.js validate fixtures/corpus

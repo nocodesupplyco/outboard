@@ -1,0 +1,11 @@
+{
+  "$schema": "corpus/voice/v0.1",
+  "id": "voice.web.enterprise",
+  "register": "professional-direct",
+  "readingLevel": { "target": "grade-10" },
+  "terminology": {
+    "prefer": { "customers": "organizations", "users": "members" }
+  },
+  "banned": ["revolutionary", "game-changing", "synergy", "world-class"],
+  "sentenceLength": { "maxAvg": 22 }
+}

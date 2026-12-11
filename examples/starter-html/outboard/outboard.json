@@ -1,0 +1,21 @@
+{
+  "$schema": "outboard/v0.1",
+  "site": {
+    "name": "Outboard starter",
+    "url": "http://localhost:4410"
+  },
+  "agents": [
+    {
+      "id": "claude",
+      "name": "Claude",
+      "context": "You edit a one-page plain HTML site: index.html and styles.css, with no build step. Change the HTML directly and keep the hand-written CSS tidy.",
+      "skills": []
+    }
+  ],
+  "roles": {
+    "admin": { "label": "Admin" },
+    "editor": { "label": "Editor" },
+    "commenter": { "label": "Commenter" }
+  },
+  "tags": ["copy", "design", "bug"]
+}

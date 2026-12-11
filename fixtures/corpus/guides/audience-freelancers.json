@@ -1,0 +1,10 @@
+{
+  "$schema": "corpus/guide/v0.1",
+  "id": "guide.audience-freelancers",
+  "kind": "audience",
+  "title": "Freelancers & agencies",
+  "summary": "Solo operators and small agencies who run client work end to end and buy on time-to-value.",
+  "body": "Freelancers and small agencies run the whole client relationship themselves: scoping, delivery, invoicing, and the follow-up. They evaluate tools alone, usually in an evening, and churn fast when setup drags.\n\nWhat wins them: a working result inside the first session, pricing that reads in one glance, and proof from people who look like them (other independents, not enterprise logos).\n\nWhat loses them: procurement language, seat minimums, and any feature gated behind \"talk to sales\".",
+  "relates": ["seg.freelancer", "page.pricing"],
+  "guidance": "Lead with time-to-value and self-serve; keep enterprise proof points out of the first screen for this audience."
+}

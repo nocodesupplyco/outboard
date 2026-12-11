@@ -1,0 +1,24 @@
+{
+  "name": "outboard-next-starter",
+  "version": "0.0.0",
+  "private": true,
+  "description": "A one-page Next.js site with Outboard on it: the page says how to get started, and is the first thing to edit",
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "dev": "next dev --port 4600",
+    "build": "next build"
+  },
+  "dependencies": {
+    "@nocodesupplyco/outboard": "workspace:*",
+    "next": "^16.0.0",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0"
+  },
+  "devDependencies": {
+    "@types/node": "^26.2.0",
+    "@types/react": "^19.0.0",
+    "@types/react-dom": "^19.0.0",
+    "typescript": "^7.0.2"
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "$schema": "corpus/guide/v0.1",
+  "id": "guide.audience-enterprise",
+  "kind": "audience",
+  "title": "Enterprise buyers",
+  "summary": "Platform and ops leaders buying for many teams, accountable for security, compliance, and rollout.",
+  "body": "The enterprise buyer is rarely the daily user. They are accountable to security review, procurement, and a rollout plan across teams that did not choose the tool.\n\nWhat wins them: SSO/SCIM and audit logging stated plainly, an SLA with a number on it, a named human to call, and evidence of other organizations at their scale.\n\nWhat loses them: pricing that hides the enterprise tier, and claims without provenance — this buyer forwards pages to reviewers who check.",
+  "relates": ["seg.enterprise", "page.pricing", "page.contact"],
+  "guidance": "State compliance capabilities as facts with claims behind them; route this audience to a human early."
+}

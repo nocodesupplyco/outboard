@@ -1,0 +1,92 @@
+name: Publish
+
+# Publishes @nocodesupplyco/outboard to npm when a version tag is pushed.
+#
+# No token is stored: npm trusts this workflow by name (trusted publishing,
+# OIDC). On npmjs.com, the package's Settings › Trusted publisher names this
+# repository and this file, `publish.yml`, with "npm publish" allowed. Because
+# the repository and the package are public, npm attaches provenance itself.
+#
+# A release is: set the version in packages/outboard/package.json and
+# packages/outboard/src/server/version.ts, merge to main, then push the tag
+# `v<version>`. A version with a hyphen (0.2.0-beta.1) goes out under the
+# `next` dist-tag; any other becomes `latest`.
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+  id-token: write # npm's trusted publishing asks GitHub for an OIDC token
+
+concurrency:
+  group: publish
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest # trusted publishing needs a GitHub-hosted runner
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+
+      # Trusted publishing needs Node 22.14 or later and npm 11.5.1 or later.
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+          registry-url: https://registry.npmjs.org
+
+      - name: A current npm
+        run: npm install -g npm@latest && npm --version
+
+      - name: The tag is the package's version
+        run: |
+          version=$(node -p "require('./packages/outboard/package.json').version")
+          if [ "v$version" != "$GITHUB_REF_NAME" ]; then
+            echo "::error::The tag is $GITHUB_REF_NAME, but packages/outboard/package.json says $version."
+            exit 1
+          fi
+          if [ "$version" = "0.0.0" ]; then
+            echo "::error::Set the version before tagging."
+            exit 1
+          fi
+
+      - name: Install
+        run: pnpm install --frozen-lockfile
+
+      - name: Build
+        run: pnpm build
+
+      - name: Test
+        run: pnpm test
+
+      # Outboard as npm installs it: its internal packages vendored inside it.
+      - name: Stage the package
+        run: pnpm --filter @nocodesupplyco/outboard run pack:npm --no-tarball
+
+      - name: The staged package is publishable
+        working-directory: packages/outboard/.pack
+        run: |
+          node -e '
+            const p = require("./package.json");
+            const bad = [];
+            if (p.private) bad.push("it is still \"private\"");
+            if (JSON.stringify(p).includes("workspace:")) bad.push("a workspace: range is left");
+            if (p.publishConfig?.access !== "public") bad.push("publishConfig.access is not \"public\"");
+            if (!/github\.com\/nocodesupplyco\/outboard(\.git)?$/.test(p.repository?.url ?? "")) bad.push("repository.url is not this repository (provenance needs it)");
+            if (bad.length) { console.error("Not publishable: " + bad.join("; ") + "."); process.exit(1); }
+          '
+          npm pack --dry-run
+
+      - name: Publish
+        working-directory: packages/outboard/.pack
+        run: |
+          version=$(node -p "require('./package.json').version")
+          case "$version" in
+            *-*) tag=next ;;
+            *) tag=latest ;;
+          esac
+          npm publish --access public --tag "$tag"

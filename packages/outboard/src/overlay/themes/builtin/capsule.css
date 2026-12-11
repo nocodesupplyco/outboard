@@ -1,0 +1,45 @@
+/* Capsule's look (themes): dark islands, every one a full round, with no lines between
+   their parts. The release is its dot and its name; the mode a light pill with its arrow
+   in a dark circle; an open panel one dark shape, its messages on cards of their own. */
+.dock { background: var(--paper); border-color: transparent; }
+.dock--island { border-radius: 999px; padding: 5px; }
+.dock--island > .dock__card, .dock--capsule > .dock__card { border-radius: 999px; background: none; box-shadow: none; }
+.dock--island-release { padding: 5px 8px; }
+.dock--island-release .dock__rel { border-radius: 999px; padding: 0 calc(var(--uf) * 3); color: var(--ink); }
+.dock--island .pill, .dock--capsule .pill { padding: 0; }
+/* The mode: a light pill, wide enough to be the middle of the window. */
+.pill__group { border-radius: 999px; background: color-mix(in oklab, var(--ink) 12%, transparent); }
+.pill__group.is-on { background: var(--ink); box-shadow: none; }
+.pill__group.is-on .pill__mode { color: var(--paper); }
+.pill__mode { border-radius: 999px; }
+.dock--island-mode .pill__mode { min-width: 132px; justify-content: center; }
+.lay-islands .pill__chev { background: var(--paper); color: var(--ink); margin-right: 2px; }
+.lay-islands .pill__group.is-on .pill__chev { background: var(--paper); color: var(--ink); }
+.lay-islands .pill__chev:hover, .lay-islands .pill__chev[aria-expanded="true"] { background: color-mix(in oklab, var(--paper) 80%, var(--ink)); color: var(--ink); }
+.pill__btn, .pill__view { border-radius: 999px; }
+.pill__btn.is-active, .pill__view.is-active, .pill__view[aria-expanded="true"] { background: color-mix(in oklab, var(--ink) 14%, transparent); }
+.pill__sep { background: color-mix(in oklab, var(--ink) 16%, transparent); }
+/* The open panel: one dark shape with generous corners; the tools along its foot under a hairline. */
+.sb--islands, .sb--sheet-islands { border-radius: 24px; padding: 6px; gap: 0; }
+.sb--sheet-islands { padding-top: calc(var(--u) * 4); }
+:is(.sb--islands, .sb--sheet-islands) > .dock__card { background: none; box-shadow: none; border-radius: 18px; }
+:is(.sb--islands, .sb--sheet-islands) .dock__panel { border-bottom: 0; }
+:is(.sb--islands, .sb--sheet-islands) .dock__card > .pill { margin: 6px 0 0; padding: 6px 2px 2px; border-top: 1px solid var(--rule-c); }
+.sb__head { min-height: calc(var(--h) + var(--uf) * 5); padding-left: calc(var(--uf) * 5); }
+.sb__title { font-size: calc(var(--t) + 4px); font-weight: 600; letter-spacing: -0.01em; }
+.sb__headtools .icon-btn { border-radius: 50%; background: color-mix(in oklab, var(--ink) 9%, transparent); }
+/* Messages and rows: each on a card of its own, a shade up from the island. */
+.sb__list > .card { background: color-mix(in oklab, var(--ink) 6%, transparent); border-radius: 14px; margin: 0 0 6px; }
+.sb__list > .card.is-selected, .sb__list > .card:active { background: color-mix(in oklab, var(--ink) 11%, transparent); }
+/* The message box: a light pill, its send a dark circle. */
+.composer__card { background: var(--ink); color: var(--paper); border-radius: 20px; box-shadow: none; --faint: color-mix(in oklab, var(--paper) 55%, var(--ink)); --muted: color-mix(in oklab, var(--paper) 70%, var(--ink)); }
+.composer__card:focus-within { box-shadow: 0 0 0 2px color-mix(in oklab, var(--rel) 70%, transparent); }
+.composer__card .mfield__input { color: var(--paper); caret-color: var(--paper); }
+.composer__card .mfield__input::placeholder { color: color-mix(in oklab, var(--paper) 55%, var(--ink)); }
+.composer__card .icon-btn { color: color-mix(in oklab, var(--paper) 75%, var(--ink)); border-radius: 50%; }
+.send { border-radius: 50%; width: var(--hs); background: var(--paper); color: var(--ink); box-shadow: none; }
+.send:disabled { background: color-mix(in oklab, var(--paper) 18%, transparent); color: color-mix(in oklab, var(--paper) 50%, var(--ink)); }
+/* A phone's pill: a little taller, the initials and the mode filling its height. */
+.app.is-compact .dock--capsule { padding: 5px; gap: 4px; box-shadow: var(--hud-shadow); }
+.app.is-compact .dock--capsule .pill { gap: 4px; }
+.app.is-compact .sb--sheet-islands .pill__mode { padding-left: calc(var(--uf) * 2); }

@@ -1,0 +1,9 @@
+{
+  "$schema": "corpus/global/v0.1",
+  "copyright": "© Fieldnote, Inc.",
+  "tagline": "Trusted by @claim.teams-4k teams.",
+  "links": [
+    { "label": "Pricing", "href": "/pricing" },
+    { "label": "Blog", "href": "/blog" }
+  ]
+}

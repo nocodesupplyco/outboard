@@ -1,0 +1,2182 @@
+/* Inlined into the overlay's shadow root by esbuild (loader: text). The dock's
+   design system (design-brief §1): Geist with Geist Mono for
+   small details, three sizes of type, a 3px unit, small nested corners, and
+   layered depth — controls lifted (a hairline, a 1px
+   shadow), tracks flat, shells holding white cards. On :host because :root
+   matches nothing in a shadow tree. Every token this sheet reads is computed
+   from ten base tokens in server/theme.ts, which the overlay puts
+   ahead of this sheet: `all: initial` doesn't reset custom properties. */
+
+:host {
+  all: initial;
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+
+  /* 450 is the lightest sans anywhere; secondary lines 500, labels 550; the mono stays at its regular 400. */
+  font: 450 var(--t)/var(--lh) var(--font-sans);
+  letter-spacing: -0.005em;
+  color: var(--ink);
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Touch: no sizes of its own. The overlay draws this same design at
+   1.25 (scale.ts › TOUCH multiplies every length below), so a phone shows the
+   desktop dock's proportions — 12px type at 15pt, a 28px control at 35pt —
+   and each small control's hit region reaches 44pt (`35.2px` here, before the
+   scale), invisibly above and below it (the end of this sheet). */
+@media (pointer: coarse) {
+  :host { --pin-hit: 6.6px; }
+}
+
+/* ------------------------------------------------------------ reset */
+*, *::before, *::after { box-sizing: border-box; }
+.root, .layer { font: inherit; color: inherit; }
+button, input, select, textarea { font: inherit; color: inherit; margin: 0; letter-spacing: inherit; }
+button { background: none; border: 0; padding: 0; cursor: pointer; -webkit-tap-highlight-color: transparent; text-align: inherit; }
+button:disabled { cursor: default; }
+a { color: inherit; text-decoration: none; }
+p, h1, h2, h3, dl, dd, figure, blockquote { margin: 0; }
+h1, h2, h3 { font-size: inherit; font-weight: inherit; }
+ul, ol { margin: 0; padding: 0; list-style: none; }
+img { display: block; max-width: 100%; }
+/* Icons draw on Lucide's inner 22 units (ui/icons.tsx): a stroke on the grid's edge, as
+   Chat's bubble's right side, would be shaved by the box, so it may draw past it. */
+svg { flex: none; display: block; overflow: visible; }
+code { font: inherit; }
+b, strong { font-weight: var(--wt); }
+:focus { outline: none; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.sr-only { position: absolute !important; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+
+/* Mono is detail type: always uppercase, a little tracked. */
+.mono { font-family: var(--font-mono); font-weight: 400; font-size: var(--tm); line-height: var(--lhm); letter-spacing: 0.04em; text-transform: uppercase; font-variant-numeric: tabular-nums; }
+
+/* ------------------------------------------------------------ controls */
+/* Outlined: a hairline and no shadow; a filled button takes --raise-fill. */
+.btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: calc(var(--u) * 1.5);
+  height: var(--h); padding: 0 calc(var(--ui) * 3); border-radius: var(--r);
+  border: 1px solid var(--edge-control); background: var(--paper); color: var(--ink);
+  font-weight: var(--wt); white-space: nowrap; transition: background var(--motion-micro), border-color var(--motion-micro);
+}
+@media (hover: hover) { .btn:hover:not(:disabled) { background: var(--hud-active); } }
+.btn:disabled { opacity: 0.45; }
+.btn--primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); box-shadow: var(--raise-fill); }
+.btn--primary:hover:not(:disabled) { background: var(--accent); opacity: 0.88; }
+.btn--danger { background: var(--danger); color: var(--danger-ink); border-color: var(--danger); box-shadow: var(--raise-fill); }
+.btn--danger:hover:not(:disabled) { background: var(--danger); opacity: 0.88; }
+.btn--sm { height: var(--hs); padding: 0 calc(var(--ui) * 2.5); }
+/* Mini: a text action a step below the words around it, as in a panel's head beside its title — chip height, the small type, its hit region reaching out like an icon button's. */
+.btn--mini { position: relative; height: var(--chip); padding: 0 calc(var(--ui) * 2); font-size: var(--ts); line-height: var(--lhs); }
+.btn--mini::after { content: ""; position: absolute; inset: -4px -2px; }
+/* Every text button keeps its hairline: words alone read as a title, not a control. */
+.btn[aria-pressed="true"] { color: var(--ok); border-color: transparent; background: transparent; }
+
+.icon-btn {
+  position: relative; display: inline-grid; place-items: center; flex: none;
+  width: var(--hs); height: var(--hs); border-radius: var(--rin);
+  color: var(--muted); transition: background var(--motion-micro), color var(--motion-micro);
+}
+.icon-btn:hover:not(:disabled), .icon-btn[aria-expanded="true"] { background: var(--hud-active); color: var(--ink); }
+.icon-btn.is-on { background: var(--hud-active); color: var(--ink); }
+/* The chat's resolved check: on, it is a resolved card's check, a green disc with its check in the green's ink and no ring, so the list it shows can't be mistaken for Open; hover and press don't change it. */
+.icon-btn--resolved.is-on, .icon-btn--resolved.is-on:hover:not(:disabled) { background: none; color: var(--ok); }
+.icon-btn--resolved.is-on svg circle { fill: var(--ok); stroke: var(--ok); }
+.icon-btn--resolved.is-on svg path { stroke: var(--ok-ink); }
+/* Extend a small desktop control's hit region toward 44 where there is room (buttons.md). */
+.icon-btn::after { content: ""; position: absolute; inset: -4px; }
+
+/* Resolve: a check in a circle button, always top right; filled green once resolved. */
+.resolve {
+  position: relative; display: inline-grid; place-items: center; flex: none;
+  width: calc(var(--hs) - 2px); height: calc(var(--hs) - 2px); border-radius: 50%;
+  border: 1px solid color-mix(in oklab, var(--muted) 32%, transparent); color: var(--muted); background: var(--paper);
+  transition: background var(--motion-micro), color var(--motion-micro), border-color var(--motion-micro);
+}
+.resolve::after { content: ""; position: absolute; inset: -5px; border-radius: 50%; }
+@media (hover: hover) { .resolve:hover { border-color: var(--ok); color: var(--ok); background: var(--ok-soft); } }
+.resolve.is-on { background: var(--ok); border-color: var(--ok); color: var(--ok-ink); box-shadow: var(--raise-fill); }
+@media (pointer: coarse) { .resolve::after { inset: -7px; } }
+
+/* Fields are flat: a hairline, no inner shadow. */
+.input {
+  width: 100%; height: var(--h); padding: 0 calc(var(--ui) * 3); border-radius: var(--r);
+  border: 1px solid var(--edge-control); background: var(--field); color: var(--ink);
+}
+.input::placeholder, textarea::placeholder { color: var(--faint); opacity: 1; }
+.input:focus-visible, .mfield__input:focus-visible { outline: 2px solid var(--accent); outline-offset: 0; border-color: transparent; }
+/* A field under 16pt makes Safari zoom the page: 12.8px here is 16pt at the touch scale. */
+@media (pointer: coarse) { .input, .mfield__input, .search__input, .tokens__input { font-size: max(12.8px, var(--t)); } }
+
+.avatar {
+  display: inline-grid; place-items: center; flex: none; width: var(--av); height: var(--av); border-radius: 50%;
+  font-size: var(--ts); font-weight: var(--wt); line-height: 1;
+}
+.avatar--sm { width: 20px; height: 20px; font-size: 9px; }
+/* A task's face: a checklist on the quiet surface, apart from any person's or agent's colour. */
+.avatar--task { background: var(--surface); color: var(--muted); box-shadow: inset 0 0 0 1px var(--edge-control); }
+/* A picture: cropped to the circle inside a 1px border in the dividers' colour, drawn as
+   the box's own edge so it reads crisp and whole; initials and beings are fills and keep theirs. */
+.avatar--pic { object-fit: cover; background: var(--surface); border: 1px solid var(--rule-c); }
+/* A thread's author with its number: a page comment's number sits in a small pin at the
+   face's lower right, the tool badge's size, drawn as the page's pin is (its corner square, its
+   release's tones), so it reads as that pin, not as a count; resolved, the same
+   tones in gray. A message has no pin, so its face stands alone. The ring is what's behind the card. */
+.face { position: relative; display: inline-grid; flex: none; width: var(--av); height: var(--av); --behind: var(--paper); }
+.face__n {
+  --bh: 14px; --bt: 8.5px;
+  position: absolute; left: calc(100% - var(--bh) + 4px); top: calc(100% - var(--bh) + 4px);
+  min-width: var(--bh); height: var(--bh); padding: 0 2.5px; border-radius: calc(var(--bh) / 2) calc(var(--bh) / 2) calc(var(--bh) / 2) 2px;
+  background: color-mix(in oklab, var(--rel) 55%, var(--ink)); color: color-mix(in oklab, var(--rel) 13%, var(--paper));
+  box-shadow: 0 0 0 1.5px var(--behind);
+  font: 500 var(--bt)/var(--bh) var(--font-mono); letter-spacing: -0.02em; text-align: center; font-variant-numeric: tabular-nums;
+  transition: box-shadow var(--motion-micro);
+}
+.face.is-resolved { --rel: var(--rel-gray); }
+.card.is-selected .face, .card:active .face { --behind: var(--surface); }
+@media (hover: hover) { .card:hover .face { --behind: var(--surface); } }
+
+.tag {
+  display: inline-flex; align-items: center; height: calc(var(--chip) - 2px); padding: 0 calc(var(--ui) * 2); border-radius: var(--rin);
+  background: var(--surface); color: var(--muted); box-shadow: inset 0 0 0 1px var(--edge); white-space: nowrap;
+}
+
+/* One scrollbar for everything that scrolls: a thin warm thumb inset
+   from its edge, no track, darker under the pointer. Firefox draws the
+   standard properties; WebKit and Blink the pseudo-elements (Blink skips them
+   once scrollbar-color is set, so that stays Firefox-only). */
+@supports not selector(::-webkit-scrollbar) {
+  :host *, :host { scrollbar-width: thin; scrollbar-color: var(--scroll) transparent; }
+}
+::-webkit-scrollbar { width: 10px; height: 10px; background: transparent; }
+::-webkit-scrollbar-track, ::-webkit-scrollbar-corner { background: transparent; }
+::-webkit-scrollbar-thumb { background: var(--scroll); background-clip: padding-box; border: 3px solid transparent; border-radius: 999px; min-height: 32px; }
+::-webkit-scrollbar-thumb:hover { background-color: var(--scroll-hover); }
+::-webkit-scrollbar-button { display: none; }
+/* A posted mention's chip keeps clear of the words and mentions beside it:
+   a unit of padding inside, two pixels outside, so the typed
+   space between them always shows; a pixel above and below, so chips on
+   stacked lines stay apart. */
+.mention { font-weight: var(--wt); color: var(--ink); background: var(--mention); border-radius: 3px; padding: 1px var(--ui); margin: 0 2px; -webkit-box-decoration-break: clone; box-decoration-break: clone; }
+
+.status { display: inline-flex; align-items: center; gap: calc(var(--u) * 1.5); font-size: var(--ts); font-weight: var(--wts); line-height: var(--lhs); color: var(--muted); }
+/* An agent's clock while it works: figures that don't shift as they count. */
+.status__dot { width: 6px; height: 6px; border-radius: 50%; background: var(--faint); flex: none; display: inline-block; }
+.status--working .status__dot { background: var(--warn); animation: breathe 1.4s ease-in-out infinite; }
+.status--question .status__dot { background: var(--warn); }
+.status--done .status__dot { background: var(--ok); }
+.status--orphan .status__dot { background: var(--faint); }
+.status--reading .status__dot { background: var(--faint); animation: breathe 1.4s ease-in-out infinite; }
+.status--seen .status__dot { background: var(--faint); }
+@keyframes breathe { 50% { opacity: 0.3; } }
+
+.hint { font-size: var(--ts); font-weight: var(--wts); line-height: var(--lhs); color: var(--faint); }
+.empty { padding: calc(var(--u) * 6) calc(var(--ui) * 5); color: var(--muted); display: grid; gap: calc(var(--u) * 3); justify-items: start; }
+.empty p { max-width: 36ch; }
+.dot { width: 8px; height: 8px; border-radius: 50%; background: var(--rel); flex: none; display: inline-block; }
+
+/* ------------------------------------------------------------ the dock */
+/* One shell, in the release's colour, around the release row, an open panel and the pill. */
+.dock {
+  --dock-pad: calc(var(--uf) + 1px);
+  position: fixed; z-index: calc(var(--z) + 2); display: flex; flex-direction: column; gap: var(--uf); padding: var(--dock-pad);
+  background: color-mix(in oklab, var(--rel) 13%, var(--paper)); color: var(--ink);
+  border: 1px solid color-mix(in oklab, var(--rel) 26%, transparent); border-radius: var(--rtray);
+  box-shadow: var(--hud-shadow);
+}
+/* Closed, the dock is as wide as it is open, so a panel rises straight up out of it,
+   at the left, the centre or the right of the bottom edge. Its width is
+   330 (prefs.ts › FLOAT_WIDTH), or what its side edges were dragged to. */
+.dock--closed { left: 50%; bottom: var(--dock-bottom, var(--safe-bottom)); transform: translateX(-50%); width: var(--float-w, calc(var(--sbw) + var(--dock-pad) * 2 + 22px)); max-width: calc(100vw - 24px); transition: left var(--motion-overlay), translate var(--motion-overlay); }
+.dock--closed.is-left { left: 12px; transform: none; }
+.dock--closed.is-right { left: auto; right: 12px; transform: none; }
+.dock--closed.is-dragging, .sb--floating.is-dragging { box-shadow: 0 20px 60px color-mix(in oklab, var(--shade) 22%, transparent); }
+/* A phone: the closed dock spans the screen inside an 8px gutter, and a
+   panel grows up out of it, the same edges and the same bottom (.sb--sheet). */
+.app.is-compact .dock--closed { left: 8px; right: 8px; transform: none; width: auto; max-width: none; }
+/* Split on a phone: the dock is attached to the bottom edge, edge to edge, its
+   foot padded clear of the home indicator, and a panel grows up out of it (.sb--attached).
+   Square, a line along its top, as a desktop's split column meets the site. */
+.app.is-attached .dock--closed, .sb--sheet.sb--attached {
+  --attach-pad: max(var(--dock-pad), env(safe-area-inset-bottom, 0px));
+  left: 0; right: 0; bottom: 0; border-width: 1px 0 0; border-radius: 0; padding-bottom: var(--attach-pad);
+}
+/* Closed, the page ends above it (app.tsx: the room it keeps), so nothing to lift it off. */
+.app.is-attached .dock--closed { box-shadow: none; }
+
+/* The release row: the release in one corner and Publish in the other, each flush
+   with the card below, so the selector's hover and open fill starts where the card
+   does, as Review's ends where it ends. */
+.dock__head { display: flex; align-items: center; justify-content: space-between; gap: calc(var(--uf) * 3); min-height: var(--row); flex: none; }
+/* Twice the dock's gap below the release row, and below an open panel above the
+   pill, so the panel sits evenly between its two rows. */
+.dock__head { margin-bottom: var(--uf); }
+.dock__rel {
+  display: inline-flex; align-items: center; gap: calc(var(--uf) * 1.5); min-width: 0; height: var(--row);
+  padding: 0 calc(var(--uf) * 2.5); border-radius: var(--rseg);
+  font-weight: var(--wt); color: color-mix(in oklab, var(--rel) 55%, var(--ink)); white-space: nowrap;
+}
+.dock__rel:hover:not(:disabled), .dock__rel[aria-expanded="true"] { background: color-mix(in oklab, var(--rel) 14%, transparent); }
+.dock__name { overflow: hidden; text-overflow: ellipsis; }
+/* While the session loads the release still reads; only its caret dims, the menu held shut. */
+.dock__rel:disabled svg { opacity: 0.4; }
+/* An open dropdown's caret points up, flipped at once. */
+.dock__rel[aria-expanded="true"] svg, .pill__chev[aria-expanded="true"] svg { transform: rotate(180deg); }
+.dock__end { display: flex; align-items: center; gap: var(--uf); flex: none; }
+/* What just happened: a bar of its own — a lifted paper card,
+   like the panel's — at the top of the dock's shell, above the release row.
+   A mark in a circle leads (green check, red info: the card itself stays the
+   same), and the ✕ at its end sits in a ring of the same size that empties as
+   the time runs out, standing still while the bar is pointed at or focused. */
+.dock__notice {
+  display: flex; align-items: center; gap: calc(var(--uf) * 2.5); min-height: calc(var(--chip) + var(--uf) * 3);
+  padding: calc(var(--uf) * 1.5) calc(var(--uf) * 1.5) calc(var(--uf) * 1.5) calc(var(--uf) * 2);
+  margin-bottom: var(--uf); flex: none; background: var(--paper);
+  /* The dock's width, never its own: the words wrap to it instead of widening it. */
+  width: 0; min-width: 100%; box-sizing: border-box; border-radius: var(--rdock); box-shadow: var(--lift);
+  color: var(--ink); font-weight: var(--wts); text-wrap: pretty; animation: pop var(--motion-micro);
+}
+/* The mark and the ✕'s ring are a chip's size, so the bar stays one trim line. */
+.dock__notice-mark { display: grid; place-items: center; width: var(--chip); height: var(--chip); border-radius: 50%; flex: none; background: var(--ok); color: var(--ok-ink); box-shadow: var(--raise-fill); }
+.dock__notice.is-error .dock__notice-mark { background: var(--danger); color: var(--danger-ink); }
+/* A hint: nothing went through and nothing failed, so no colour says either. */
+.dock__notice.is-info .dock__notice-mark { background: color-mix(in oklab, var(--ink) 10%, var(--paper)); color: var(--ink); }
+/* One line; past it an ellipsis, and a tap opens the message in full and holds its time.
+   Open, the mark and the ✕ stay at the top, beside the first line. */
+.dock__notice-t {
+  flex: 1; min-width: 0;
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 1; line-clamp: 1; overflow: hidden;
+}
+.dock__notice.is-long .dock__notice-t { cursor: pointer; }
+.dock__notice.is-open { align-items: flex-start; }
+.dock__notice.is-open .dock__notice-t { display: block; -webkit-line-clamp: unset; line-clamp: none; padding-top: calc((var(--chip) - var(--lh)) / 2); }
+.dock__notice-end { position: relative; display: grid; place-items: center; width: var(--chip); height: var(--chip); flex: none; }
+.dock__notice-x { width: var(--chip); height: var(--chip); border-radius: 50%; }
+.ring { position: absolute; inset: 0; width: 100%; height: 100%; transform: rotate(-90deg); fill: none; stroke-width: 1.5; pointer-events: none; }
+.ring__track { stroke: color-mix(in oklab, var(--ink) 12%, transparent); }
+.ring__left { stroke: var(--muted); stroke-dasharray: 100; stroke-linecap: round; animation: ring-run var(--life) linear forwards; }
+.dock__notice.is-held .ring__left { animation-play-state: paused; }
+@keyframes ring-run { to { stroke-dashoffset: 100; } }
+/* A publish on its way: the same card, a spinner in the mark's place,
+   the step in words, how far in mono, and a hairline bar along its foot in
+   the release's colour that the card's corners clip. */
+.dock__notice.is-progress { position: relative; overflow: hidden; }
+.dock__notice.is-progress .dock__notice-mark { background: none; box-shadow: none; }
+.dock__notice.is-progress .spinner { width: 14px; height: 14px; border-width: 1.5px; }
+.dock__notice-pct { flex: none; color: var(--muted); font: 400 var(--tm)/var(--lhm) var(--font-mono); letter-spacing: 0.04em; font-variant-numeric: tabular-nums; }
+.dock__notice-bar { position: absolute; left: 0; right: 0; bottom: 0; height: 2px; background: color-mix(in oklab, var(--ink) 8%, transparent); }
+.dock__notice-bar > span { display: block; height: 100%; background: var(--rel); transform-origin: left center; transition: transform 250ms linear; }
+@media (prefers-reduced-motion: reduce) { .dock__notice-bar > span { transition: none; } }
+/* Where you are: Live until the release changes something, Draft once it has, Building while it builds. */
+.state {
+  display: inline-flex; align-items: center; gap: calc(var(--u) * 1.5); height: var(--row); padding: 0 calc(var(--ui) * 2.25);
+  border-radius: var(--rseg); color: color-mix(in oklab, var(--rel) 55%, var(--ink)); background: color-mix(in oklab, var(--rel) 10%, var(--paper));
+  box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--rel) 16%, transparent); white-space: nowrap;
+  font: 400 var(--tm)/var(--lhm) var(--font-mono); letter-spacing: 0.04em; text-transform: uppercase;
+}
+/* Its newest build failed: the danger colour, so it never reads as on its way. */
+.state.state--failed { color: var(--danger); background: var(--danger-soft); box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--danger) 22%, transparent); }
+/* The session still loading: quieter than a state, the dot breathing as Building's does. */
+.state.state--loading { color: var(--muted); background: color-mix(in oklab, var(--rel) 6%, var(--paper)); }
+.state__dot { width: 6px; height: 6px; border-radius: 50%; background: currentColor; flex: none; animation: breathe 1.4s ease-in-out infinite; }
+/* Publish: the release's own colour, in the corner, once the release has changes. */
+.publish {
+  display: inline-flex; align-items: center; height: var(--row); padding: 0 calc(var(--ui) * 2.5); border-radius: var(--rseg);
+  background: var(--rel); color: var(--rel-ink); font-size: var(--ts); font-weight: var(--wt); white-space: nowrap;
+  box-shadow: var(--raise-fill);
+}
+.publish:hover:not(:disabled) { filter: brightness(1.06); }
+.publish:disabled { opacity: 0.45; cursor: default; }
+
+/* The dock's card: one lifted paper card on the release's shell, the pill
+   along its foot. Open, the same card grows up out of the pill to hold the panel,
+   a hairline between them, so the release row is the one thing on the shell. */
+.dock__card { display: flex; flex-direction: column; flex: none; min-height: 0; background: var(--paper); border-radius: var(--rdock); box-shadow: var(--lift); overflow: hidden; }
+.sb > .dock__card { flex: 1; }
+/* The pill: flat on the card. A mode that is on fills in ink; whatever else is open or
+   active — a tool, a menu's chevron, a view that isn't this device's own — sinks. */
+.pill { display: flex; align-items: center; gap: calc(var(--uf) * 1.5); padding: calc(var(--uf) - 1px); white-space: nowrap; flex: none; --sunk: color-mix(in oklab, var(--ink) 7%, var(--paper)); }
+.pill__group { display: flex; align-items: center; padding: 2px; border-radius: var(--rseg); transition: background var(--motion-micro), box-shadow var(--motion-micro); }
+.pill__sep { width: 1px; height: 16px; margin: 0 calc(var(--uf) * -0.5); background: var(--rule-c); flex: none; }
+.pill__mode {
+  display: inline-flex; align-items: center; gap: calc(var(--uf) * 1.5); height: calc(var(--h) - 4px); padding: 0 calc(var(--uf) * 2.5) 0 calc(var(--uf) * 3);
+  border-radius: var(--rin); font-weight: var(--wt); color: var(--ink);
+}
+/* The fill is one motion: the group's colour, each half's hover and its ink all move on
+   the same timing, so the button never fills or empties ahead of its chevron. */
+.pill__mode, .pill__chev { transition: background var(--motion-micro), color var(--motion-micro); }
+.pill__group:not(.is-on) .pill__mode:hover { background: var(--hud-active); }
+/* Both words share one cell, so the button is always as wide as the longer and never jumps. */
+.pill__label { display: grid; text-align: left; }
+.pill__label > span { grid-area: 1 / 1; }
+.pill__label > span:not(.is-shown) { visibility: hidden; }
+.pill__chev { display: inline-grid; place-items: center; width: 21px; height: calc(var(--h) - 4px); border-radius: var(--rin); color: var(--muted); }
+.pill__chev:hover { background: var(--hud-active); color: var(--ink); }
+.pill__chev[aria-expanded="true"] { background: var(--sunk); color: var(--ink); }
+/* On: the whole mode control inverts, chevron included, as one filled shape. */
+.pill__group.is-on { background: var(--accent); box-shadow: var(--raise-fill); }
+.pill__group.is-on .pill__mode { color: var(--accent-ink); }
+.pill__group.is-on .pill__chev { color: color-mix(in oklab, var(--accent-ink) 70%, transparent); }
+.pill__group.is-on .pill__chev:hover, .pill__group.is-on .pill__chev[aria-expanded="true"] { background: color-mix(in oklab, var(--accent-ink) 14%, transparent); color: var(--accent-ink); }
+/* The view: what the page shows as, a pull-down beside the mode; sunk while it isn't this device. */
+.pill__view { display: inline-flex; align-items: center; gap: 2px; height: var(--h); padding: 0 calc(var(--uf) * 1.5) 0 calc(var(--uf) * 2); border-radius: var(--rin); color: var(--ink); transition: background var(--motion-micro); }
+.pill__view > svg:last-child { color: var(--muted); }
+.pill__view:hover { background: var(--hud-active); }
+.pill__view.is-active, .pill__view[aria-expanded="true"] { background: var(--sunk); }
+.pill__view[aria-expanded="true"] > svg:last-child { transform: rotate(180deg); }
+/* Past the dock's width the last tools fold behind a ⋯ (pill.tsx); the row never spills. */
+.pill__tools { display: flex; align-items: center; gap: 2px; margin-left: auto; min-width: 0; }
+/* A 375px phone fits the whole pill: tighter gaps, and the mode keeps less room after its word. */
+.app.is-compact .pill { gap: var(--uf); }
+.app.is-compact .pill__mode { padding-right: var(--uf); }
+.pill__btn { position: relative; flex: none; display: inline-grid; place-items: center; width: var(--h); height: var(--h); border-radius: var(--rin); color: var(--ink); transition: background var(--motion-micro); }
+.pill__btn:hover { background: var(--hud-active); }
+.pill__btn.is-active { background: var(--sunk); }
+/* A tool's count: a small capsule in the button's top corner, inside the dock's card
+   so the card never clips it, two digits included. */
+.badge {
+  --bh: 14px; --bt: 8.5px;
+  z-index: 1;
+  position: absolute; top: 1px; right: 1px; min-width: var(--bh); height: var(--bh); padding: 0 2.5px; border-radius: calc(var(--bh) / 2);
+  background: var(--accent); color: var(--accent-ink); box-shadow: 0 0 0 1.5px var(--paper);
+  font: 500 var(--bt)/var(--bh) var(--font-mono); letter-spacing: -0.02em; text-align: center; font-variant-numeric: tabular-nums;
+}
+
+/* ------------------------------------------------------------ menus, popovers, tips */
+/* Two layers: what you're on, lifted on a card; everything else on the shell below. */
+.menu, .popover {
+  position: fixed; z-index: calc(var(--z) + 20); color: var(--ink);
+  border: 1px solid var(--edge); border-radius: var(--rpop); box-shadow: var(--shadow-overlay);
+}
+.menu { min-width: 220px; max-width: 320px; padding: var(--u); max-height: 60vh; overflow: auto; background: var(--shell); animation: pop-up var(--motion-pop); }
+.menu.is-bottom { animation-name: pop-down; }
+/* Dropdowns open with a short rise and fade. */
+@keyframes pop-up { from { opacity: 0; transform: translateY(6px) scale(0.98); } }
+@keyframes pop-down { from { opacity: 0; transform: translateY(-6px) scale(0.98); } }
+@keyframes pop { from { opacity: 0; transform: translateY(2px); } }
+.menu__card { background: var(--paper); border-radius: var(--rseg); padding: 2px; margin-bottom: var(--u); box-shadow: var(--lift); }
+.menu__card:last-child { margin-bottom: 0; }
+.menu__item {
+  display: flex; align-items: center; gap: calc(var(--u) * 2); min-height: var(--h); padding: 0 calc(var(--ui) * 2.5) 0 calc(var(--ui) * 3);
+  border-radius: var(--rin); cursor: default; user-select: none; white-space: nowrap;
+}
+/* On the shell, inset to line up with the card's options, and quieter. */
+.menu > .menu__item { color: var(--muted); padding-inline: calc(var(--ui) * 3 + 2px) calc(var(--ui) * 2.5 + 2px); }
+.menu__item.is-multi { padding-block: calc(var(--u) * 1.25); align-items: flex-start; }
+/* Highlighted under the pointer or the keyboard; focus handed to the first item as the menu opens shows nothing. */
+.menu__item:hover:not(.is-disabled):not(.menu__status), .menu__item:focus-visible { background: var(--hud-active); color: var(--ink); }
+.menu__item:focus { outline: none; }
+.menu__status { cursor: default; }
+.menu__item:focus-visible { box-shadow: inset 0 0 0 2px var(--accent); }
+.menu__item.is-destructive { color: var(--danger); }
+.menu__item.is-disabled { color: var(--faint); opacity: 0.7; }
+.menu__dot { width: 8px; height: 8px; border-radius: 50%; flex: none; }
+.menu__item.is-multi .menu__dot { margin-top: calc(var(--lh) / 2 - 4px); }
+.menu__text { flex: 1; min-width: 0; display: grid; text-align: left; }
+.menu__text > span { overflow: hidden; text-overflow: ellipsis; }
+.menu__sub { font: 400 var(--tm)/var(--lhm) var(--font-mono); letter-spacing: 0.04em; text-transform: uppercase; color: var(--faint); }
+.menu__hint { color: var(--faint); padding-left: calc(var(--ui) * 4); font-size: var(--ts); font-weight: var(--wts); }
+.menu__hint.is-key { font: 400 var(--tm)/var(--lhm) var(--font-mono); letter-spacing: 0.04em; }
+/* A shortcut takes the check's column, so the keys line up under the chosen option's check. */
+.menu__item:has(.menu__hint.is-key) .menu__check:empty { display: none; }
+.menu__hint.is-key { min-width: 14px; padding-left: 0; margin-left: calc(var(--ui) * 4); text-align: center; flex: none; }
+.menu__icon { color: var(--muted); display: grid; }
+/* A leading icon, as a panel's rows lead with theirs (.item__icon): the row's columns, in muted. */
+.menu__lead { width: 14px; color: var(--muted); display: grid; place-items: center; flex: none; }
+.menu__item:has(.menu__lead) { gap: calc(var(--u) * 3); }
+/* The check comes last, on the right. */
+.menu__check { width: 14px; display: grid; place-items: center; flex: none; height: var(--lh); }
+.menu__item:has(.menu__icon) .menu__check:empty { display: none; }
+.menu__sep { height: 1px; background: var(--rule-c); margin: 2px calc(var(--ui) * 3); }
+/* A section's label is words, not a detail: the sans at 11/16, in faint. */
+.menu__label { padding: calc(var(--u) * 1.5) calc(var(--ui) * 3) calc(var(--u) * 2) calc(var(--ui) * 3 + 2px); font: var(--wt) var(--ts)/var(--lhs) var(--font-sans); color: var(--faint); }
+
+.popover { width: 320px; max-width: calc(100vw - 16px); padding: calc(var(--u) * 4) calc(var(--ui) * 5) calc(var(--u) * 5); background: var(--paper); animation: pop var(--motion-overlay); }
+.popover__head { display: flex; align-items: center; justify-content: space-between; gap: calc(var(--u) * 2); min-height: var(--hs); margin-bottom: var(--u); }
+.popover__title { font-weight: var(--wt); }
+.popover:focus { outline: none; }
+
+.tip {
+  position: fixed; z-index: calc(var(--z) + 40); pointer-events: none;
+  max-width: 280px; padding: var(--u) calc(var(--ui) * 2.5); border-radius: var(--r); background: var(--ink); color: var(--paper);
+  font-size: var(--ts); font-weight: var(--wts); line-height: var(--lhs); white-space: normal; overflow-wrap: anywhere; text-wrap: pretty;
+}
+
+/* notifications, a panel in the dock */
+.bell__list { flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; padding: var(--u) calc(var(--ui) * 1.5) calc(var(--u) * 3); display: grid; align-content: start; }
+/* A row reads like Settings' and search's: its title in the ink, what was said in the muted ink below.
+   Unread is the dot beside its time, as in Mail, so a read row keeps its hierarchy. */
+/* New, then Earlier: Content's eyebrows, a group's gap above the second. */
+.bell__group + .bell__group { margin-top: calc(var(--u) * 2); }
+.bell__unread { width: 6px; height: 6px; border-radius: 50%; background: var(--accent); }
+/* A decided review item steps back like a read one. */
+.bell__list .item.is-decided .item__snippet { color: var(--faint); }
+
+/* One notification in full: the thread's bar, with the count and the step to the newer and older one. */
+.alert__count { flex: 1; min-width: 0; color: var(--faint); }
+.alert__step { display: flex; gap: 2px; }
+.thread__scroll.alert__scroll { padding: 0 calc(var(--ui) * 4) calc(var(--u) * 4); display: flex; flex-direction: column; gap: calc(var(--u) * 4); }
+.alert__head { display: grid; gap: var(--u); padding-top: calc(var(--u) * 2); }
+.alert__by { display: flex; align-items: center; gap: calc(var(--u) * 2); min-width: 0; }
+.alert__who { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.alert__name { font-weight: var(--wt); }
+.alert__verb, .alert__time { color: var(--muted); }
+.alert__time { color: var(--faint); white-space: nowrap; }
+.alert__title { margin: calc(var(--u) * 2) 0 0; font-size: var(--t); font-weight: var(--wt); line-height: var(--lh); overflow-wrap: anywhere; }
+.alert__where { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 calc(var(--u) * 2); font-size: var(--ts); font-weight: var(--wts); line-height: var(--lhs); color: var(--muted); }
+.alert__path { font: 400 var(--tm)/var(--lhm) var(--font-mono); color: var(--faint); overflow-wrap: anywhere; }
+.alert__icon { display: grid; place-items: center; flex: none; width: var(--av); height: var(--av); border-radius: 50%; background: var(--surface); color: var(--muted); box-shadow: inset 0 0 0 1px var(--edge); }
+.alert__main { display: grid; gap: calc(var(--u) * 3); min-width: 0; }
+.alert__body { overflow-wrap: anywhere; white-space: pre-wrap; -webkit-user-select: text; user-select: text; }
+.alert .quote { -webkit-line-clamp: 8; }
+.alert__ask { display: grid; gap: var(--u); padding: calc(var(--u) * 2) calc(var(--ui) * 2.5); border-radius: var(--rseg); background: var(--surface); }
+.alert__ask figcaption { font-size: var(--ts); font-weight: var(--wts); line-height: var(--lhs); color: var(--faint); }
+.alert__askbody { overflow-wrap: anywhere; white-space: pre-wrap; color: var(--muted); display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }
+.alert__changes { display: grid; gap: calc(var(--u) * 2); padding-top: calc(var(--u) * 3); border-top: 1px solid var(--rule-c); }
+.alert__label { margin: 0; font-size: var(--ts); font-weight: var(--wt); line-height: var(--lhs); color: var(--muted); }
+.alert__label .mono { color: var(--faint); font-weight: 400; }
+.alert__changes .chg__entry { padding: calc(var(--u) * 1.5) 0; }
+.alert__diff { font-size: var(--ts); font-weight: var(--wts); line-height: var(--lhs); overflow-wrap: anywhere; }
+.alert__diff > .chg__text { display: inline; }
+.alert__list { margin: 0; padding-left: calc(var(--ui) * 5); display: grid; gap: var(--u); overflow-wrap: anywhere; }
+.alert__facts { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: var(--u) calc(var(--u) * 4); margin: 0; font-size: var(--ts); line-height: var(--lhs); }
+.alert__facts > div { display: contents; }
+.alert__facts dt { color: var(--muted); font-weight: var(--wts); }
+.alert__facts dd { margin: 0; font-weight: var(--wt); overflow-wrap: anywhere; }
+.alert__state { display: flex; align-items: center; gap: calc(var(--u) * 1.5); font-size: var(--ts); font-weight: var(--wts); line-height: var(--lhs); color: var(--muted); }
+.alert__state--decided { color: var(--ok); }
+/* What to do next sits under what it's about, not pinned away from it: read, then act. */
+.alert__actions { display: flex; flex-wrap: wrap; gap: calc(var(--u) * 2); padding-top: calc(var(--u) * 3); border-top: 1px solid var(--rule-c); }
+.alert__actions .btn { gap: var(--u); text-decoration: none; }
+.bell--sheet {
+  left: 0; right: 0; bottom: 0; top: auto; width: auto; max-width: none; max-height: 70vh; display: flex; flex-direction: column;
+  border-radius: var(--rtray) var(--rtray) 0 0; padding: 8px 8px calc(var(--safe-bottom)); animation: rise var(--motion-overlay);
+}
+.bell--sheet .sheet__grabber { margin: 0 auto 8px; }
+
+/* meta */
+.meta { width: 300px; padding: calc(var(--u) * 3) calc(var(--ui) * 4); }
+.meta__list { display: grid; gap: calc(var(--u) * 2); }
+.meta__row { display: grid; grid-template-columns: 64px 1fr; gap: calc(var(--u) * 2); font-size: var(--ts); font-weight: var(--wts); line-height: var(--lhs); }
+.meta__row dt { color: var(--faint); }
+.meta__row dd { color: var(--ink); overflow-wrap: anywhere; }
+
+/* A comment's tags: one row each with − to remove it, then a field that adds one on Return. */
+.tagpop { width: 220px; padding: calc(var(--u) * 2); display: grid; gap: calc(var(--u) * 2); }
+.tagpop__list { display: grid; gap: 2px; }
+.tagpop__row { display: flex; align-items: center; justify-content: space-between; gap: calc(var(--u) * 2); min-height: var(--hs); padding-left: calc(var(--ui) * 2); border-radius: var(--rin); }
+.tagpop__name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tagpop__field::-webkit-calendar-picker-indicator { display: none !important; }
+.tagpop__empty { padding: var(--u) calc(var(--ui) * 2) 0; color: var(--faint); font-size: var(--ts); font-weight: var(--wts); line-height: var(--lhs); }
+
+/* settings */
+.settings { width: 320px; display: grid; grid-template-columns: minmax(0, 1fr); gap: calc(var(--u) * 4); padding: calc(var(--u) * 5); }
+.settings__label { font-weight: var(--wt); }
+.settings__note { font-size: var(--ts); font-weight: var(--wts); line-height: var(--lhs); color: var(--muted); }
+.settings__block { display: grid; grid-template-columns: minmax(0, 1fr); gap: calc(var(--u) * 2.5); border-top: 1px solid var(--rule-c); padding-top: calc(var(--u) * 4); }
+.settings__cmd { display: flex; align-items: center; gap: var(--u); }
+.settings__cmd code { flex: 1; min-width: 0; font: 400 var(--tm)/var(--lhm) var(--font-mono); color: var(--muted); background: var(--surface); border-radius: var(--rin); padding: calc(var(--u) * 2) calc(var(--ui) * 2.5); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* Settings as a panel: Appearance, then the site's settings as
+   rows that open a page, then Claude Code and who you are. The rows are
+   search's (.item); the preferences keep the popover's rows. */
+.set { flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; padding: 0 calc(var(--ui) * 1.5) calc(var(--u) * 4); }
+/* Each group sits under a line, inset to the text. */
+.set__group + .set__group { margin-top: calc(var(--u) * 2); padding-top: calc(var(--u) * 2); background: linear-gradient(var(--rule-c), var(--rule-c)) calc(var(--u) * 2.5) 0 / calc(100% - var(--u) * 5) 1px no-repeat; }
+.set .settings__block:first-child { border-top: 0; padding-top: 0; }
+/* A preference: an icon and a name in a row's columns, the control on the right. */
+.set__pref { display: grid; grid-template-columns: 14px minmax(0, 1fr) auto; align-items: center; column-gap: calc(var(--u) * 3); min-height: 36px; padding: calc(var(--u) * 1) calc(var(--ui) * 2.5); }
+.set__pref .item__icon { height: auto; }
+.set__prefnote { padding: 0 calc(var(--ui) * 2.5) 0 calc(var(--ui) * 7.5 + 14px); }
+/* Connect your AI: each client's setup, a few lines that wrap; coding agents under their own eyebrow. */
+.palette__section.set__eyebrow { margin-top: calc(var(--u) * 3); padding-left: 0; padding-right: 0; }
+.set__snippets { display: grid; gap: calc(var(--u) * 4); }
+.set__snippets > .settings__block:first-child { border-top: 0; padding-top: 0; }
+.set__add { justify-self: start; text-decoration: none; }
+.settings__cmd code.set__snippet { white-space: pre-wrap; overflow-wrap: anywhere; text-overflow: clip; }
+.set__tag { margin-left: calc(var(--ui) * 2); vertical-align: 1px; }
+.set__help { font-size: var(--ts); font-weight: var(--wts); line-height: var(--lhs); color: var(--muted); margin-bottom: calc(var(--u) * 3); }
+.set__rows { margin: 0 calc(var(--ui) * -2.5) calc(var(--u) * 3); }
+.set-page .item__detail { white-space: nowrap; }
+.set__area { height: auto; min-height: 160px; padding: calc(var(--u) * 2) calc(var(--ui) * 3); line-height: var(--lh); resize: vertical; }
+.set__area--short { min-height: 0; }
+/* A skill's and the site's instructions: long Markdown, a taller box. */
+.set__area--tall { min-height: 280px; }
+/* A link inside a field's help: its words, underlined, pressing to another page. */
+.set__link { font: inherit; color: var(--ink); background: none; border: 0; padding: 0; text-decoration: underline; text-decoration-color: color-mix(in srgb, currentColor 40%, transparent); text-underline-offset: 2px; cursor: pointer; }
+.set__link:hover { text-decoration-color: currentColor; }
+.set__handle { display: flex; align-items: center; gap: var(--u); color: var(--muted); }
+.set__danger { padding-top: calc(var(--u) * 2); }
+/* Tasks: Run now beside Save; a list that has nothing yet says so in its own place; runs under a line. */
+.set__actions { display: flex; align-items: center; gap: calc(var(--uf) * 2); }
+.set__empty { padding: 0 calc(var(--ui) * 2.5); margin-bottom: calc(var(--u) * 2); }
+.set__runs { margin-top: calc(var(--u) * 2); }
+/* A schedule: its date or day of the month beside its time. */
+/* Columns that may shrink below their content (minmax 0): iOS gives a date
+   field a wide intrinsic size, which a plain 1fr column grows to fit. */
+.set__when { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: calc(var(--u) * 2); }
+.set__when > .ed__field { min-width: 0; }
+.set__when .input { min-width: 0; width: 100%; max-width: 100%; box-sizing: border-box; }
+/* iOS Safari draws a date or time field at its own width, wider than half a
+   phone's panel, and the page scrolled sideways: drawn plain, it takes the
+   column's width like any field, its value at the start. */
+.input[type="date"], .input[type="time"] { -webkit-appearance: none; appearance: none; display: flex; align-items: center; min-width: 0; max-width: 100%; }
+.input[type="date"]::-webkit-date-and-time-value, .input[type="time"]::-webkit-date-and-time-value { text-align: start; margin: 0; min-width: 0; }
+/* And whatever a field holds, a task's page never scrolls sideways. */
+.set__when, .set__every, .set__days, .set__presets { max-width: 100%; }
+.set__days > .set__day { overflow: hidden; }
+/* A field that opens a menu: a text field's box, the choice and a chevron. */
+.set__select { display: flex; align-items: center; justify-content: space-between; gap: calc(var(--u) * 2); min-width: 0; text-align: start; cursor: pointer; }
+.set__select:disabled { cursor: default; opacity: 0.6; }
+.set__select > svg { flex: none; color: var(--muted); }
+.set__select-value { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.set__select-value.is-empty { color: var(--faint); }
+/* An on/off switch: the tabs' shape, small — a track cornered like .seg holding a square knob cornered like the chosen tab, the track two knobs wide. */
+.set__switchrow { display: flex; align-items: center; justify-content: space-between; gap: calc(var(--u) * 3); }
+.switch { position: relative; flex: none; width: 32px; height: 18px; padding: 0; border-radius: var(--rseg); background: var(--edge-control); cursor: pointer; transition: background-color 0.2s ease; }
+.switch.is-on { background: var(--accent); }
+.switch:disabled { opacity: 0.5; cursor: default; }
+.switch__knob { position: absolute; top: 2px; left: 2px; width: 14px; height: 14px; border-radius: var(--rin); background: #fff; box-shadow: 0 1px 2px rgb(0 0 0 / 0.25); transition: transform 0.2s ease; }
+.switch.is-on > .switch__knob { transform: translateX(14px); background: var(--accent-ink); }
+@media (prefers-reduced-motion: reduce) { .switch, .switch__knob { transition: none; } }
+/* A role or prompt that names people and agents: the mention field, as tall as the textarea it replaced. */
+.mfield__input.set__area { min-height: 120px; }
+/* Five choices, or seven days, in a phone's width: each takes what its word needs. */
+.set__repeat .seg { min-width: 0; grid-auto-columns: auto; }
+.set__repeat .seg__btn { min-width: 0; padding-inline: calc(var(--u) * 1.5); }
+/* Every [2] [Days | Weeks | Months]: the number as wide as two digits, the unit beside it. */
+.set__every { display: grid; grid-template-columns: calc(var(--u) * 20) minmax(0, 1fr); gap: calc(var(--u) * 2); align-items: center; }
+.set__every > .input { min-width: 0; text-align: center; }
+/* Days of the week: seven separate chips, ticked when on, so many can be;
+   the common sets below them, a press each. */
+.set__days { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 3px; }
+.set__days > .set__day { display: inline-flex; align-items: center; justify-content: center; gap: 1px; min-width: 0; padding-inline: 0; }
+.set__days > .set__day > svg { flex: none; width: 10px; height: 10px; }
+
+.set__presets { display: flex; flex-wrap: wrap; gap: calc(var(--u) * 2); margin-top: var(--u); }
+.set__presets > .btn[aria-pressed="true"] { background: var(--hud-active); }
+/* An agent's skills: the check leads the name of each one it reads. */
+.set__skills > .btn { display: inline-flex; align-items: center; gap: var(--u); }
+/* The next runs, under what the schedule reads as: a short list, one date a line, figures aligned. */
+.set__upcoming { margin: 0; padding: 0; list-style: none; display: grid; gap: var(--u); font-variant-numeric: tabular-nums; }
+.set__upcoming > li { display: flex; align-items: center; gap: calc(var(--u) * 2); }
+.set__upcoming > li::before { content: ""; flex: none; width: 6px; height: 6px; border-radius: 50%; background: var(--muted); }
+/* Settings › Theme: the accent wheel, small, then a row per base value. */
+.set__wheelrow { position: relative; }
+.set__wheelrow > .set__reset { position: absolute; top: 0; right: 0; }
+.set__control--wide { grid-column: 3 / -1; }
+.set__reset { width: var(--hs); height: var(--hs); color: var(--muted); }
+.set__actions { display: flex; align-items: center; gap: calc(var(--u) * 2); }
+.set__wheel { position: relative; width: 132px; height: 132px; margin: calc(var(--u) * 2) auto calc(var(--u) * 5); touch-action: none; cursor: grab; border-radius: 50%; -webkit-user-select: none; user-select: none; }
+.set__wheel:active { cursor: grabbing; }
+.set__wheel.is-off { cursor: default; }
+.set__wheel:focus-visible { outline-offset: 4px; }
+.set__ring { position: absolute; inset: 0; border-radius: 50%; }
+.set__hole { position: absolute; inset: 18%; border-radius: 50%; background: var(--paper); display: grid; place-content: center; justify-items: center; }
+.set__huevalue { font: 400 var(--t)/var(--lh) var(--font-mono); font-variant-numeric: tabular-nums; }
+.set__huelabel { font-size: var(--ts); line-height: var(--lhs); font-weight: var(--wts); color: var(--muted); }
+.set__wheeldot { position: absolute; width: 12px; height: 12px; margin: -6px 0 0 -6px; border-radius: 50%; box-shadow: 0 0 0 2px var(--paper); pointer-events: none; }
+.set__wheeldot.is-live { width: 18px; height: 18px; margin: -9px 0 0 -9px; box-shadow: 0 0 0 2px var(--paper), 0 0 0 3px var(--ink); }
+.set__tunes { margin: 0 calc(var(--ui) * -2.5) calc(var(--u) * 3); }
+.set__tune { display: grid; grid-template-columns: 14px 72px minmax(0, 1fr) 36px var(--hs); align-items: center; column-gap: calc(var(--u) * 3); min-height: 36px; padding: calc(var(--u) * 1) calc(var(--ui) * 2.5); }
+.set__tune .item__icon { height: auto; }
+/* Settings › Notifications: a kind's icon, its name over what it is, On or Off on the right. */
+.set__notif { display: grid; grid-template-columns: 14px minmax(0, 1fr) auto; align-items: center; column-gap: calc(var(--u) * 3); min-height: 36px; padding: calc(var(--u) * 1.5) calc(var(--ui) * 2.5); }
+.set__notif .item__icon { align-self: start; height: var(--lh); }
+.set__notif .item__text { min-width: 0; display: grid; }
+.set__notif .item__detail { white-space: normal; }
+/* Two short words: the control keeps to them, so the name and what it is keep the row. */
+.set__notif .seg--small { min-width: 0; }
+.set__notif .seg__btn { min-width: 0; padding-inline: calc(var(--ui) * 3); }
+.set__control { display: flex; align-items: center; min-width: 0; }
+.set__control:last-child { grid-column: 3 / -1; }
+/* The panel's `.sb .seg { flex: none }` would hold it at its content's width; here it fills the row and shares it. */
+.set__tune .set__control .seg { flex: 1; margin: 0; min-width: 0; }
+.set__control .seg__btn { min-width: 0; padding-inline: calc(var(--ui) * 1.5); }
+.set__value { font: 400 var(--tm)/var(--lhm) var(--font-mono); font-variant-numeric: tabular-nums; color: var(--muted); text-align: right; }
+.set__range { -webkit-appearance: none; appearance: none; width: 100%; height: 4px; margin: 0; border-radius: 2px; background: linear-gradient(var(--accent), var(--accent)) 0 / var(--fill, 0%) 100% no-repeat, var(--edge-control); cursor: pointer; }
+.set__range:disabled { cursor: default; opacity: 0.6; }
+.set__range::-webkit-slider-thumb { -webkit-appearance: none; appearance: none; width: 14px; height: 14px; border-radius: 50%; background: #fff; box-shadow: var(--lift), 0 0 0 0.5px rgb(0 0 0 / 0.12); }
+.set__range::-moz-range-thumb { width: 14px; height: 14px; border: 0; border-radius: 50%; background: #fff; box-shadow: var(--lift), 0 0 0 0.5px rgb(0 0 0 / 0.12); }
+.set__color { display: flex; }
+.set__swatch { position: relative; display: block; width: 40px; height: 20px; border-radius: var(--rin); box-shadow: inset 0 0 0 1px var(--edge-control); }
+.set__swatch input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; border: 0; padding: 0; }
+.set__swatch input:disabled { cursor: default; }
+.set__swatch:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
+.set-page .set__help code { font: 400 var(--tm)/var(--lhm) var(--font-mono); }
+
+.set__face { width: 32px; height: 32px; font-size: var(--ts); }
+.set__face--lg { width: 64px; height: 64px; font-size: 20px; }
+.set__picture { display: flex; align-items: center; gap: calc(var(--u) * 4); }
+.set__picture-actions { display: flex; flex-wrap: wrap; gap: calc(var(--u) * 2); }
+/* An agent's face: its glyph drawn at the size of the face, and the
+   beings to pick from — eight to a row, each a circle on the agent's colour
+   when chosen, quiet until then. */
+.set__face--lg > svg { width: 30px; height: 30px; }
+.set__faces { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: calc(var(--u) * 1); margin-top: calc(var(--u) * 3); }
+.set__facebtn {
+  position: relative; display: grid; place-items: center; aspect-ratio: 1; width: 100%; max-width: 36px; justify-self: center;
+  border-radius: 50%; color: var(--muted); background: transparent;
+}
+.set__facebtn::after { content: ""; position: absolute; inset: -1px; }
+@media (hover: hover) { .set__facebtn:hover:not(:disabled):not([aria-checked="true"]) { background: var(--hud-active); color: var(--ink); } }
+.set__facebtn:active:not(:disabled):not([aria-checked="true"]) { background: var(--well); }
+.set__facebtn[aria-checked="true"] { background: var(--face-bg); color: var(--face-ink); }
+.set__facebtn:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.set__facebtn:disabled { cursor: default; }
+.set__facebtn:disabled:not([aria-checked="true"]) { opacity: 0.5; }
+/* passkeys: name, when, a remove button — a quiet list */
+.set__keys { display: grid; }
+.set__key { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: calc(var(--u) * 2); min-height: var(--row); border-bottom: 1px solid var(--rule-c); }
+.set__key:first-child { border-top: 1px solid var(--rule-c); }
+.set__key-name { font-weight: var(--wt); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.set__key-date { color: var(--faint); font-size: var(--ts); font-weight: var(--wts); }
+/* A face in a list row stands where the row's icon does, centred on the first line. */
+.item > .set__rowface { align-self: center; }
+.set-page .item:has(.set__rowface) { grid-template-columns: 20px minmax(0, 1fr); }
+
+/* segmented controls: a flat track, the chosen one lifted */
+.seg { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; padding: 2px; margin: 0 calc(var(--ui) * 4); border-radius: var(--rseg); background: var(--surface); }
+.seg__btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: calc(var(--u) * 1.5); height: calc(var(--h) - 4px); padding: 0 calc(var(--ui) * 2.5);
+  border-radius: var(--rin); color: var(--muted); font-weight: var(--wt); white-space: nowrap;
+  transition: background var(--motion-micro), color var(--motion-micro);
+}
+.seg__btn:hover:not(.is-on) { color: var(--ink); }
+.seg__btn.is-on { background: var(--paper); color: var(--ink); box-shadow: var(--lift); }
+.seg__count { color: var(--faint); margin-left: calc(var(--ui) * 0.5); }
+/* A label and its count: the pair centred in the segment, the mono count on the label's baseline. */
+.seg__btn:has(> .seg__count) { display: inline-grid; grid-auto-flow: column; align-content: center; justify-content: center; align-items: baseline; }
+.seg--small { margin: 0; min-width: 160px; }
+
+/* ------------------------------------------------------------ the open dock */
+.sb { overflow: hidden; }
+/* Floating, the open dock keeps the closed dock's bottom and place and grows up out of it. */
+.sb--floating {
+  width: var(--float-w, calc(var(--sbw) + var(--dock-pad) * 2 + 22px)); max-width: calc(100vw - 24px);
+  bottom: var(--dock-bottom, var(--safe-bottom)); max-height: calc(100vh - var(--dock-bottom, var(--safe-bottom)) - 12px);
+  animation: grow var(--motion-overlay); transition: translate var(--motion-overlay);
+}
+.sb--floating.is-center { left: 50%; transform: translateX(-50%); }
+.sb--floating.is-left { left: 12px; }
+.sb--floating.is-right { right: 12px; }
+.sb--floating.sb--wide { width: var(--wide-w, 640px); }
+/* Split: the dock is the column beside the site, square, a line on its inner edge. */
+/* Docked to the window's edge, the shell keeps 8px in: the pill's controls clear the window's rounded corner. */
+.sb--split { --dock-pad: 8px; top: 0; bottom: 0; border-radius: 0; border-width: 0; box-shadow: none; }
+.sb--split.sb--right { border-left-width: 1px; }
+.sb--split.sb--left { border-right-width: 1px; }
+.sb--sheet {
+  left: 8px; right: 8px; bottom: var(--sheet-bottom, var(--safe-bottom));
+  box-shadow: var(--hud-shadow); transition: height var(--motion-overlay), bottom var(--motion-overlay);
+  overscroll-behavior: contain; padding-top: calc(var(--u) * 3);
+  animation: grow var(--motion-overlay);
+}
+.sb--sheet.sb--attached { transition: height var(--motion-overlay), bottom var(--motion-overlay), padding-top var(--motion-overlay); animation-name: grow-attached; }
+/* Full height, it fills the screen: square, clear of the status bar, its grabber below it. */
+.sb--attached.is-full { border-top-width: 0; padding-top: calc(var(--u) * 3 + env(safe-area-inset-top, 0px)); }
+.sb--attached.is-full > .sheet__grab { top: env(safe-area-inset-top, 0px); }
+/* On the keyboard, the home indicator is under it. */
+.sb--attached.is-typing { --attach-pad: var(--dock-pad); }
+.sb--sheet.sb--attached.is-leaving { animation-name: fold-attached; }
+/* Open, the closed dock's own box (about 71px of release row and the pill's card) grows to the sheet;
+   closed, it folds back down into it. */
+@keyframes grow { from { clip-path: inset(calc(100% - 71px) 0 0 0 round var(--rtray)); } to { clip-path: inset(0 0 0 0 round var(--rtray)); } }
+@keyframes fold { from { clip-path: inset(0 0 0 0 round var(--rtray)); } to { clip-path: inset(calc(100% - 71px) 0 0 0 round var(--rtray)); } }
+/* Attached, the closed dock's foot is the home indicator's padding, not the dock's. */
+@keyframes grow-attached { from { clip-path: inset(calc(100% - 71px - var(--attach-pad) + var(--dock-pad)) 0 0 0); } to { clip-path: inset(0); } }
+@keyframes fold-attached { from { clip-path: inset(0); } to { clip-path: inset(calc(100% - 71px - var(--attach-pad) + var(--dock-pad)) 0 0 0); } }
+.sb.is-leaving { animation: fold var(--motion-overlay) forwards; pointer-events: none; }
+/* Open on the page before (a page change, a reload): it is already there, with nothing to grow from. */
+.sb.is-restored:not(.is-leaving) { animation: none; }
+/* The open dock's layer: the viewport, so the dock inside sits exactly where it
+   would without it. While the panel grows or folds, its clip would take the shadow too,
+   so the layer draws the same shadow round what shows: --hud-shadow as drop shadows
+   (a drop shadow's blur is a standard deviation, half a box-shadow's blur). */
+.dock-lift { position: fixed; inset: 0; z-index: calc(var(--z) + 2); pointer-events: none; }
+.dock-lift > .sb:not(.is-leaving) { pointer-events: auto; }
+.dock-lift.is-moving { filter: drop-shadow(0 12px 20px color-mix(in oklab, var(--shade) 14%, transparent)) drop-shadow(0 1px 1px rgba(0, 0, 0, 0.05)); }
+.dock-lift.is-moving > .sb { box-shadow: none; }
+@media (prefers-color-scheme: dark) {
+  .dock-lift.is-moving { filter: drop-shadow(0 12px 20px rgba(0, 0, 0, 0.55)) drop-shadow(0 1px 1px rgba(0, 0, 0, 0.4)); }
+}
+@keyframes fade { from { opacity: 0; } }
+@keyframes rise { from { transform: translateY(24px); opacity: 0; } }
+
+/* The panel: the top of the dock's card, a hairline above the pill. */
+.dock__panel { position: relative; flex: 1; min-height: 0; display: flex; flex-direction: column; overflow: hidden; border-bottom: 1px solid var(--rule-c); }
+.sb__head { display: flex; align-items: center; gap: calc(var(--uf) * 2); min-height: calc(var(--h) + var(--uf) * 3); padding: calc(var(--uf) * 2) calc(var(--uf) * 2) var(--uf) calc(var(--uf) * 4); flex: none; }
+.sb__title { flex: 1; min-width: 0; font-weight: var(--wt); display: flex; align-items: baseline; gap: calc(var(--uf) * 2); white-space: nowrap; overflow: hidden; }
+.sb__count { color: var(--faint); }
+.sb__headtools { display: flex; gap: 2px; align-items: center; }
+/* A text action among the head's icons (Inbox's Mark All as Read; mini): a step clear of them. */
+.sb__headbtn { margin-right: var(--uf); }
+/* The panel's one search bar, out under the head while its icon is on. */
+.find-bar { animation: fade var(--motion-micro); }
+
+.sb__controls { display: flex; gap: calc(var(--u) * 2); padding: var(--u) calc(var(--ui) * 4) calc(var(--u) * 3); flex: none; }
+.search { position: relative; flex: 1; min-width: 0; }
+.search__icon { position: absolute; left: calc(var(--u) * 2.5); top: 50%; transform: translateY(-50%); color: var(--faint); pointer-events: none; }
+.search__input { padding-left: calc(var(--ui) * 2.5 + 20px); padding-right: calc(var(--ui) * 2.5 + 20px); border-radius: var(--rseg); background: var(--surface); border-color: transparent; }
+.search__input::-webkit-search-cancel-button { display: none; }
+/* Clear mirrors the search icon: the same glyph size and inset, bare, on the other side. */
+.search__clear { position: absolute; right: calc(var(--u) * 2.5 - 4px); top: 50%; transform: translateY(-50%); display: grid; place-items: center; width: 20px; height: 20px; border-radius: var(--rin); color: var(--faint); transition: color var(--motion-micro); }
+.search__clear:hover { color: var(--ink); }
+.search__clear::after { content: ""; position: absolute; inset: -8px; }
+
+.sb .seg { flex: none; }
+.chip {
+  display: inline-flex; align-items: center; gap: var(--u); height: var(--chip); padding: 0 calc(var(--ui) * 2.5); border-radius: var(--r);
+  border: 1px solid var(--edge); color: var(--muted); background: var(--paper); font-size: var(--ts); font-weight: var(--wt); position: relative;
+  transition: background var(--motion-micro);
+}
+.chip:hover { background: var(--hud-active); color: var(--ink); }
+.chip.is-on { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+
+.sb__list { flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; margin-top: calc(var(--u) * 2); padding: var(--u) calc(var(--ui) * 1.5) calc(var(--u) * 3); display: grid; gap: 2px; align-content: start; }
+.sb__list:focus-visible { outline-offset: -2px; }
+/* Nothing to list: the words sit in the middle of the space the list would fill. */
+.sb__list.is-empty { align-content: center; justify-items: center; }
+.sb__list.is-empty > .empty { justify-items: center; text-align: center; }
+/* The chat's empty state: a quiet icon above balanced lines. */
+.sb__list.is-empty > .empty p { text-wrap: balance; }
+.empty__icon { display: block; color: var(--muted); opacity: 0.85; }
+/* General updates' published comments: one quiet button at the head of Resolved, and their groups under it. */
+.sb__history { justify-self: center; margin-block: calc(var(--u) * 2) var(--u); }
+.sb__published { display: grid; gap: 2px; }
+.sb__published > .nav__label, .sb__since { padding-inline: calc(var(--ui) * 2.5); }
+
+.notice { display: grid; gap: calc(var(--u) * 2); padding: calc(var(--u) * 3) calc(var(--ui) * 4); border-bottom: 1px solid var(--rule-c); flex: none; }
+.notice__actions { display: flex; gap: calc(var(--u) * 2); justify-content: flex-end; }
+
+.dock, .menu, .popover, .composer__head, .dialog__title { -webkit-user-select: none; user-select: none; }
+.card__body, .msg__body, .meta__row dd, .settings__cmd code, .dialog__msg, .chg__text { -webkit-user-select: text; user-select: text; }
+.drag-shield { position: fixed; inset: 0; z-index: calc(var(--z) + 50); }
+
+/* Carried to a window edge, the dragged dock offers split there: a grey
+   column where the panel will stand, under the dock, and a label above it all. */
+.split-zone { position: fixed; top: 0; bottom: 0; z-index: calc(var(--z) + 1); padding: 8px; pointer-events: none; opacity: 0; transition: opacity var(--motion-micro), translate var(--motion-micro); }
+.split-zone[data-side="left"] { left: 0; translate: -12px 0; }
+.split-zone[data-side="right"] { right: 0; translate: 12px 0; }
+.split-zone::before { content: ""; display: block; height: 100%; border-radius: var(--rtray); background: color-mix(in oklab, var(--ink) 9%, transparent); border: 1px solid color-mix(in oklab, var(--ink) 14%, transparent); }
+.split-zone.is-on { opacity: 1; translate: 0 0; }
+.split-label { position: fixed; top: 20px; z-index: calc(var(--z) + 40); display: flex; justify-content: center; pointer-events: none; opacity: 0; translate: 0 -6px; transition: opacity var(--motion-micro), translate var(--motion-micro); }
+.split-label[data-side="left"] { left: 0; }
+.split-label[data-side="right"] { right: 0; }
+.split-label.is-on { opacity: 1; translate: 0 0; }
+.split-label__pill { display: inline-flex; align-items: center; height: var(--h); padding: 0 calc(var(--u) * 4); border-radius: 999px; background: var(--ink); color: var(--paper); font-weight: var(--wt); white-space: nowrap; box-shadow: var(--hud-shadow); }
+@media (prefers-reduced-motion: reduce) { .split-zone[data-side], .split-label { transition: opacity var(--motion-micro); translate: none; } }
+
+/* The dock's grip, on its top edge: it moves the dock, and sets an open dock's height. */
+.grip { touch-action: none; position: absolute; top: -2px; left: 50%; transform: translateX(-50%); width: 72px; height: 10px; display: grid; place-items: center; cursor: grab; z-index: 3; border-radius: 0 0 6px 6px; }
+/* The bar shows only under the pointer on the top edge, while it drags, or focused; a touch screen always shows it. */
+.grip__bar { width: 32px; height: 3px; border-radius: 2px; background: var(--faint); opacity: 0; transition: opacity var(--motion-micro); }
+.grip:hover .grip__bar, .grip:focus-visible .grip__bar, .edge--top:hover ~ .grip .grip__bar, .is-dragging > .grip .grip__bar { opacity: 1; }
+@media (hover: none) { .grip__bar { opacity: 1; background: color-mix(in oklab, var(--rel) 35%, transparent); } }
+.grip:focus-visible { outline-offset: -2px; }
+/* The top edge sets the height; the grip over its middle also moves the dock. */
+.edge { position: absolute; left: 24px; right: 24px; height: 6px; cursor: ns-resize; z-index: 2; touch-action: none; }
+/* A finger needs more than 6px to find the top edge (Apple: 44pt targets). */
+@media (pointer: coarse) { .edge { height: 22px; } .edge--top { top: -11px; } .grip { height: 22px; top: -8px; } }
+.edge--top { top: -3px; }
+.edge:focus-visible { outline-offset: -2px; }
+.band { position: absolute; top: 0; bottom: 0; width: 8px; cursor: ew-resize; z-index: 2; touch-action: none; }
+/* On the panel's left edge, or its right. */
+.band--l { left: -4px; }
+.band--r { right: -4px; }
+/* Floating, the side edges set the width, clear of the rounded corners and the top edge,
+   and inside the shell: it clips what stands outside it, pointer included. */
+.sb--floating > .band { top: 24px; bottom: 24px; }
+.sb--floating > .band--l { left: 0; }
+.sb--floating > .band--r { right: 0; }
+.sb--floating > .band--l::after { left: 1px; }
+.sb--floating > .band--r::after { left: auto; right: 1px; }
+.band::after { content: ""; position: absolute; top: 0; bottom: 0; left: 3px; width: 2px; background: transparent; transition: background var(--motion-micro); }
+.band:hover::after, .band:focus-visible::after { background: var(--faint); }
+.band:focus-visible { outline: none; }
+
+/* sheet */
+/* The grabber takes no row of its own: it sits in the shell's top edge, over the
+   release row's empty middle, and the row drags the sheet too. Its button is a wider
+   strip than it draws, so a thumb still finds it. */
+.sheet__grab { position: absolute; top: 0; left: 50%; transform: translateX(-50%); z-index: 1; display: grid; justify-items: center; align-items: start; width: 96px; height: calc(var(--u) * 4); padding-top: var(--u); cursor: grab; touch-action: none; border-radius: 0 0 var(--rin) var(--rin); }
+.sheet__grabber { width: 32px; height: 3px; border-radius: 1.5px; background: color-mix(in oklab, var(--rel) 35%, var(--rule-c)); display: block; }
+.sheet__grab:focus-visible { outline-offset: -2px; }
+/* The sheet's top rows drag it like its grabber (sidebar.tsx), and no swipe on its
+   chrome scrolls the site behind; its lists still scroll, contained. */
+.sb--sheet > .dock__head, .sb--sheet .sb__head, .sb--sheet .thread__bar, .sb--sheet .ed__bar, .sb--sheet .dock__card > .pill { touch-action: none; }
+
+/* ------------------------------------------------------------ cards */
+.card { position: relative; display: grid; grid-template-columns: var(--av) minmax(0, 1fr); column-gap: calc(var(--u) * 3); padding: calc(var(--u) * 3) calc(var(--ui) * 2.5); border-radius: var(--rseg); cursor: pointer; transition: background var(--motion-micro); }
+.card.is-selected, .card:active { background: var(--surface); }
+/* Hover only where a pointer hovers: a tap on touch leaves no sticky fill. */
+@media (hover: hover) { .card:hover { background: var(--surface); } }
+/* The details under a comment breathe; the name row stays close to the words. */
+.card__main { display: grid; grid-template-columns: minmax(0, 1fr); gap: calc(var(--u) * 2.5); min-width: 0; align-content: start; }
+.card__main > .card__top { margin-bottom: calc(var(--u) * -1.5); }
+.card__top { display: flex; align-items: center; gap: calc(var(--u) * 2); min-height: var(--hs); }
+/* Mono beside sans shares the sans baseline: one line of text, not two centred boxes. */
+.card__who { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.card__who > * { display: inline; }
+.card__name { font-weight: var(--wt); }
+.card__time { color: var(--faint); margin-left: calc(var(--ui) * 1.5); }
+.card__who > .msg__task { margin-left: calc(var(--ui) * 1.5); }
+.card__actions { display: flex; align-items: center; gap: 2px; }
+.card__body { overflow-wrap: anywhere; white-space: pre-wrap; display: -webkit-box; -webkit-line-clamp: 6; -webkit-box-orient: vertical; overflow: hidden; }
+.card.is-done .card__body { color: var(--muted); }
+.quote {
+  padding-left: calc(var(--ui) * 2.5); border-left: 2px solid var(--warn); color: var(--muted);
+  font-size: var(--ts); font-weight: var(--wts); line-height: var(--lhs); overflow-wrap: anywhere;
+  display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden;
+}
+/* The agent's state shares the toolbar's row, left of the tools. Where the row is too narrow for both
+   (a card in a phone's list, beside Thread) it takes the line above the tools, whole; an ellipsis only past that. */
+.card__status { display: flex; align-items: center; gap: calc(var(--u) * 4); flex: 0 1 auto; max-width: 100%; min-width: 0; margin: 0; overflow: hidden; white-space: nowrap; }
+.card__status .status { min-width: 0; }
+.status__text { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.card__bar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--u) calc(var(--u) * 2); min-height: var(--hs); }
+.card__tools { display: flex; align-items: center; gap: 2px; margin-left: auto; }
+/* The one borderless text button: it sits in the card's row of icon tools, an icon leading its words, and reads as one of them. */
+.card__thread { margin-left: var(--ui); border-color: transparent; background: transparent; color: var(--muted); }
+@media (hover: hover) { .card__thread:hover:not(:disabled) { color: var(--ink); } }
+
+/* ------------------------------------------------------------ thread */
+.thread { display: flex; flex-direction: column; flex: 1; min-height: 0; }
+/* One left edge down the thread: Back over the replies' avatars, the number over every comment's words. */
+.thread__bar { display: flex; align-items: center; gap: calc(var(--uf) * 3); padding: calc(var(--uf) * 2) calc(var(--uf) * 4); border-bottom: 1px solid transparent; flex: none; transition: border-color var(--motion-micro); }
+.thread__bar.is-scrolled { border-bottom-color: var(--rule-c); }
+.thread__bar .card__top { flex: 1; min-width: 0; }
+/* The first comment, as its card shows it: whole, lined up under the name in the bar. */
+/* A rule in the dividers' colour under it, so the original post reads apart from its replies. */
+.card--thread { display: block; cursor: default; padding: calc(var(--u) * 3) calc(var(--ui) * 4) calc(var(--u) * 3) calc(var(--ui) * 7 + var(--av)); border-bottom: 1px solid var(--rule-c); border-radius: 0; margin-bottom: var(--u); }
+.card--thread:hover, .card--thread:active { background: none; }
+.card--thread .card__body { display: block; -webkit-line-clamp: unset; }
+.card--thread .quote { -webkit-line-clamp: 8; }
+.thread__scroll { flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; padding: 0 0 calc(var(--u) * 4); }
+.msgs { display: grid; }
+.msg { display: grid; grid-template-columns: var(--av) minmax(0, 1fr); column-gap: calc(var(--u) * 3); padding: calc(var(--u) * 2) calc(var(--ui) * 4); }
+.msg__main { min-width: 0; }
+.msg__head { display: flex; align-items: baseline; gap: calc(var(--u) * 1.5); min-height: var(--av); padding-top: calc((var(--av) - var(--lh)) / 2); }
+.msg__name { font-weight: var(--wt); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.msg__time { color: var(--faint); white-space: nowrap; }
+.msg__more { margin-left: auto; opacity: 0; align-self: center; }
+.msg:hover .msg__more, .msg__more:focus-visible, .msg__more[aria-expanded="true"] { opacity: 1; }
+@media (hover: none) { .msg__more { opacity: 1; } }
+.msg__body { overflow-wrap: anywhere; white-space: pre-wrap; }
+/* What a reply points at on a page: a quiet line a tap shows it from. */
+.msg__ref { display: inline-flex; align-items: center; gap: calc(var(--ui) * 1.5); max-width: 100%; margin-top: calc(var(--u) * 1.5); padding: 2px calc(var(--ui) * 2) 2px calc(var(--ui) * 1.5); border-radius: var(--rin); color: var(--muted); font-size: var(--ts); font-weight: var(--wts); line-height: var(--lhs); background: var(--surface); box-shadow: inset 0 0 0 1px var(--edge); transition: background var(--motion-micro), color var(--motion-micro); }
+.msg__ref svg { flex: none; }
+.msg__ref-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@media (hover: hover) { .msg__ref:hover { background: var(--hud-active); color: var(--ink); } }
+.msg__ref:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+/* A blank line in a comment is a paragraph a short step down, not a whole empty line. */
+.para { display: block; }
+.para + .para { margin-top: calc(var(--u) * 3); }
+.msg__flag { font: var(--wt) var(--ts)/var(--lhs) var(--font-sans); color: var(--warn); }
+.msg__task { font: var(--wts) var(--ts)/var(--lhs) var(--font-sans); color: var(--muted); }
+.msg--question { box-shadow: inset 2px 0 0 var(--warn); background: var(--accent-soft); }
+.msg--system { display: block; padding: var(--u) calc(var(--ui) * 4) var(--u) calc(var(--ui) * 7 + var(--av)); font-size: var(--ts); font-weight: var(--wts); line-height: var(--lhs); color: var(--faint); }
+/* A comment's files sit a step below its words, as its pictures do. */
+.msg__main > .files { margin-top: calc(var(--u) * 2); }
+/* The agent's state under the newest reply, the card's status line in the reply's column. */
+.msg__status { display: flex; margin: calc(var(--u) * 2) 0 0; min-width: 0; white-space: nowrap; overflow: hidden; }
+.msg__status .status { min-width: 0; }
+.msg__files { display: flex; flex-wrap: wrap; gap: calc(var(--u) * 2); margin-top: calc(var(--u) * 2); }
+.thumb { display: block; width: 100%; max-width: 280px; border: 1px solid var(--edge); border-radius: var(--rseg); overflow: hidden; background: var(--surface); }
+.thumb img { width: 100%; height: auto; max-height: 180px; object-fit: cover; object-position: top; }
+.thumb:hover { border-color: var(--faint); }
+.agent-line { display: flex; align-items: center; gap: calc(var(--u) * 1.5); padding: calc(var(--u) * 2) calc(var(--ui) * 4) 0 calc(var(--ui) * 7 + var(--av)); font-size: var(--ts); font-weight: var(--wts); line-height: var(--lhs); color: var(--muted); }
+/* The reply box is the composer's card. */
+.thread__compose { flex: none; margin: 0 calc(var(--ui) * 3) calc(var(--u) * 3); }
+
+/* mention field */
+.mfield { position: relative; }
+.mfield__input {
+  display: block; width: 100%; min-height: calc(var(--lh) + var(--u) * 4); resize: none; padding: calc(var(--u) * 2) calc(var(--ui) * 3); border-radius: var(--r);
+  border: 1px solid var(--edge-control); background: var(--field); color: var(--ink); line-height: var(--lh); overflow-y: auto;
+}
+.mfield__input:disabled { opacity: 0.6; }
+/* The mirror behind the field: the field's box and its words laid out
+   the same, the words clear but each mention's chip, so a mention reads as it
+   will once posted. Its weight comes from a hairline stroke under the field's
+   own glyph, never a bolder font: that would move every letter after it. */
+.mfield__mirror { position: absolute; inset: 0; height: auto; min-height: 0; overflow: hidden; white-space: pre-wrap; overflow-wrap: break-word; color: transparent; pointer-events: none; }
+.mfield__mirror + .mfield__input { position: relative; background: transparent; }
+/* In the field a chip can't take width without moving the caret off the
+   words above it, so its padding is invisible spaces in the field's own text
+   — a six-per-em inside, a hair outside — and the CSS adds no width. */
+.mfield__mirror .mention { font-weight: inherit; color: var(--ink); -webkit-text-stroke: 0.4px var(--ink); padding: 1px 0; margin: 0; }
+.mfield__list {
+  position: absolute; left: 0; right: 0; bottom: calc(100% + 4px); z-index: 5; padding: var(--u);
+  background: var(--shell); border: 1px solid var(--edge); border-radius: var(--rpop); box-shadow: var(--shadow-overlay);
+}
+.mfield__list.is-below { bottom: auto; top: calc(100% + 4px); }
+.mfield__option { display: flex; align-items: center; gap: calc(var(--u) * 2); min-height: var(--h); padding: 0 calc(var(--ui) * 2.5); border-radius: var(--rin); cursor: default; }
+/* No hover or lifted row: the list is short and a tap picks. Once
+   the arrow keys move the choice, a quiet fill shows where it is. */
+.mfield__list.is-keyed .mfield__option[aria-selected="true"] { background: color-mix(in oklab, var(--ink) 6%, var(--shell)); }
+.mfield__name { font-weight: var(--wt); }
+.mfield__handle { color: var(--faint); font-size: var(--ts); font-weight: var(--wts); }
+
+/* ------------------------------------------------------------ composer */
+/* One box for writing: the words on a card, files above them, a bar
+   below — Attach on the left, Send on the right. A new comment floats it in
+   a dialog: beside the element on a desktop, above the keyboard on a phone. */
+.composer {
+  position: fixed; z-index: calc(var(--z) + 10); width: 316px; max-width: calc(100vw - 16px); padding: calc(var(--u) * 2) var(--ui) calc(var(--ui) * 3 + 1px);
+  display: grid; gap: calc(var(--u) * 1.5); background: var(--shell); border: 1px solid var(--edge); border-radius: var(--rpop);
+  box-shadow: var(--hud-shadow); animation: pop var(--motion-overlay);
+}
+.composer__head { padding-inline: calc(var(--ui) * 2); }
+.composer__head { display: flex; align-items: center; gap: calc(var(--u) * 2); min-width: 0; padding-right: 0; margin-top: calc(var(--u) * -1); }
+.composer__title { font-weight: var(--wt); white-space: nowrap; }
+/* Where the comment goes, the element and its words: a locator, in the mono detail. */
+.composer__target { flex: 1; font: 400 var(--tm)/var(--lhm) var(--font-mono); letter-spacing: 0.02em; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.composer__info-btn { margin-left: auto; }
+.composer__info-btn + .composer__close, .composer__info + .composer__close { margin-left: 0; }
+.composer__close { margin-left: auto; }
+/* Who sees it and what goes with it: over the field, under the head, on the ✕'s edge. */
+.composer__info {
+  position: absolute; z-index: 40; top: calc(var(--u) * 2 + var(--hs)); right: var(--ui); width: min(300px, calc(100% - var(--ui) * 2));
+  display: grid; gap: calc(var(--u) * 2.5); background: var(--paper); color: var(--ink);
+  border: 1px solid var(--edge); border-radius: var(--rpop); box-shadow: var(--shadow-overlay); animation: pop var(--motion-overlay);
+}
+.composer__info[hidden] { display: none; }
+/* On a phone the sheet sits on the keyboard: the details open above it. */
+.composer--float .composer__info { top: auto; bottom: calc(100% + 6px); right: 0; width: min(300px, 100%); animation-name: pop-up; }
+.composer__info-lead { display: flex; align-items: flex-start; gap: calc(var(--u) * 1.5); font-size: var(--ts); font-weight: var(--wts); line-height: var(--lhs); color: var(--muted); }
+.composer__info-lead .dot { flex: none; width: 6px; height: 6px; margin-top: calc(var(--lhs) / 2 - 3px); }
+.composer__info-lead b { color: var(--ink); font-weight: var(--wt); }
+/* The field lines up with the title's left edge and the ✕'s right, and sits as far from the foot as from the sides. Its
+   ring is drawn 1px outside it, and the ✕'s stroke sits a little inside its glyph's box. */
+.composer > .composer__card { margin-inline: calc(var(--ui) * 2 + 1px) calc(var(--ui) * 2 + 2px); }
+.composer__card { position: relative; display: grid; background: var(--field); border-radius: var(--rseg); box-shadow: 0 0 0 1px var(--edge-control); transition: box-shadow var(--motion-micro); }
+.composer__card:focus-within { box-shadow: 0 0 0 1px var(--accent); }
+/* Files dragged over the window: the box they'll land in — the new
+   comment, or the panel holding the reply or the chat — tints, rings in the
+   accent and says so, as Slack's conversation does. */
+.is-dropping::before { content: ""; position: absolute; inset: 0; z-index: 30; border-radius: inherit; background: color-mix(in oklab, var(--accent) 9%, transparent); box-shadow: inset 0 0 0 2px var(--accent); pointer-events: none; animation: fade var(--motion-micro); }
+.is-dropping::after { content: "Drop to attach"; position: absolute; left: 50%; top: 50%; z-index: 31; transform: translate(-50%, -50%); padding: calc(var(--u) * 2) calc(var(--ui) * 4); border-radius: 999px; background: var(--accent); color: var(--accent-ink); font-size: var(--ts); font-weight: var(--wt); white-space: nowrap; box-shadow: var(--raise-fill); pointer-events: none; animation: fade var(--motion-micro); }
+.composer__card .mfield__input { border: 0; background: transparent; }
+.composer__card .mfield__input:focus-visible { outline: none; }
+.composer__bar { display: flex; align-items: center; justify-content: space-between; padding: 0 calc(var(--ui) * 1.5) calc(var(--u) * 1.5); }
+/* Send: the paper plane, ink on the accent once there's something to send. */
+.send {
+  position: relative; display: inline-grid; place-items: center; flex: none; width: calc(var(--hs) + 2px); height: var(--hs); border-radius: var(--rin);
+  background: var(--accent); color: var(--accent-ink); box-shadow: var(--raise-fill); transition: background var(--motion-micro), color var(--motion-micro), opacity var(--motion-micro);
+}
+.send:hover:not(:disabled) { opacity: 0.88; }
+.send:disabled { background: transparent; color: var(--faint); box-shadow: none; }
+.send::after { content: ""; position: absolute; inset: -6px; }
+/* A finger gets a fuller target for the two actions in the bar (buttons.md: 44pt). */
+@media (pointer: coarse) { .send { width: 36px; height: 32px; } .composer__attach, .composer__pick, .composer__mic { width: 32px; height: 32px; } .send::after, .composer__attach::after, .composer__pick::after, .composer__mic::after { inset: -6px; } }
+/* Pick on the page beside Attach; the room after them pushes Send to the end. */
+.composer__gap { flex: 1; }
+.composer__pick { position: relative; }
+/* Dictate beside Send: while it listens the microphone is pressed,
+   the size of every button in the row; the bars beside it say it's live.
+   The keyboard's focus ring is the app's own, apart from the pressed state. */
+.composer__mic { position: relative; margin-right: var(--u); }
+.composer__mic.is-on, .composer__mic.is-on:hover:not(:disabled) { background: color-mix(in oklab, var(--accent) 14%, transparent); color: var(--accent); }
+/* The voice, left of the microphone: nine bars that rise with it, each the
+   weight of an icon's line (2 of the 22 units a 15px icon is drawn on). */
+.composer__voice { display: inline-flex; align-items: center; gap: 2.5px; height: 14px; margin-right: calc(var(--u) * 2); color: var(--accent); animation: fade var(--motion-micro); }
+.composer__voice i { width: 1.36px; height: 100%; border-radius: 1px; background: currentColor; transform: scaleY(0.18); will-change: transform; }
+
+/* Picking from a box: a floating or phone panel steps aside so the
+   page shows, kept mounted so its words stay; a split column stays beside it.
+   The bar says what to do, where the dock stands. */
+.app.is-picking-hidden .sb { visibility: hidden; pointer-events: none; }
+.pickbar {
+  position: fixed; z-index: calc(var(--z) + 2); left: 50%; bottom: calc(var(--dock-bottom, var(--safe-bottom)) + 4px); transform: translateX(-50%);
+  display: flex; align-items: center; gap: calc(var(--ui) * 2); max-width: calc(100vw - 16px); padding: calc(var(--u) * 2) calc(var(--u) * 2) calc(var(--u) * 2) calc(var(--ui) * 3);
+  background: var(--paper); color: var(--ink); border-radius: 999px; box-shadow: var(--hud-shadow); animation: fade var(--motion-micro);
+  font-size: var(--ts); font-weight: var(--wt); line-height: var(--lhs); white-space: nowrap;
+}
+.pickbar__icon { display: inline-grid; place-items: center; color: var(--accent); }
+.pickbar__text { overflow: hidden; text-overflow: ellipsis; }
+.pickbar .btn--mini { border-radius: 999px; }
+.composer__actions { display: flex; align-items: center; justify-content: flex-end; gap: calc(var(--u) * 2); padding-inline: calc(var(--ui) * 2); }
+.composer__actions .hint { margin-right: auto; padding-left: var(--ui); }
+.composer__error, .form__error { font-size: var(--ts); font-weight: var(--wts); line-height: var(--lhs); color: var(--danger); }
+.composer__card .composer__error { padding: 0 calc(var(--ui) * 3) var(--u); }
+/* A comment edited in place: the reply's field where its words were, Cancel and Save under it. */
+.edit { display: grid; gap: calc(var(--u) * 2); margin-top: var(--u); }
+.edit__bar { display: flex; justify-content: flex-end; gap: var(--u); }
+.msg__edited, .card__edited { color: var(--faint); }
+/* On a phone the dialog floats inset from the edges, above the keyboard: every corner round, no grabber. */
+.composer--float {
+  left: 8px; right: 8px; width: auto; max-width: 520px; margin-inline: auto; bottom: var(--safe-bottom); padding: calc(var(--u) * 3) calc(var(--ui) * 1.5) calc(var(--ui) * 3.5 + 1px);
+  gap: calc(var(--u) * 2); border-radius: var(--rtray); animation: pop-up var(--motion-overlay);
+}
+.composer--float .composer__head { margin-top: calc(var(--u) * -1.5); }
+
+/* Files waiting in the composer, above its words. */
+.pending { display: flex; flex-wrap: wrap; gap: calc(var(--u) * 2); padding: calc(var(--u) * 2.5) calc(var(--ui) * 2.5) 0; list-style: none; margin: 0; }
+/* A file chip: the thumbnail or icon and the name, a tap that
+   opens the viewer; waiting in the composer, its ✕ at the end past a hairline.
+   A sent comment's files are the same chips, in a row after its words. */
+.filepill { position: relative; display: flex; align-items: center; height: var(--h); max-width: 100%; border-radius: var(--rin); background: var(--surface); box-shadow: inset 0 0 0 1px var(--edge); overflow: hidden; }
+.filepill__open { display: flex; align-items: center; min-width: 0; height: 100%; padding-left: 3px; color: var(--ink); border-radius: inherit; transition: background var(--motion-micro); }
+.filepill__open:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+@media (hover: hover) { .filepill__open:hover { background: var(--hud-active); } }
+.filepill__lead { display: grid; place-items: center; flex: none; width: calc(var(--h) - 6px); height: calc(var(--h) - 6px); border-radius: calc(var(--rin) - 3px); background: var(--paper); color: var(--muted); overflow: hidden; }
+.filepill__lead img { width: 100%; height: 100%; object-fit: cover; }
+.filepill__name { padding: 0 calc(var(--ui) * 2) 0 calc(var(--ui) * 1.5); font-size: var(--ts); font-weight: var(--wt); line-height: var(--lhs); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 168px; min-width: 0; }
+.filepill__remove {
+  position: relative; display: grid; place-items: center; flex: none; align-self: stretch; width: calc(var(--h) - 4px);
+  border-left: 1px solid var(--edge); color: var(--muted); transition: background var(--motion-micro), color var(--motion-micro);
+}
+/* Taller to a finger than it looks: the chip's row keeps the room (Apple's 44pt). */
+.filepill__remove::after { content: ""; position: absolute; inset: -8px 0; }
+.filepill__remove:hover { background: var(--hud-active); color: var(--ink); }
+.filepill__remove:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+
+/* A comment's files: its chips in a row after its words. */
+.files { display: flex; flex-wrap: wrap; gap: calc(var(--u) * 2); list-style: none; margin: 0; padding: 0; }
+/* Uploading: a hairline along the foot that fills, then goes. */
+.upload { position: absolute; left: 0; right: 0; bottom: 0; height: 2px; background: color-mix(in oklab, var(--accent) 12%, transparent); overflow: hidden; }
+.upload__fill { display: block; height: 100%; background: var(--accent); transform-origin: left; transition: transform 160ms linear; }
+.sheet-scrim { position: fixed; inset: 0; z-index: calc(var(--z) + 9); background: var(--scrim); animation: fade var(--motion-overlay); }
+
+/* ------------------------------------------------------------ dialogs */
+.scrim { position: fixed; inset: 0; height: 100dvh; z-index: calc(var(--z) + 30); background: var(--scrim); display: grid; place-items: center; padding: max(16px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) max(16px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left)); animation: fade var(--motion-overlay); }
+.dialog {
+  /* 100dvh is the height the browser shows now, between a phone's bars; 100vh is the
+     tallest it could be, which runs under them. The scrim's padding keeps the gutter. */
+  position: relative; width: min(400px, 100%); max-height: 100%; overflow: auto; padding: calc(var(--u) * 6);
+  display: grid; gap: calc(var(--u) * 4); background: var(--paper); color: var(--ink); border: 1px solid var(--edge);
+  border-radius: calc(var(--rpop) + 2px); box-shadow: var(--hud-shadow); animation: pop var(--motion-overlay);
+}
+.dialog:focus-visible { outline: none; }
+.dialog__title { font-weight: var(--wt); padding-right: 32px; }
+.dialog__msg { color: var(--muted); }
+.dialog__actions { display: flex; justify-content: flex-end; gap: calc(var(--u) * 2); }
+.dialog__close { position: absolute; top: calc(var(--u) * 4); right: calc(var(--u) * 4); }
+.shot__tools { display: flex; gap: var(--u); }
+/* The viewer never runs past the screen: the title and the caption keep their
+   height and the picture's frame takes what is left, scrolling a tall picture up
+   and down inside it. The frame clips sideways, so a picture dragged by a
+   finger never brings up a scrollbar. */
+.dialog--shot { width: min(1200px, 100%); display: flex; flex-direction: column; overflow: hidden; gap: calc(var(--u) * 3); padding: calc(var(--u) * 4); }
+.dialog--tall { width: min(440px, 100%); }
+.dialog--shot .dialog__title { padding: 2px 0 0 4px; }
+.shot__frame { flex: 0 1 auto; min-height: 0; overflow: hidden auto; overscroll-behavior: contain; border: 1px solid var(--edge); border-radius: var(--rseg); background: var(--surface); }
+.shot { display: block; width: 100%; height: auto; }
+/* The frame takes the swipe: sideways is the viewer's, up and down scrolls a tall picture. */
+.shot__frame--swipe { touch-action: pan-y pinch-zoom; }
+.shot__frame--swipe > img { user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.shot__frame--swipe > * { transition: transform 0.25s cubic-bezier(0.2, 0, 0, 1), opacity 0.25s ease-out; }
+.shot--in { animation: fade 0.18s ease-out; }
+@media (prefers-reduced-motion: reduce) { .shot__frame--swipe > *, .shot--in { transition: none; animation: none; } }
+/* A file in the viewer: a player at its own size, a PDF and text at a page's. */
+.dialog--small { width: min(440px, 100%); }
+.dialog--text { width: min(860px, 100%); }
+.dialog--doc { width: min(960px, 100%); height: 100%; }
+.dialog--doc .shot__frame { flex: 1 1 auto; overflow: hidden; }
+.shot__frame.is-video { background: #000; }
+.shot__media { display: block; width: 100%; max-height: calc(100dvh - 160px); }
+audio.shot__media { height: 40px; padding: calc(var(--u) * 3); box-sizing: content-box; width: calc(100% - var(--u) * 6); }
+.shot__doc { display: block; width: 100%; height: 100%; border: 0; background: #fff; }
+.shot__text { margin: 0; padding: calc(var(--u) * 4); font-family: var(--font-mono); font-size: var(--ts); line-height: var(--lhs); white-space: pre-wrap; overflow-wrap: anywhere; color: var(--ink); min-height: 120px; }
+.shot__file { display: grid; justify-items: center; gap: calc(var(--u) * 3); padding: calc(var(--u) * 8) calc(var(--u) * 6); text-align: center; }
+.shot__fileicon { position: relative; display: grid; place-items: center; width: 48px; height: 56px; border-radius: var(--rin); background: var(--paper); color: var(--muted); box-shadow: var(--lift); }
+.shot__fileicon svg { margin-top: -8px; }
+.shot__fileicon .mono { position: absolute; bottom: 6px; font-size: 9px; line-height: 1; text-transform: uppercase; }
+.shot__filenote { font-size: var(--ts); line-height: var(--lhs); color: var(--muted); max-width: 30ch; }
+.shot__dl { text-decoration: none; gap: var(--u); }
+.shot__caption { flex: none; font-size: var(--ts); font-weight: var(--wts); line-height: var(--lhs); color: var(--muted); padding: 0 4px; }
+.form { display: grid; gap: calc(var(--u) * 3); }
+.field { display: grid; gap: var(--u); }
+.field__label { font-weight: var(--wt); }
+.form__help { font-size: var(--ts); font-weight: var(--wts); line-height: var(--lhs); color: var(--muted); }
+@media (pointer: coarse) {
+  .dialog__actions .btn { flex: 1; }
+}
+
+/* ------------------------------------------------------------ over the site */
+.hover {
+  position: fixed; left: 0; top: 0; z-index: calc(var(--z) - 2); pointer-events: none;
+  border-radius: 2px; box-shadow: var(--ring-on-site);
+}
+
+.selbtn {
+  position: fixed; left: 0; top: 0; z-index: calc(var(--z) - 1);
+  display: inline-flex; align-items: center; gap: calc(var(--u) * 1.5); height: var(--h); padding: 0 calc(var(--ui) * 3.5) 0 calc(var(--ui) * 3); border-radius: var(--rseg);
+  background: var(--accent); color: var(--accent-ink); font-weight: var(--wt); white-space: nowrap;
+  box-shadow: 0 0 0 1px var(--paper), 0 4px 14px rgba(0, 0, 0, 0.22);
+}
+.selbtn:hover { opacity: 0.9; }
+/* A pin wears its thread's number: the release's ink and tint until it is read here, then ink. */
+.pin {
+  position: fixed; left: 0; top: 0; width: 0; height: 0; z-index: calc(var(--z) - 1);
+  --pin-bg: color-mix(in oklab, var(--rel) 55%, var(--ink)); --pin-ink: color-mix(in oklab, var(--rel) 13%, var(--paper));
+}
+.pin.is-read { --pin-bg: var(--ink); --pin-ink: var(--paper); }
+.pin__body {
+  position: absolute; left: 0; bottom: 0; display: grid; place-items: center;
+  width: var(--pin); height: var(--pin); border-radius: calc(var(--pin) / 2) calc(var(--pin) / 2) calc(var(--pin) / 2) 3px;
+  background: var(--pin-bg, var(--ink)); color: var(--pin-ink, var(--paper));
+  box-shadow: 0 0 0 2px var(--paper), 0 2px 8px rgba(0, 0, 0, 0.28);
+  font: 500 var(--tm)/1 var(--font-mono); font-variant-numeric: tabular-nums;
+  transition: box-shadow var(--motion-micro);
+}
+.pin__body::before { content: ""; position: absolute; inset: calc(var(--pin-hit) * -1); border-radius: 50%; }
+.pin:hover .pin__body { box-shadow: 0 0 0 2px var(--paper), 0 0 0 4px var(--pin-bg, var(--ink)), 0 2px 8px rgba(0, 0, 0, 0.28); }
+.pin:focus-visible { outline: none; }
+.pin:focus-visible .pin__body, .pin.is-selected .pin__body { box-shadow: var(--ring-on-site), 0 2px 8px rgba(0, 0, 0, 0.28); }
+.pin.is-resolved .pin__body { background: var(--paper); color: var(--ok); box-shadow: 0 0 0 1.5px var(--ok), 0 2px 8px rgba(0, 0, 0, 0.2); }
+.pin.is-draft { touch-action: none; cursor: grab; }
+.pin.is-draft.is-dragging { cursor: grabbing; }
+.pin.is-draft .pin__body { background: var(--accent); color: var(--accent-ink); font-size: 14px; }
+.pin.is-dragging .pin__body { box-shadow: 0 0 0 2px var(--paper), 0 6px 16px rgba(0, 0, 0, 0.32); }
+/* A comment's area: the draft's, the open thread's, the one being dragged out. */
+.area {
+  position: fixed; left: 0; top: 0; z-index: calc(var(--z) - 2); pointer-events: none;
+  border-radius: 2px; box-shadow: var(--ring-on-site); background: color-mix(in srgb, var(--accent) 10%, transparent);
+}
+.area.is-band { background: color-mix(in srgb, var(--accent) 14%, transparent); }
+/* Marks drawn with ⌥ held while commenting: red, with a soft white edge so they read on any page. */
+.ink { position: fixed; left: 0; top: 0; width: 100vw; height: 100vh; overflow: visible; z-index: calc(var(--z) - 2); pointer-events: none; }
+.ink path { fill: none; stroke-linecap: round; stroke-linejoin: round; }
+.ink__halo { stroke: rgba(255, 255, 255, 0.85); stroke-width: 6px; }
+.ink__line { stroke: var(--pen); stroke-width: 3px; }
+.pin__body::after { content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; }
+.pin.is-pulsing .pin__body::after { animation: pulse 900ms ease-out 2; }
+@keyframes pulse {
+  0% { box-shadow: 0 0 0 0 var(--pin-bg, var(--ink)); opacity: 0.7; }
+  100% { box-shadow: 0 0 0 14px var(--pin-bg, var(--ink)); opacity: 0; }
+}
+
+.split-frame { position: fixed; top: 0; height: 100vh; height: 100dvh; border: 0; z-index: calc(var(--z) - 4); background: #fff; color-scheme: normal; transition: left var(--motion-overlay), width var(--motion-overlay); }
+
+/* ------------------------------------------------------------ device preview
+   The other kind of device, in the same frame: on a quiet backdrop below
+   everything drawn over the page, the frame lifted off it, its size above
+   it. A phone's frame drags out from its left, right and bottom edges; a
+   desktop's moves under the fingers, shrunk by the camera (preview.tsx). */
+.stage { position: fixed; z-index: calc(var(--z) - 5); background: var(--surface); animation: fade var(--motion-overlay); }
+.stage--desktop { touch-action: none; }
+.split-frame--phone, .split-frame--desktop { box-shadow: 0 0 0 1px var(--edge), var(--hud-shadow); animation: fade var(--motion-overlay); }
+.split-frame--phone { transform-origin: 0 0; border-radius: 16px; transition: left var(--motion-overlay), top var(--motion-overlay), width var(--motion-overlay), height var(--motion-overlay), transform var(--motion-overlay); }
+.split-frame--desktop { transform-origin: 0 0; border-radius: 6px; transition: none; }
+.stage__chrome { position: fixed; inset: 0; z-index: calc(var(--z) - 3); pointer-events: none; }
+.stage__chrome > * { pointer-events: auto; }
+/* The size bar: the device (a pop-up), its width and height (typed), the zoom. */
+.stage__bar {
+  position: fixed; transform: translateX(-50%); display: flex; align-items: center; gap: 2px; height: var(--hs); padding: 2px;
+  border-radius: var(--rseg); background: var(--paper); box-shadow: var(--lift); white-space: nowrap;
+}
+.stage__preset {
+  display: inline-flex; align-items: center; gap: var(--u); height: 100%; padding: 0 calc(var(--ui) * 2) 0 calc(var(--ui) * 2.5); border-radius: var(--rin);
+  font-weight: var(--wt); font-size: var(--ts); color: var(--ink); cursor: pointer; transition: background var(--motion-micro);
+}
+.stage__preset:hover, .stage__preset[aria-expanded="true"] { background: var(--hud-active); }
+.stage__preset svg { color: var(--muted); }
+.stage__dims { display: inline-flex; align-items: center; gap: 1px; padding: 0 var(--ui); font: 400 var(--tm)/var(--lhm) var(--font-mono); color: var(--faint); }
+.stage__dims--read { padding: 0 calc(var(--ui) * 2); color: var(--muted); }
+.stage__num {
+  width: 5ch; height: calc(var(--hs) - 4px); padding: 0; border: 0; border-radius: var(--rin); background: transparent;
+  font: 400 var(--tm)/var(--lhm) var(--font-mono); color: var(--ink); text-align: center; outline: none; transition: background var(--motion-micro);
+}
+.stage__num:hover { background: var(--well); }
+.stage__num:focus { background: var(--surface); box-shadow: 0 0 0 2px var(--accent); }
+.stage__zoom {
+  height: 100%; padding: 0 calc(var(--ui) * 2); border-left: 1px solid var(--rule-c); border-radius: 0 var(--rin) var(--rin) 0;
+  font: 400 var(--tm)/var(--lhm) var(--font-mono); color: var(--muted); display: inline-flex; align-items: center;
+}
+button.stage__zoom { cursor: pointer; transition: color var(--motion-micro), background var(--motion-micro); }
+button.stage__zoom:hover { color: var(--ink); background: var(--hud-active); }
+.stage__preset:focus-visible, button.stage__zoom:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+/* Reload the frame: before Close, after the same rule; the arrow turns once a press. */
+.stage__reload {
+  display: grid; place-items: center; width: calc(var(--hs) - 4px); height: 100%; margin-left: 2px; border-radius: var(--rin); color: var(--muted);
+  box-shadow: -3px 0 0 -2px var(--rule-c); transition: color var(--motion-micro), background var(--motion-micro);
+}
+.stage__reload svg { transition: transform 500ms cubic-bezier(0.2, 0.8, 0.2, 1); }
+.stage__reload:hover { color: var(--ink); background: var(--hud-active); }
+.stage__reload:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.stage__reload:disabled { opacity: 0.4; cursor: default; }
+@media (prefers-reduced-motion: reduce) { .stage__reload svg { transition: none; } }
+.stage__reload + .stage__close { box-shadow: none; margin-left: 0; }
+/* Close the preview: last in the bar, after a rule. */
+.stage__close {
+  display: grid; place-items: center; width: calc(var(--hs) - 4px); height: 100%; margin-left: 2px; border-radius: var(--rin); color: var(--muted);
+  box-shadow: -3px 0 0 -2px var(--rule-c); transition: color var(--motion-micro), background var(--motion-micro);
+}
+.stage__close:hover { color: var(--ink); background: var(--hud-active); }
+.stage__close:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+/* ------------------------------------------------------------ the canvas
+   Pages side by side on a dotted surface that pans and zooms. Tiles live in
+   the world (moved by the camera, laid out at its zoom); their names, and
+   the bar, stay screen-sized above it. */
+.canvas {
+  position: fixed; z-index: calc(var(--z) - 5); overflow: hidden; touch-action: none; cursor: default; user-select: none; -webkit-user-select: none;
+  background-color: var(--surface); background-image: radial-gradient(circle, var(--edge) 1px, transparent 1.2px); animation: fade var(--motion-overlay);
+}
+/* Drawn at the size it shows: each tile laid out in screen pixels as the camera zooms, the world
+   only ever translated. A world scaled down from desktop size asks the browser for a backing store as big as
+   every page together — what took a phone's tab down. Only a live page's frame is scaled, inside its tile. */
+.canvas__world { position: absolute; left: 0; top: 0; will-change: transform; }
+.tile { position: absolute; background: #fff; border-radius: max(2px, calc(6px * var(--cz))); overflow: hidden; box-shadow: 0 0 0 1px var(--edge), 0 4px 16px color-mix(in oklab, var(--shade) 8%, transparent); contain: strict; }
+.tile.is-active { box-shadow: 0 0 0 2px var(--accent), 0 8px 32px color-mix(in oklab, var(--shade) 16%, transparent); }
+.tile__shot { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: top; pointer-events: none; }
+.tile__wait { position: absolute; inset: 0; display: grid; place-items: start center; padding: calc(360px * var(--cz)) calc(48px * var(--cz)) 0; background: linear-gradient(180deg, #fbfaf7, #f3f1ea); color: #8b877d; font: 550 calc(56px * var(--cz))/1.15 var(--font-sans); text-align: center; overflow: hidden; }
+.tile__frame { position: absolute; left: 0; top: 0; border: 0; background: #fff; color-scheme: normal; transform-origin: 0 0; opacity: 0; transition: opacity var(--motion-micro); }
+.tile__frame.is-ready { opacity: 1; }
+/* Loading only to be measured (and pictured): laid out, never painted. */
+.tile__frame.is-unseen { visibility: hidden; }
+/* A page on its way: the spinner alone, centred in what shows of the tile, in the page's own
+   text colour so it reads on any site, after a beat so a quick load never flashes one. Drawn at screen
+   size over the canvas, not in the tile. */
+/* Its name steps aside for the spinner: the label above the tile still says which page it is. */
+.tile.is-loading .tile__wait span { opacity: 0; transition: opacity var(--motion-micro) 180ms; }
+.tile__loading { position: absolute; width: 18px; height: 18px; margin: -9px 0 0 -9px; color: #8b877d; pointer-events: none; animation: fade var(--motion-micro) 180ms both; }
+.tile__loading .spinner { display: block; border-color: color-mix(in srgb, currentColor 30%, transparent); border-top-color: currentColor; }
+.tile--slot { background: none; box-shadow: none; border: 2px dashed var(--edge); border-radius: max(4px, calc(12px * var(--cz))); contain: none; }
+.canvas__add {
+  position: absolute; display: flex; align-items: center; justify-content: center; border-radius: 12px; color: var(--muted); cursor: pointer;
+  transition: color var(--motion-micro), background var(--motion-micro);
+}
+.canvas__add:hover { color: var(--ink); background: color-mix(in srgb, var(--well) 60%, transparent); }
+.canvas__add:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.canvas__add-in { display: inline-flex; align-items: center; gap: calc(var(--u) * 2); font-weight: var(--wt); white-space: nowrap; }
+.tile__remove { display: grid; place-items: center; flex: none; width: 18px; height: 18px; border-radius: 50%; color: var(--faint); transition: color var(--motion-micro), background var(--motion-micro); }
+.tile__remove:hover { color: var(--ink); background: var(--hud-active); }
+.tile__remove:focus-visible { outline: 2px solid var(--accent); }
+.tile__remove:disabled { opacity: 0.35; cursor: default; background: none; color: var(--faint); }
+.tile__acts { display: inline-flex; align-items: center; gap: 2px; flex: none; }
+.canvas__opt { display: inline-flex; align-items: center; gap: var(--u); }
+.canvas__picker { max-width: none; max-height: min(420px, 60vh); display: flex; flex-direction: column; gap: var(--u); z-index: 1; }
+.canvas__picker .search { flex: none; }
+/* The Pages panel's rows, with the + always shown: picking is what the row is for. */
+.canvas__picks { flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; margin: 0; padding: 0; list-style: none; }
+.canvas__picks .nav__item { color: var(--ink); padding-right: var(--ui); }
+.canvas__picks .nav__row.is-at { background: var(--well); }
+.canvas__pick-add { flex: none; display: grid; place-items: center; width: calc(var(--hs) - 4px); height: calc(var(--hs) - 4px); border-radius: var(--rin); color: var(--muted); }
+.canvas__picks .nav__row.is-at .canvas__pick-add { color: var(--ink); }
+.canvas__empty { position: absolute; text-align: center; color: var(--muted); font-size: var(--ts); font-weight: var(--wts); pointer-events: none; }
+.tile__catch { position: absolute; inset: 0; cursor: pointer; }
+.tile__catch:hover { box-shadow: inset 0 0 0 2px var(--faint); }
+.tile__label {
+  position: absolute; display: flex; align-items: center; justify-content: space-between; gap: calc(var(--u) * 2); height: 18px;
+  font-size: var(--ts); font-weight: var(--wts); line-height: 18px; color: var(--muted); white-space: nowrap; pointer-events: auto; cursor: pointer;
+}
+.tile__name { display: inline-flex; align-items: center; gap: calc(var(--u) * 2); min-width: 0; overflow: hidden; }
+.tile__title { font-weight: var(--wt); color: var(--ink); overflow: hidden; text-overflow: ellipsis; }
+.tile__label.is-active .tile__title { color: var(--accent); }
+.tile__path { font: 400 var(--tm)/18px var(--font-mono); color: var(--faint); overflow: hidden; text-overflow: ellipsis; }
+.canvas__bar { gap: 4px; }
+.canvas__title { display: inline-flex; align-items: center; gap: calc(var(--u) * 2); padding: 0 calc(var(--ui) * 2) 0 calc(var(--ui) * 2.5); font-weight: var(--wt); font-size: var(--ts); color: var(--ink); }
+.canvas__count { font: 400 var(--tm)/var(--lhm) var(--font-mono); color: var(--faint); }
+.canvas__opt { height: 100%; padding: 0 calc(var(--ui) * 2); border-radius: 3px; font-size: var(--ts); font-weight: var(--wts); color: var(--muted); transition: color var(--motion-micro); }
+.canvas__opt:hover { color: var(--ink); }
+.canvas__close { display: grid; place-items: center; width: calc(var(--hs) - 4px); height: 100%; border-radius: var(--rin); color: var(--muted); transition: color var(--motion-micro), background var(--motion-micro); }
+.canvas__close:hover { color: var(--ink); background: var(--hud-active); }
+.canvas__opt:focus-visible, .canvas__close:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+
+.stage__edge { position: fixed; display: grid; place-items: center; touch-action: none; outline: none; }
+.stage__edge--left, .stage__edge--right { width: 12px; cursor: ew-resize; }
+.stage__edge--bottom { height: 12px; cursor: ns-resize; }
+.stage__handle { width: 4px; height: 36px; border-radius: 2px; background: var(--faint); opacity: 0.35; transition: opacity var(--motion-micro); }
+.stage__edge--bottom .stage__handle { width: 36px; height: 4px; }
+.stage__edge:hover .stage__handle, .stage__edge.is-dragging .stage__handle, .stage__edge:focus-visible .stage__handle { opacity: 1; }
+.stage__edge:focus-visible .stage__handle { background: var(--accent); }
+
+/* ------------------------------------------------------------ motion */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; }
+  /* Under Reduce Motion the pulse is a steady ring, no expanding wave. */
+  .pin.is-pulsing .pin__body { box-shadow: var(--ring-on-site), 0 2px 8px rgba(0, 0, 0, 0.28); }
+  .status--working .status__dot, .status--reading .status__dot, .state__dot { animation: none; }
+  /* The notice's ring is its clock, not movement across the screen: it keeps its time. */
+  .ring__left { animation-duration: var(--life) !important; }
+}
+
+/* Presence: who else is here (presence.tsx). Stacked faces, each ringed in
+   the panel's paper so the overlap reads; the stack is one target. */
+.here {
+  display: inline-flex; align-items: center; height: var(--hs); padding: 0 var(--ui); margin-right: var(--ui);
+  border: 0; border-radius: var(--rin); background: none; cursor: pointer;
+}
+.here:hover { background: var(--accent-soft); }
+.dock__end > .here { margin-right: 0; }
+/* On the dock's top the faces' ring is the dock's own tint, so a stack reads as cut-outs, not white rings. */
+.dock__end > .here > .here__face, .dock__end > .here > .here__more { box-shadow: 0 0 0 2px color-mix(in oklab, var(--rel) 13%, var(--paper)); }
+/* No fill behind the stack on hover or press: the faces are the control. The +N takes the dock's border tone and the state's ink, as Live beside it does. */
+.dock__end > .here:hover { background: none; }
+.dock__end > .here > .here__more { background: color-mix(in oklab, var(--rel) 26%, var(--paper)); color: color-mix(in oklab, var(--rel) 55%, var(--ink)); }
+.here:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.here__face { box-shadow: 0 0 0 2px var(--paper); }
+.here > .here__face + .here__face, .here > .here__face + .here__more { margin-left: -6px; }
+.here__more {
+  display: inline-grid; place-items: center; height: 20px; min-width: 20px; padding: 0 5px; border-radius: 10px;
+  background: var(--surface); color: var(--muted); box-shadow: 0 0 0 2px var(--paper);
+  font: 500 var(--tm)/1 var(--font-mono); font-variant-numeric: tabular-nums;
+}
+.here__list { width: 280px; padding: calc(var(--u) * 3) 0 calc(var(--u) * 2); }
+.here__title { margin: 0 calc(var(--ui) * 4) calc(var(--u) * 2); font: var(--wt) var(--ts)/var(--lhs) var(--font-sans); color: var(--faint); }
+.here__list ul { margin: 0; padding: 0; list-style: none; }
+.here__row { display: flex; align-items: center; gap: calc(var(--u) * 3); min-height: 36px; padding: var(--u) calc(var(--ui) * 4); }
+.here__row .here__face { box-shadow: none; }
+.here__who { display: grid; min-width: 0; flex: 1; }
+.here__name { font-weight: var(--wt); color: var(--ink); }
+.here__line { font-size: var(--ts); font-weight: var(--wts); line-height: var(--lhs); color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@media (pointer: coarse) {
+  .here__row { min-height: 35.2px; }
+}
+
+/* ------------------------------------------------------------ search */
+/* Search is a panel in the dock: its field is the Comments and Pages
+   panels' field, its rows line up with the Pages list. */
+.find { display: flex; flex-direction: column; flex: 1; min-height: 0; }
+.find .sb__controls { align-items: center; }
+.palette__help { padding: 0 calc(var(--ui) * 4) var(--u); font-size: var(--ts); font-weight: var(--wts); line-height: var(--lhs); color: var(--muted); }
+.palette__list { flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; padding: 0 calc(var(--ui) * 1.5) calc(var(--u) * 4); }
+.palette__group + .palette__group { margin-top: var(--u); }
+.palette__section { padding: calc(var(--u) * 3) calc(var(--ui) * 2.5) calc(var(--u) * 3); font: var(--wt) var(--ts)/var(--lhs) var(--font-sans); color: var(--faint); }
+/* A list row, one for search and notifications: a small icon in the
+   muted ink, centred on the first line however many lines follow, the words,
+   and on the right a hint, a check or a time, also on the first line. */
+.item { display: grid; grid-template-columns: 14px minmax(0, 1fr); grid-auto-flow: column; grid-auto-columns: auto; align-items: start; align-content: center; column-gap: calc(var(--u) * 3); width: 100%; min-height: 36px; padding: calc(var(--u) * 1.5) calc(var(--ui) * 2.5); border-radius: var(--rseg); text-align: left; color: var(--ink); cursor: pointer; }
+.item.is-active, button.item:hover { background: var(--hud-active); }
+/* A site's rows: one with no icon, and one that opens nothing. */
+.item--bare { grid-template-columns: minmax(0, 1fr); }
+.item--still { cursor: default; }
+.item__icon { display: grid; place-items: center; height: var(--lh); color: var(--muted); }
+.item__text { min-width: 0; display: grid; }
+.item__title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: var(--wt); }
+.item__detail, .item__snippet { font-size: var(--ts); font-weight: var(--wts); line-height: var(--lhs); color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.item__detail.is-path { font: 400 var(--tm)/var(--lhm) var(--font-mono); color: var(--faint); }
+.item__snippet { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.item__snippet mark { background: var(--highlight); color: inherit; border-radius: 2px; padding: 0 1px; }
+.item__check { color: var(--ok); height: var(--lh); }
+.item__hint { display: inline-flex; align-items: center; gap: calc(var(--u) * 1.5); height: var(--lh); font-size: var(--ts); font-weight: var(--wts); color: var(--faint); }
+.palette__empty { padding: calc(var(--u) * 4) calc(var(--ui) * 2.5); color: var(--muted); }
+
+/* ------------------------------------------------------------ new page */
+.newpage {
+  position: fixed; left: 0; top: 0; z-index: calc(var(--z) - 1); display: grid; gap: calc(var(--u) * 3); padding: calc(var(--u) * 4);
+  background: var(--paper); border: 1px solid var(--edge); border-radius: var(--rpop); box-shadow: var(--hud-shadow);
+}
+.newpage__head { display: flex; align-items: baseline; gap: calc(var(--u) * 2); min-width: 0; }
+.newpage__title { font-weight: var(--wt); }
+.newpage__path { font: 400 var(--tm)/var(--lhm) var(--font-mono); color: var(--muted); background: var(--surface); border-radius: var(--rin); padding: 1px 6px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.newpage__name { font-weight: var(--wt); }
+.newpage .mfield__input { min-height: 120px; }
+.newpage__foot { display: grid; gap: calc(var(--u) * 2); }
+.newpage__note { font-size: var(--ts); font-weight: var(--wts); line-height: var(--lhs); color: var(--faint); }
+.newpage__status { display: grid; grid-template-columns: 32px 1fr; gap: calc(var(--u) * 3); align-items: start; }
+.newpage__status .btn { margin-top: calc(var(--u) * 2); }
+.newpage__mark { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; background: var(--peer-agent); color: var(--peer-agent-ink); }
+.newpage__mark--working { animation: breathe 1.4s ease-in-out infinite; }
+.newpage__line { font-weight: var(--wt); }
+.newpage__sub { color: var(--muted); font-size: var(--ts); font-weight: var(--wts); line-height: var(--lhs); white-space: pre-wrap; }
+.newpage--compact .composer__actions .btn { flex: 1; }
+
+/* ------------------------------------------------------------ pages and content: navigator */
+.nav { display: flex; flex-direction: column; flex: 1; min-height: 0; }
+.nav__list { flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; margin-top: calc(var(--u) * 2); padding: var(--u) calc(var(--ui) * 1.5) calc(var(--u) * 4); }
+.nav__group + .nav__group { margin-top: calc(var(--u) * 2); }
+/* An eyebrow title over the rows it names: 9px between them, so it reads as their head, not one more row. */
+.nav__label { display: flex; align-items: baseline; gap: calc(var(--u) * 2); padding: calc(var(--u) * 3) calc(var(--ui) * 2.5) calc(var(--u) * 3); font: var(--wt) var(--ts)/var(--lhs) var(--font-sans); color: var(--faint); }
+/* Its count stays a detail: the mono, on the label's baseline. */
+.nav__count { font: 400 var(--tm)/var(--lhm) var(--font-mono); letter-spacing: 0.04em; font-variant-numeric: tabular-nums; }
+.nav__row { display: flex; align-items: center; gap: 2px; border-radius: var(--rseg); }
+.nav__row:hover { background: var(--well); }
+.nav__item { flex: 1; min-width: 0; display: flex; align-items: center; gap: calc(var(--u) * 3); min-height: 36px; padding: calc(var(--u) * 1.5) calc(var(--ui) * 2.5); border-radius: var(--rseg); text-align: left; }
+/* The page shown here: the whole row is lifted, its Edit and Add or Take Out inside it. */
+.nav__row:has(> .nav__item[aria-current="page"]) { background: var(--paper); box-shadow: 0 0 0 1px var(--edge), var(--raise); }
+.nav__icon { display: grid; place-items: center; width: 16px; color: var(--muted); flex: none; }
+.nav__text { flex: 1; min-width: 0; display: flex; align-items: baseline; gap: calc(var(--u) * 3); }
+.nav__title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: var(--wt); min-width: 0; }
+/* The path, mono and in its own case, pushed right. */
+.nav__detail { margin-left: auto; flex: none; max-width: 50%; font: 400 var(--tm)/var(--lhm) var(--font-mono); color: var(--faint); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nav__item .nav__detail.is-pending { color: var(--warn); }
+/* In a release: Draft (the pages it changed) and All, like the comments' tabs. */
+.nav__tag { flex: none; height: 16px; padding: 0 calc(var(--ui) * 1.5); align-self: center; }
+.nav__tag--added { color: var(--ok); background: var(--ok-soft); }
+.nav__tag--deleted { color: var(--danger); background: var(--danger-soft); }
+.nav__item:disabled { cursor: default; }
+.nav__item:disabled .nav__title { color: var(--muted); text-decoration: line-through; text-decoration-thickness: 1px; }
+.nav__sitewide { display: grid; gap: calc(var(--u) * 2); justify-items: start; margin: calc(var(--u) * 3) calc(var(--ui) * 2.5) 0; padding-top: calc(var(--u) * 3); border-top: 1px solid var(--rule-c); color: var(--muted); font-size: var(--ts); font-weight: var(--wts); line-height: var(--lhs); }
+/* The page's open comments, in the pin's shape. */
+.nav__pins { flex: none; display: inline-grid; place-items: center; min-width: 18px; height: 18px; padding: 0 4px; border-radius: 9px 9px 9px 3px; background: var(--surface); color: var(--muted); box-shadow: inset 0 0 0 1px var(--edge); }
+/* Every page row keeps the count's column, so the paths line up. */
+.nav__pins.is-none { visibility: hidden; }
+/* Edit content: with a pointer it rises over the row's end on hover, so no row
+   gives up a column for it; on touch, with no hover, it keeps its own. */
+.nav__row { position: relative; }
+.nav__edit { position: absolute; right: calc(var(--u) * 2); top: 50%; transform: translateY(-50%); opacity: 0; background: var(--paper); box-shadow: 0 0 0 1px var(--edge), var(--raise); }
+.nav__row:hover .nav__edit, .nav__edit:focus-visible { opacity: 1; }
+@media (hover: hover) { .nav__row:is(:hover, :focus-within):has(.nav__more) :is(.nav__detail--count, .nav__chev) { visibility: hidden; } }
+/* Take a hand-added page out of the release: on hover, beside Edit. Pages join by being edited, or on the canvas. */
+.nav__keep { position: absolute; right: calc(var(--u) * 2); top: 50%; transform: translateY(-50%); opacity: 0; background: var(--paper); box-shadow: 0 0 0 1px var(--edge), var(--raise); }
+.nav__row:has(.nav__keep) .nav__edit { right: calc(var(--u) * 3 + var(--hs)); }
+.nav__row:hover .nav__keep, .nav__keep:focus-visible { opacity: 1; }
+.nav__group--release .nav__rel { color: var(--accent); }
+/* What the release changed, and its site-wide note, end at a rule before the
+   rest of the site's pages: the same inset line the note sits under. */
+.nav__group--release + .nav__group { margin-top: calc(var(--u) * 3); }
+.nav__group--release + .nav__group::before { content: ""; display: block; margin: 0 calc(var(--ui) * 2.5); border-top: 1px solid var(--rule-c); }
+.nav__hint { padding: var(--u) calc(var(--ui) * 2.5) calc(var(--u) * 2); font-size: var(--ts); font-weight: var(--wts); line-height: var(--lhs); }
+@media (hover: none) {
+  .nav__edit, .nav__keep { position: relative; right: auto; top: auto; transform: none; opacity: 1; margin-right: var(--ui); background: none; box-shadow: none; }
+  .nav__row:has(.nav__keep) .nav__edit { right: auto; }
+  /* On touch the pencil keeps its own column, so the path sits close against it:
+     no empty count column, and no end padding before it. */
+  .nav__row:has(.nav__edit) > .nav__item { padding-right: var(--u); }
+  .nav__row:has(.nav__edit) .nav__pins.is-none { display: none; }
+}
+.nav__note { padding: calc(var(--u) * 4) calc(var(--ui) * 2.5); color: var(--muted); font-size: var(--ts); font-weight: var(--wts); line-height: var(--lhs); max-width: 40ch; }
+.nav__dot { display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: var(--warn); margin-right: 6px; vertical-align: middle; }
+
+/* ------------------------------------------------------------ content: editor, and a release's review */
+.ed { display: flex; flex-direction: column; flex: 1; min-height: 0; }
+/* The bar's hairline shows only once the view scrolls under it (layers.ts › useScrollEdges). */
+.ed__bar { display: flex; align-items: center; gap: calc(var(--uf) * 2); padding: calc(var(--uf) * 2); border-bottom: 1px solid transparent; flex: none; transition: border-color var(--motion-micro); }
+.ed__bar.is-scrolled { border-bottom-color: var(--rule-c); }
+.ed__heading { flex: 1; min-width: 0; display: flex; align-items: baseline; gap: calc(var(--u) * 2); }
+.ed__title { font-weight: var(--wt); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: none; max-width: 70%; }
+.ed__meta { font: 400 var(--tm)/var(--lhm) var(--font-mono); letter-spacing: 0.04em; text-transform: uppercase; color: var(--faint); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.ed__meta .nav__dot { margin-right: 4px; }
+.ed__error { display: flex; align-items: center; gap: calc(var(--u) * 3); justify-content: space-between; margin: calc(var(--u) * 2) calc(var(--ui) * 4) 0; padding: calc(var(--u) * 2) calc(var(--ui) * 3); border-radius: var(--rseg); background: var(--danger-soft); color: var(--danger); font-size: var(--ts); font-weight: var(--wts); line-height: var(--lhs); }
+.ed__note { margin: calc(var(--u) * 2) 0 0; padding: calc(var(--u) * 2) calc(var(--ui) * 3); border-radius: var(--rseg); background: var(--surface); color: var(--muted); font-size: var(--ts); font-weight: var(--wts); line-height: var(--lhs); }
+.ed > .ed__note { margin: calc(var(--u) * 2) calc(var(--ui) * 4) 0; }
+.ed__note--peers { display: flex; align-items: center; gap: calc(var(--u) * 2); }
+.ed__note--peers .avatar + .avatar { margin-left: calc(var(--u) * -3); box-shadow: 0 0 0 2px var(--surface); }
+.ed__scroll { flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; padding: calc(var(--u) * 4) calc(var(--ui) * 6) calc(var(--u) * 6); }
+/* A settings page never scrolls sideways, whatever a field asks for. */
+.set-page > .ed__scroll { overflow-x: hidden; }
+/* A site's Settings page is rows, as Settings' home is: its gutters, not a form's. */
+.set-page--rows > .ed__scroll { padding: calc(var(--u) * 2) calc(var(--ui) * 1.5) calc(var(--u) * 4); }
+/* One column that never grows past the panel: a long file name or a wide picture shrinks to fit rather than pushing the view sideways. */
+.ed__doc { display: grid; grid-template-columns: minmax(0, 1fr); gap: calc(var(--u) * 4); max-width: 68ch; }
+.ed__text { display: block; width: 100%; resize: none; overflow: hidden; border: 0; outline: none; background: none; padding: 4px 0; border-radius: 4px; color: var(--ink); -webkit-user-select: text; user-select: text; }
+.ed__text:focus-visible { box-shadow: none; outline: 2px solid var(--accent); outline-offset: 4px; }
+.ed__text::placeholder { color: var(--faint); }
+.ed__h1 { font-size: 22px; line-height: 28px; font-weight: var(--wt); letter-spacing: -0.015em; }
+.ed__lede { font-size: 14px; line-height: 22px; color: var(--muted); }
+.ed__text--prose { white-space: pre-wrap; tab-size: 2; }
+.ed__fields { display: grid; gap: calc(var(--u) * 4); }
+.ed__field { display: grid; gap: var(--u); }
+.ed__label { font-size: var(--ts); line-height: var(--lhs); font-weight: var(--wt); color: var(--muted); }
+.ed__input { border: 1px solid var(--edge-control); border-radius: var(--r); padding: calc(var(--u) * 2) calc(var(--ui) * 3); background: var(--field); }
+.ed__input:focus-visible { outline: 2px solid var(--accent); outline-offset: 0; }
+/* A value you can't change here reads as the value: the ink at the body size, under its small muted label, like a field's words. Why it's fixed goes in .ed__help below it. */
+/* Typed fields: a switch sits beside its label; a date, number or choice keeps a field's height. */
+.ed__field--switch { grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: calc(var(--u) * 3); }
+.ed__field--switch > .ed__help { grid-column: 1 / -1; }
+.ed__control, .ed__control.input { max-width: 240px; }
+/* A token field (HIG › Token fields): the items as tokens, the box to add one after them, suggestions under it. */
+.tokens-wrap { position: relative; }
+.tokens {
+  display: flex; flex-wrap: wrap; align-items: center; gap: var(--u); min-height: var(--h); padding: calc(var(--u) - 1px) var(--u);
+  border: 1px solid var(--edge-control); border-radius: var(--r); background: var(--field); cursor: text;
+}
+.tokens:focus-within { outline: 2px solid var(--accent); outline-offset: 0; border-color: transparent; }
+.tokens.is-disabled { opacity: 0.6; cursor: default; }
+.token {
+  display: inline-flex; align-items: center; gap: 2px; max-width: 100%; height: var(--chip); padding: 0 2px 0 calc(var(--ui) * 2); border-radius: var(--rin);
+  background: var(--accent); color: var(--accent-ink); font-size: var(--ts); line-height: var(--lhs);
+}
+.token:not(:has(.token__remove)) { padding-right: calc(var(--ui) * 2); }
+/* Tokens are filled like the primary button: the things a field holds stand out from the field.
+   A reference to something the site no longer has: shown as written, outlined instead. */
+.token.is-unknown { background: none; color: var(--muted); box-shadow: inset 0 0 0 1px var(--edge-control); font-family: var(--font-mono); font-size: var(--tm); }
+.token.is-unknown .token__remove { color: var(--muted); }
+.token.is-unknown .token__remove:hover { background: var(--hud-active); color: var(--ink); }
+.token__label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.token__remove { display: grid; place-items: center; flex: none; width: 18px; height: 18px; padding: 0; border: 0; border-radius: var(--rin); background: none; color: inherit; opacity: 0.7; cursor: pointer; }
+.token__remove:hover { background: color-mix(in srgb, currentColor 18%, transparent); opacity: 1; }
+.tokens__input { flex: 1 1 64px; width: 0; min-width: 64px; height: calc(var(--chip) + 2px); padding: 0 calc(var(--ui) * 2 - var(--u)); border: 0; outline: none; background: none; color: var(--ink); }
+.tokens__input::placeholder { color: var(--faint); }
+.tokens__list {
+  position: absolute; z-index: 2; top: calc(100% + 4px); left: 0; right: 0; max-height: 240px; overflow: auto; margin: 0; padding: var(--u); list-style: none;
+  background: var(--paper); border: 1px solid var(--edge); border-radius: var(--rpop); box-shadow: var(--shadow-overlay); animation: pop-down var(--motion-pop);
+}
+.tokens__option { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 calc(var(--u) * 3); min-height: var(--h); padding: calc(var(--u) * 1.5) calc(var(--ui) * 3); border-radius: var(--rin); cursor: default; }
+.tokens__option.is-active { background: var(--hud-active); }
+.tokens__option-label { max-width: 100%; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tokens__option-detail { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--faint); font: 400 var(--tm)/var(--lhm) var(--font-mono); }
+@media (pointer: coarse) { .token { height: calc(var(--chip) + 6px); } .token__remove { width: 24px; height: 24px; } }
+.ed__fixed { color: var(--ink); font-size: var(--t); line-height: var(--lh); overflow-wrap: anywhere; }
+.ed__help { font-size: var(--ts); font-weight: var(--wts); line-height: var(--lhs); color: var(--faint); }
+/* Claims, assets and JSON entries use the panel's width; prose keeps its measure. */
+.ed__doc.ed__doc--wide, .ed__foot.ed__foot--wide { max-width: none; }
+/* An asset on a stage: centred in a well at the top, its facts and Replace beneath. */
+.ed__stage { display: grid; place-items: center; min-height: 200px; max-height: 360px; padding: calc(var(--u) * 6); border-radius: var(--rseg); background: var(--well); box-shadow: inset 0 0 0 1px var(--rule-c); overflow: hidden; transition: opacity var(--motion-micro); }
+.ed__stage img { display: block; max-width: 100%; max-height: calc(360px - var(--u) * 12); object-fit: contain; border-radius: var(--rin); box-shadow: var(--raise); }
+.ed__stage.is-busy { opacity: 0.6; }
+.ed__asset { display: flex; align-items: center; justify-content: space-between; gap: calc(var(--u) * 3); margin-top: calc(var(--u) * -2); }
+/* Its facts wrap on a narrow panel; Replace keeps its size beside them. */
+.ed__facts { font: 400 var(--tm)/var(--lhm) var(--font-mono); color: var(--faint); min-width: 0; overflow-wrap: anywhere; }
+.ed__asset > .btn { flex: none; }
+/* A page's settings: label beside field, as a form on the Mac; stacked when narrow. */
+.ed__settings { display: grid; gap: calc(var(--u) * 2); padding: calc(var(--u) * 3) calc(var(--ui) * 4); border-radius: var(--rseg); background: var(--surface); box-shadow: inset 0 0 0 1px var(--rule-c); container-type: inline-size; }
+.ed__row { display: grid; grid-template-columns: 112px minmax(0, 1fr); align-items: center; gap: calc(var(--u) * 3); }
+.ed__row > .ed__label { color: var(--muted); }
+.ed__row .ed__input, .ed__row .input { width: 100%; }
+.ed__row-help { margin: calc(var(--u) * -1) 0 0 calc(112px + var(--ui) * 3); }
+.ed__path { font-family: var(--font-mono); }
+.ed__pick { justify-self: start; max-width: 100%; gap: calc(var(--u) * 2); }
+.ed__pick > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ed__thumb { width: 20px; height: 20px; border-radius: 4px; object-fit: cover; background: var(--paper); box-shadow: 0 0 0 1px var(--edge); flex: none; }
+@container (max-width: 420px) { .ed__row { grid-template-columns: minmax(0, 1fr); gap: var(--u); } .ed__row-help { margin-left: 0; } }
+.ed__foot { margin-top: calc(var(--u) * 6); font-size: var(--ts); font-weight: var(--wts); line-height: var(--lhs); color: var(--faint); max-width: 68ch; display: grid; gap: calc(var(--u) * 2); justify-items: start; }
+@media (pointer: coarse) { .ed__lede { font-size: 13.6px; } .ed__scroll { padding: calc(var(--u) * 3) calc(var(--ui) * 4) calc(var(--u) * 6); } }
+
+/* ------------------------------------------------------------ Edit mode */
+.edit-ring { box-shadow: 0 0 0 2px var(--paper), 0 0 0 4px var(--warn); }
+/* Someone else typing here: their colour, their first name on the ring's top edge. */
+.peer-ring {
+  position: fixed; left: 0; top: 0; z-index: calc(var(--z) - 2); pointer-events: none;
+  border-radius: 2px; box-shadow: 0 0 0 2px var(--paper), 0 0 0 4px var(--peer);
+}
+.peer-ring__tag {
+  position: absolute; left: calc(var(--u) * -1); bottom: 100%; margin-bottom: calc(var(--u) * 1.5);
+  padding: 0 calc(var(--u) * 2); height: calc(var(--u) * 6); display: inline-flex; align-items: center; border-radius: calc(var(--u) * 3);
+  font-size: var(--ts); font-weight: var(--wt); line-height: 1; white-space: nowrap; box-shadow: 0 0 0 1px var(--paper);
+}
+@media (prefers-reduced-motion: no-preference) { .peer-ring { animation: peer-in 160ms ease-out; } }
+@keyframes peer-in { from { opacity: 0; } }
+.edit-bar {
+  position: fixed; left: 0; top: 0; z-index: calc(var(--z) + 2); display: flex; gap: calc(var(--u) * 1.5); padding: var(--u);
+  background: var(--shell); border: 1px solid var(--edge); border-radius: var(--rpop); box-shadow: var(--hud-shadow);
+}
+/* Cancel and Save are the small button everywhere, a phone included: drawn at its size, with the reach of the bar's height around it. */
+.edit-bar.is-compact .btn { position: relative; }
+.edit-bar.is-compact .btn::after { content: ""; position: absolute; inset: -6px -2px; }
+/* A button on the page: the content editor's button fields, then Cancel and Save, along one baseline. */
+.edit-bar.edit-bar--button { align-items: flex-end; gap: calc(var(--u) * 2); padding: calc(var(--u) * 2); border-radius: calc(var(--rin) + var(--u) * 2); }
+.edit-bar--button .kbe-bar__input { width: 180px; }
+.edit-bar--button .kbe-bar__input--label { width: 140px; }
+.edit-bar--button .btn { align-self: flex-end; }
+.edit-bar__sep { margin: 0 var(--u); align-self: stretch; }
+.edit-bar.edit-bar--button.is-compact { flex-wrap: wrap; max-width: calc(100vw - 16px); }
+.edit-bar--button.is-compact .edit-bar__sep { display: none; }
+.edit-bar--button.is-compact .kbe-field { flex: 1 1 140px; }
+.edit-bar--button.is-compact .kbe-bar__input, .edit-bar--button.is-compact .kbe-bar__input--label { width: 100%; }
+/* On a phone the picker spans its field, short enough to clear the dock. */
+.edit-bar--button.is-compact .kbe-pages { left: 0; right: 0; width: auto; }
+.edit-bar--button.is-compact .kbe-pages__list { max-height: 30vh; }
+/* Suggested rewrites: the bar's own Suggest and Comment; once options are back, arrows that step through them where they will stand. */
+.edit-bar { align-items: center; }
+.edit-bar.is-away { display: none; }
+/* The bar is one height at every width: its own buttons the small control's size on a touch screen too, with the reach of 44pt around each, so Cancel and Save sit level with them. */
+.edit-bar .kbe-bar__btn { position: relative; min-width: var(--hs); height: var(--hs); }
+.edit-bar .kbe-bar__btn::after { content: ""; position: absolute; inset: -6px -2px; }
+/* With the arrows in it a phone's bar is full: Comment makes way, the count closes up, and it never runs past the screen. */
+.edit-bar.is-compact { max-width: calc(100vw - 16px); gap: var(--u); }
+/* A block of choices: under the comment box when it asks for other words, each as it will read; the current one lifted. */
+.sugg { display: grid; gap: var(--u); margin-inline: calc(var(--ui) * 2 + 1px) calc(var(--ui) * 2 + 2px); }
+/* One group, each choice outlined: a 1px line round the group and between its rows, the group's corners rounded. */
+.opts { display: grid; max-height: min(320px, 40vh); overflow: auto; overscroll-behavior: contain; border: 1px solid var(--edge-control); border-radius: var(--rseg); background: var(--paper); }
+.opts__item { display: flex; align-items: flex-start; gap: calc(var(--u) * 2); width: 100%; padding: calc(var(--u) * 2.5) calc(var(--ui) * 3); border-radius: 0; color: var(--ink); font: 400 var(--t)/var(--lh) var(--font-sans); text-align: left; white-space: normal; overflow-wrap: anywhere; transition: background var(--motion-micro); }
+.opts__item + .opts__item, .opts__wait + .opts__wait { border-top: 1px solid var(--edge-control); }
+@media (hover: hover) { .opts__item:hover { background: var(--hud-active); } }
+.opts__item:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.opts__words { flex: 1; min-width: 0; }
+.opts__item > svg { flex: none; align-self: center; }
+.opts__item.is-on { background: var(--hud-active); }
+.opts.is-spent .opts__item { cursor: default; }
+.opts.is-spent .opts__item:not(.is-on) { color: var(--muted); background: none; }
+.msg .opts { margin-top: calc(var(--u) * 2); }
+.opts__link { text-decoration: underline; text-underline-offset: 2px; text-decoration-color: var(--faint); }
+/* Still being written: three lines breathing where the options will be. */
+.opts__wait { display: grid; gap: calc(var(--u) * 1.5); padding: calc(var(--u) * 2.5) calc(var(--ui) * 2.5); }
+.opts__wait span { display: block; height: calc(var(--u) * 2.5); border-radius: 99px; background: var(--rule-c); animation: breathe 1.4s ease-in-out infinite; }
+.opts__wait:nth-child(2) span { animation-delay: 0.15s; }
+.opts__wait:nth-child(3) span { animation-delay: 0.3s; }
+.sugg__foot { display: flex; align-items: center; gap: calc(var(--u) * 2); padding-top: var(--u); }
+.sugg__step { display: flex; align-items: center; margin-right: auto; }
+.sugg__count { min-width: calc(var(--ui) * 15); text-align: center; font: var(--wt) var(--ts)/var(--lhs) var(--font-sans); color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+@media (pointer: coarse) { .opts__item { padding-block: calc(var(--u) * 3); } }
+@media (prefers-reduced-motion: reduce) { .opts__wait span { animation-duration: 1.6s !important; } }
+/* Moving a block on the page: a Move tab at its corner, a dashed place held while it's dragged, a ring while it's picked. */
+.move-tab {
+  position: fixed; left: 0; top: 0; z-index: calc(var(--z) + 1);
+  display: inline-flex; align-items: center; gap: calc(var(--u) * 1); height: calc(var(--u) * 8); padding: 0 calc(var(--ui) * 2.5) 0 calc(var(--ui) * 1.5);
+  border-radius: var(--rseg); background: var(--paper); color: var(--ink); font-weight: var(--wt); font-size: var(--ts, 11px);
+  box-shadow: 0 0 0 1px var(--edge-control), 0 2px 6px color-mix(in oklab, var(--shade, #000) 12%, transparent);
+  cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none;
+}
+.move-tab svg { color: var(--muted); }
+.move-tab:active { cursor: grabbing; }
+.move-tab.is-on { background: var(--accent); color: var(--accent-ink); box-shadow: 0 0 0 1px var(--paper), 0 2px 6px color-mix(in oklab, var(--shade, #000) 16%, transparent); }
+.move-tab.is-on svg { color: inherit; }
+.move-slot {
+  position: fixed; left: 0; top: 0; z-index: calc(var(--z) - 2); pointer-events: none;
+  border-radius: calc(var(--u) * 2.5); border: 1.5px dashed var(--edge-control); background: color-mix(in oklab, var(--ink) 3%, transparent);
+}
+.move-ring { border-radius: calc(var(--u) * 1.5); }
+:host([data-moving]) .hover:not(.move-ring) { display: none !important; }
+.move-bar__step { min-width: var(--h); padding: 0; justify-content: center; }
+.move-bar.is-compact .move-bar__step { min-width: 44px; padding: 0; }
+/* On touch the tab's hit area reaches 44pt round it (HIG › Buttons, hit regions). */
+.move-tab::after { content: ""; position: absolute; inset: -4px; }
+@media (pointer: coarse) { .move-tab::after { inset: -5px -4px; } }
+
+/* ------------------------------------------------------------ a release's review (contracts §7) */
+/* The review (as the gallery draws it): the checks on a track, then
+   what changed in words, rows inset like the Pages panel's; Publish full width
+   in the foot. */
+.rel .ed__scroll { padding: calc(var(--u) * 2) 0 calc(var(--u) * 3); }
+.rel .ed__meta { margin-left: auto; padding-right: calc(var(--ui) * 2); }
+.rel .ed__heading:not(:last-child) .ed__meta { padding-right: 0; }
+.rel .ed__bar > a.icon-btn { margin-left: calc(var(--ui) * -1); }
+.rel__body { display: grid; }
+.rel__status { display: grid; gap: calc(var(--u) * 2); margin: 0 calc(var(--ui) * 3) calc(var(--u) * 2); }
+.rel__status > li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: calc(var(--u) * 2); min-height: var(--h); padding: calc(var(--u) * 1.5) calc(var(--ui) * 2.5); border-radius: var(--rseg); background: var(--paper); box-shadow: 0 0 0 1px var(--edge); color: var(--ink); }
+/* A line's mark sits on its first line, however many it wraps to. */
+.rel__status > li > span { display: inline-flex; align-items: flex-start; gap: calc(var(--u) * 2); }
+/* A check that leads somewhere is the whole row (open comments: the Comments panel). */
+.rel__status > li.is-link { padding: 0; }
+.rel__go { display: flex; align-items: flex-start; gap: calc(var(--u) * 2); width: 100%; min-height: var(--h); padding: calc(var(--u) * 1.5) calc(var(--ui) * 2.5); border-radius: inherit; text-align: left; color: inherit; }
+.rel__go:hover { background: var(--hud-active); }
+.rel__go:focus-visible { outline: 2px solid var(--accent); outline-offset: 0; }
+.rel__glyph { color: var(--ok); flex: none; margin-top: calc((var(--lh) - 14px) / 2); }
+.rel__dot { width: 6px; height: 6px; border-radius: 50%; background: var(--warn); flex: none; margin: calc((var(--lh) - 6px) / 2) 4px 0; }
+.rel__status .is-bad .rel__dot { background: var(--danger); }
+.rel__status .is-note { color: var(--muted); }
+.rel__problems { flex-basis: 100%; display: grid; gap: var(--u); color: var(--ink); }
+/* An open finding's way to the agent: it drafts the message, the person sends it. Mini: its hit region reaches out for a finger. */
+.rel__resolve { margin-right: auto; }
+/* Bringing in the live site's changes sits at the row's far end while it fits beside the words:
+   the words take the room between. Wrapped below them, it starts where they do, past the dot. */
+.rel__status > li > .rel__said { flex: 1 1 auto; }
+.rel__bring { margin: 0 auto 0 calc(14px + var(--ui) * 2); }
+/* Check for live changes: the arrows turn while the check is out; with less motion they breathe. */
+.rel__check.is-checking:disabled { opacity: 1; color: var(--ink); }
+.rel__check.is-checking svg { animation: spin 0.8s linear infinite; }
+@media (prefers-reduced-motion: reduce) { .rel__check.is-checking svg { animation: breathe 1.6s ease-in-out infinite; } }
+.rel__body > .empty { margin: 0 calc(var(--ui) * 4); padding-inline: 0; }
+.rel__group { padding: 0 calc(var(--ui) * 1.5) calc(var(--u) * 3); }
+/* Review's Changes head, with Discard all beside it: a rule under it, from the label to the button's edge, with room either side. */
+.rel__head { display: flex; align-items: center; justify-content: space-between; gap: calc(var(--u) * 2); min-height: var(--h); margin: 0 calc(var(--ui) * 2.5) calc(var(--u) * 1.5); padding: calc(var(--u) * 4) 0 calc(var(--u) * 3); border-bottom: 1px solid var(--rule-c); }
+.rel__head > .nav__label { padding: 0; }
+.rel__confirm { display: flex; align-items: center; gap: var(--u); animation: pop var(--motion-micro); }
+@media (hover: hover) { .rel__discard:hover:not(:disabled) { color: var(--danger); } }
+/* Loading: a small ring over its words, in the middle of the panel. */
+.ed__scroll.is-loading { display: grid; place-content: center; }
+/* Something still on its way: one look in every panel — the spinner over a line of text, centred in the room it will fill. */
+.loading { display: grid; justify-items: center; align-content: center; gap: calc(var(--u) * 3); flex: 1; min-height: calc(var(--u) * 40); padding: calc(var(--u) * 6) calc(var(--ui) * 5); color: var(--muted); text-align: center; }
+.spinner { width: 18px; height: 18px; border-radius: 50%; border: 2px solid var(--rule-c); border-top-color: var(--muted); animation: spin 0.8s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+/* The blanket rule above would run it in 0.01ms: it breathes at its own pace. */
+@media (prefers-reduced-motion: reduce) { .spinner { animation: breathe 1.6s ease-in-out infinite; animation-duration: 1.6s !important; } }
+.rel__foot { flex: none; padding: calc(var(--u) * 2) calc(var(--ui) * 3) calc(var(--u) * 3); border-top: 1px solid transparent; transition: border-color var(--motion-micro); }
+.rel__foot.is-under { border-top-color: var(--rule-c); }
+.rel__publish { width: 100%; }
+.chg { display: grid; gap: 2px; }
+.chg__entry { padding: calc(var(--u) * 2.5); border-radius: var(--rseg); }
+.chg__head { display: flex; align-items: center; gap: calc(var(--u) * 3); min-height: var(--h); }
+.chg__icon { display: grid; place-items: center; width: 14px; color: var(--muted); flex: none; align-self: flex-start; margin-top: 2px; }
+.chg__name { flex: 1; min-width: 0; display: grid; }
+.chg__line { display: flex; align-items: center; gap: calc(var(--u) * 2); min-width: 0; }
+.chg__title { font-weight: var(--wt); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.chg__meta { font: 400 var(--tm)/var(--lhm) var(--font-mono); color: var(--faint); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.chg__plus { color: var(--ok); }
+.chg__minus { color: var(--danger); }
+.chg__refs { display: inline; }
+.chg__ref { font: inherit; color: var(--muted); padding: 0; }
+.chg__ref + .chg__ref { margin-left: 1ch; }
+.chg__ref:hover { color: var(--ink); text-decoration: underline; text-underline-offset: 2px; }
+/* Centred on the title's line, as the icon beside the title is. */
+.chg__go, .chg__menu { flex: none; align-self: flex-start; margin-block: calc((var(--lh) - var(--hs)) / 2); }
+/* Preview and Discard, as icons: side by side, a hair apart, as the dock's tools sit. */
+.chg__go + .chg__menu { margin-left: calc(var(--ui) * -1); }
+@media (hover: hover) { .chg__discard:hover:not(:disabled) { color: var(--danger); } }
+/* Each change on its own line: what changed, then the words, at the small size. */
+.chg__items { display: grid; gap: calc(var(--u) * 1.5); margin: calc(var(--u) * 1.5) 0 0 calc(14px + var(--ui) * 3); font-size: var(--ts); font-weight: var(--wts); line-height: var(--lhs); }
+.chg__item { display: block; overflow-wrap: anywhere; }
+/* A page's separate changes, one row each with its own discard: a hairline between them, the words indented under the title as before. */
+.chg__parts { display: grid; margin: calc(var(--u) * 1.5) 0 0 calc(14px + var(--ui) * 3); }
+.chg__part { display: flex; align-items: flex-start; gap: calc(var(--u) * 2); padding-block: calc(var(--u) * 2); }
+.chg__part + .chg__part { border-top: 1px solid var(--rule-c); }
+.chg__part:first-child { padding-top: 0; }
+.chg__part:last-child { padding-bottom: 0; }
+.chg__part > .chg__items { flex: 1; min-width: 0; margin: 0; }
+.chg__parts > .chg__more { font-size: var(--ts); line-height: var(--lhs); padding-top: calc(var(--u) * 2); }
+.chg__partx { flex: none; color: var(--faint); margin-block: calc((var(--lhs) - var(--hs)) / 2); }
+.chg__label { color: var(--muted); }
+.chg__label::after { content: ": "; }
+.chg__item > .chg__text { display: inline; }
+.chg__verb { color: var(--ink); }
+.chg__item--added .chg__verb { color: var(--ok); }
+.chg__item--removed .chg__verb { color: var(--danger); }
+.chg__pair { display: grid; gap: 2px; margin-top: 2px; }
+.chg__text del { color: var(--danger); text-decoration: line-through; text-decoration-thickness: 1px; }
+/* Added words are underlined as well as tinted: more than colour alone (color.md). */
+.chg__text ins { color: var(--ok); text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 3px; background: var(--ok-soft); border-radius: 2px; padding: 0 1px; }
+.chg__file { font: 400 var(--tm)/var(--lhm) var(--font-mono); color: var(--muted); }
+.chg__more { color: var(--faint); }
+.chg__subjects { margin: calc(var(--u) * 1.5) 0 0 calc(14px + var(--ui) * 3); display: grid; gap: 2px; font-size: var(--ts); font-weight: var(--wts); line-height: var(--lhs); color: var(--muted); }
+/* A reply's Changes: inside the reply, under its words, so it reads as the reply's own;
+   a secondary button whose chevron turns, its label never changing. */
+.reply-chg { margin-top: calc(var(--u) * 2); display: grid; gap: calc(var(--u) * 2); justify-items: start; }
+.reply-chg__btn { padding: 0 calc(var(--ui) * 2) 0 calc(var(--ui) * 2.5); gap: var(--u); }
+.reply-chg__btn svg { color: var(--muted); transition: transform var(--motion-micro); }
+.reply-chg__btn[aria-expanded="true"] svg { transform: rotate(180deg); }
+.reply-chg__n { color: var(--muted); }
+.reply-chg__body { display: grid; gap: calc(var(--u) * 2); width: 100%; }
+.reply-chg__body .chg { width: 100%; }
+.msg__files--pair { display: grid; grid-template-columns: 1fr 1fr; gap: calc(var(--u) * 2); }
+.pair__shot { margin: 0; display: grid; gap: var(--u); }
+.pair__shot figcaption { font: var(--wts) var(--ts)/var(--lhs) var(--font-sans); color: var(--muted); }
+
+/* ------------------------------------------------------------ QA (contracts §7) */
+.qa { width: 340px; }
+.qa__lede { color: var(--muted); margin-bottom: calc(var(--u) * 3); }
+/* The checks share the row equally, as a modal's actions do; Show comments takes a row of its own above them. */
+.qa__actions { display: flex; flex-wrap: wrap; gap: calc(var(--u) * 2); }
+.qa__actions > .btn { flex: 1 1 0; min-width: 0; }
+.qa__actions > .qa__show { flex-basis: 100%; }
+.qa__result { display: grid; gap: calc(var(--u) * 2); justify-items: start; margin: calc(var(--u) * 3) 0 calc(var(--u) * 4); padding-top: calc(var(--u) * 3); border-top: 1px solid var(--rule-c); }
+.qa__summary { display: inline-flex; align-items: center; gap: calc(var(--u) * 1.5); font-weight: var(--wt); }
+.qa__pages { display: grid; gap: 2px; font-size: var(--ts); font-weight: var(--wts); line-height: var(--lhs); color: var(--muted); }
+.qa__note { font-size: var(--ts); font-weight: var(--wts); line-height: var(--lhs); color: var(--faint); }
+.qa.bell--sheet { width: auto; padding: 8px 16px var(--safe-bottom); }
+
+/* Optical centring for mono in small pills and circles. Capitals and figures
+   have no descenders, so a line box centred in a pill leaves them sitting
+   high. Trim the line to cap height and baseline, then pad it evenly
+   (Geist Mono's cap height is 0.71em). */
+@supports (text-box: trim-both cap alphabetic) {
+  .tag, .badge, .state__t, .nav__pins { text-box: trim-both cap alphabetic; }
+  .nav__pins { display: block; height: auto; text-align: center; padding-block: calc((18px - 0.71 * var(--tm)) / 2); }
+  .nav__tag { padding-block: calc((16px - 0.71 * var(--tm)) / 2); }
+  .tag { display: block; height: auto; padding-block: calc((var(--chip) - 2px - 0.71 * var(--tm)) / 2); }
+  .badge { height: auto; line-height: var(--bh); padding-block: calc((var(--bh) - 0.71 * var(--bt)) / 2); }
+  .state { height: auto; }
+  .state__t { display: block; padding-block: calc((var(--row) - 0.71 * var(--tm)) / 2); }
+}
+
+/* Touch targets. The design draws at 1.25 on a touch screen, so 35.2px
+   here is 44pt there: a control shorter than that reaches it invisibly above
+   and below (buttons.md › "at least 44x44 pt"), never sideways into its
+   neighbour. A menu's rows stack, so they grow instead. */
+@media (pointer: coarse) {
+  .btn, .pill__mode, .pill__chev, .pill__view, .seg__btn, .publish, .dock__rel, .chip, .stage__preset, .stage__zoom, .stage__close, .stage__reload, .canvas__opt, .canvas__close, .tile__remove { position: relative; }
+  .btn::after, .pill__mode::after, .pill__chev::after, .pill__view::after, .pill__btn::after, .seg__btn::after, .publish::after, .dock__rel::after, .chip::after, .stage__preset::after, .stage__zoom::after, .stage__close::after, .canvas__opt::after, .canvas__close::after, .tile__remove::after {
+    content: ""; position: absolute; left: 0; right: 0; top: min(0px, calc(50% - 17.6px)); bottom: min(0px, calc(50% - 17.6px));
+  }
+  .icon-btn::after { inset: min(-4px, calc(50% - 17.6px)) -4px; }
+  .tile__remove::after { left: -9px; right: -9px; }
+  .menu__item { min-height: 35.2px; }
+}
+
+/* ---------------------------------------------------------------- the block editor
+   Formatted text, no syntax: the reading width of a page (68ch), sections
+   (h2) set clearly apart from what they hold, nested lists on a faint guide.
+   The chrome — the selection bar, the + and the block menu — sits on the
+   editor's own box, so it scrolls with the text. */
+/* The writing column, centred with even margins; the left one holds the +. */
+.ed__scroll:has(.kbe:not(.kbe--field)) { padding-inline: calc(var(--ui) * 10); }
+.ed__scroll:has(.kbe:not(.kbe--field)) > .ed__doc, .ed__scroll:has(.kbe:not(.kbe--field)) > .ed__foot { max-width: 68ch; margin-inline: auto; }
+@media (pointer: coarse) { .ed__scroll:has(.kbe:not(.kbe--field)) { padding-inline: calc(var(--ui) * 9); } }
+.kbe { position: relative; }
+.kbe__doc { outline: none; min-height: 240px; padding-bottom: calc(var(--u) * 8); font: 450 14px/24px var(--font-sans); color: var(--ink); -webkit-user-select: text; user-select: text; overflow-wrap: break-word; caret-color: var(--ink); }
+.kbe__doc:focus-visible { outline: none; }
+.kbe__doc > .kb { margin: 0; padding: 0; position: relative; white-space: pre-wrap; }
+.kbe__doc > .kb + .kb { margin-top: calc(var(--u) * 3); }
+.kbe__doc > .kb:only-child.is-empty::before { content: var(--ph, "Write, or type / for blocks"); position: absolute; color: var(--faint); pointer-events: none; }
+.kbe__doc:focus > .kb-p.is-empty.is-caret:not(:only-child)::before { content: "Type / for blocks"; position: absolute; color: var(--faint); pointer-events: none; }
+.kbe__doc h1.kb, .kbe__doc h2.kb { font-size: 20px; line-height: 28px; font-weight: 600; letter-spacing: -0.012em; }
+.kbe__doc h3.kb { font-size: 16px; line-height: 24px; font-weight: 600; letter-spacing: -0.006em; }
+.kbe__doc h4.kb, .kbe__doc h5.kb, .kbe__doc h6.kb { font-size: 14px; line-height: 22px; font-weight: 600; }
+/* Sections breathe: an h2 opens with more space than anything inside it. */
+.kbe__doc > .kb + h1.kb, .kbe__doc > .kb + h2.kb { margin-top: calc(var(--u) * 12); }
+.kbe__doc > .kb + h3.kb { margin-top: calc(var(--u) * 7); }
+.kbe__doc > .kb + h4.kb, .kbe__doc > .kb + h5.kb, .kbe__doc > .kb + h6.kb { margin-top: calc(var(--u) * 5); }
+.kbe__doc > h2.kb + .kb, .kbe__doc > h3.kb + .kb, .kbe__doc > h4.kb + .kb { margin-top: calc(var(--u) * 2); }
+.kbe__doc > h2.kb + .kb-code, .kbe__doc > h2.kb + .kb-raw { margin-top: calc(var(--u) * 3); }
+.kbe__doc strong { font-weight: 600; }
+.kbe__doc a { color: inherit; text-decoration: underline; text-decoration-color: color-mix(in srgb, currentColor 40%, transparent); text-underline-offset: 2px; cursor: text; }
+.kbe__doc code { font: 400 0.88em/1 var(--font-mono); padding: 1px 4px; border-radius: 4px; background: var(--well); }
+/* Lists: flat items with a level; the marker drawn, a guide for each level in. */
+.kbe__doc > .kb-li { padding-left: calc(22px + var(--level) * 22px); }
+.kbe__doc > .kb-li + .kb-li { margin-top: var(--u); }
+.kbe__doc > .kb-li::before { position: absolute; left: calc(var(--level) * 22px); width: 18px; text-align: center; color: var(--muted); }
+.kbe__doc > .kb-li[data-list="bullet"]::before { content: "•"; }
+.kbe__doc > .kb-li[data-list="bullet"][data-level="1"]::before, .kbe__doc > .kb-li[data-list="bullet"][data-level="4"]::before { content: "◦"; }
+.kbe__doc > .kb-li[data-list="bullet"][data-level="2"]::before, .kbe__doc > .kb-li[data-list="bullet"][data-level="5"]::before { content: "▪"; font-size: 10px; }
+.kbe__doc > .kb-li[data-list="number"]::before { content: attr(data-num); font-variant-numeric: tabular-nums; text-align: right; width: 16px; }
+.kbe__doc > .kb-li:not([data-level="0"])::after { content: ""; position: absolute; top: -3px; bottom: -3px; left: calc(var(--level) * 22px - 13px); border-left: 1px solid var(--rule-c); }
+.kbe__doc > .kb-quote { padding-left: calc(var(--ui) * 4); border-left: 2px solid var(--faint); color: var(--muted); }
+.kbe__doc > .kb-code { font: 400 12px/19px var(--font-mono); padding: calc(var(--u) * 3) calc(var(--ui) * 4); border-radius: var(--rseg); background: var(--surface); white-space: pre-wrap; tab-size: 2; }
+.kbe__doc > .kb-code code { font: inherit; padding: 0; background: none; }
+.kbe__doc > .kb-hr { padding: calc(var(--u) * 3) 0; cursor: default; }
+.kbe__doc > .kb-hr hr { border: 0; border-top: 1px solid var(--rule-c); margin: 0; }
+/* What the editor keeps as written: a card, its kind and its source. */
+.kbe__doc > .kb-raw { display: grid; gap: var(--u); padding: calc(var(--u) * 2) calc(var(--ui) * 3); border-radius: var(--rseg); background: var(--paper); box-shadow: var(--lift); cursor: default; -webkit-user-select: none; user-select: none; }
+.kbe__doc > .kb-image { display: grid; gap: calc(var(--u) * 2); padding: 0; background: none; box-shadow: none; }
+.kb-image img { display: block; width: 100%; height: auto; border-radius: var(--rseg); background: var(--well); box-shadow: 0 0 0 1px var(--edge); pointer-events: none; }
+.kb-image__alt { font: 400 var(--tm)/var(--lhm) var(--font-sans); color: var(--muted); text-align: center; }
+/* One of the site's components: a card like a kept block, its fields' values under its name; a click opens its fields. */
+.kbe__doc > .kb-embed { display: grid; gap: var(--u); padding: calc(var(--u) * 2) calc(var(--ui) * 3); border-radius: var(--rseg); background: var(--paper); box-shadow: var(--lift); cursor: pointer; -webkit-user-select: none; user-select: none; }
+.kb-embed__detail { font: 400 var(--t)/var(--lh) var(--font-sans); color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.kbe__doc > .kb.is-picked { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: var(--rseg); }
+/* A button: a chip in its style, where it goes beside it; a click picks it and opens its bar. */
+.kbe__doc > .kb-button { display: flex; align-items: center; gap: calc(var(--u) * 3); justify-self: start; width: fit-content; max-width: 100%; padding: 2px; cursor: pointer; -webkit-user-select: none; user-select: none; }
+/* The chip keeps its padding: a percentage cap here resolved against the row's own fit-content width and clipped the chip's right side; now the link beside it gives way first. */
+.kb-button__chip { display: inline-flex; align-items: center; flex: 0 1 auto; min-width: 0; height: var(--hs); padding: 0 calc(var(--ui) * 4); border-radius: 999px; font: var(--wt) var(--t)/1 var(--font-sans); background: var(--ink); color: var(--paper); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.kb-button__chip[data-intent="secondary"], .kb-button__chip[data-intent="contact"] { background: var(--paper); color: var(--ink); box-shadow: inset 0 0 0 1px var(--edge); }
+.kb-button__chip[data-intent="learn"] { background: none; color: var(--ink); padding-inline: 0; text-decoration: underline; text-underline-offset: 3px; }
+.kb-button__to { flex: 0 100 auto; font: 400 var(--tm)/var(--lhm) var(--font-mono); color: var(--faint); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+/* The button bar: two units round its fields and between them; its corner nests the fields' (inner radius + padding). */
+.kbe-bar.kbe-bar--button { gap: calc(var(--u) * 2); align-items: flex-end; padding: calc(var(--u) * 2); border-radius: calc(var(--rin) + var(--u) * 2); }
+/* A control under its caption (the button bar): the caption names it, the control holds it. */
+.kbe-field { display: flex; flex-direction: column; gap: 3px; }
+.kbe-field__label { padding: 0 3px; font: 500 11px/14px var(--font-sans); color: var(--muted); }
+.kbe-bar__btn.kbe-field__pick { justify-content: space-between; min-width: 112px; background: var(--paper); box-shadow: var(--lift); color: var(--ink); }
+.kbe-bar--button .kbe-bar__input { width: 180px; }
+.kbe-bar--button .kbe-bar__input--label { width: 140px; }
+/* The Link field, the page icon at its end. */
+.kbe-field--link { position: relative; }
+/* An embed's fields: the bar wraps to as many rows as its fields need. */
+.kbe-bar--embed { flex-wrap: wrap; max-width: calc(490px * var(--outboard-zoom)); }
+.kbe-bar--embed .kbe-field--wide { flex: 1 1 100%; }
+.kbe-bar--embed .kbe-field--wide .kbe-bar__input { width: 100%; }
+.kbe-bar__area { height: auto; min-height: calc(var(--h) * 2); padding-block: calc(var(--u) * 1.5); resize: vertical; font: inherit; }
+.kbe-field--check { flex-direction: row; align-items: center; gap: calc(var(--u) * 2); min-height: var(--h); }
+.kbe-field--check input { margin: 0; accent-color: var(--accent); }
+.kbe-link { position: relative; display: flex; }
+.kbe-bar__input.kbe-link__input { padding-right: calc(var(--hs) + 2px); }
+.kbe-link__pages { position: absolute; top: 2px; right: 2px; bottom: 2px; display: grid; place-items: center; aspect-ratio: 1; border-radius: calc(var(--rin) - 2px); color: var(--muted); transition: background var(--motion-micro), color var(--motion-micro); }
+.kbe-link__pages:hover, .kbe-link__pages[aria-expanded="true"] { background: var(--hud-active); color: var(--ink); }
+.kbe-link__pages:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.kbe__doc > .kb-hr.is-picked { border-radius: 2px; }
+.kb-raw__label { font: 400 var(--tm)/var(--lhm) var(--font-mono); letter-spacing: 0.04em; text-transform: uppercase; color: var(--faint); }
+.kb-raw__src { margin: 0; font: 400 11px/17px var(--font-mono); color: var(--muted); white-space: pre-wrap; overflow: hidden; max-height: calc(17px * 4); -webkit-mask-image: linear-gradient(to bottom, #000 60%, transparent); mask-image: linear-gradient(to bottom, #000 60%, transparent); }
+
+/* The selection bar: just above the selection, or just below it when the selection is near the top. It fades in: it sits over words the eye is on. */
+.kbe-bar {
+  position: absolute; z-index: 3; display: flex; align-items: center; gap: 2px; padding: 2px; transform: translateY(calc(-100% - 6px));
+  border-radius: var(--rseg); background: var(--shell); border: 1px solid var(--edge); box-shadow: var(--shadow-overlay);
+  animation: fade var(--motion-micro); white-space: nowrap;
+}
+.kbe-bar.is-below { transform: none; }
+/* On the page: the same bar, fixed over the selection, centred on it, above the overlay's rings. */
+.kbe-bar--page { position: fixed; z-index: calc(var(--z) + 3); transform: translate(-50%, calc(-100% - 10px)); }
+.kbe-bar--page.is-below { transform: translate(-50%, 4px); }
+.kbe-bar__btn { display: inline-flex; align-items: center; justify-content: center; gap: 4px; min-width: var(--hs); height: var(--hs); padding: 0 calc(var(--ui) * 1.5); border-radius: var(--rin); color: var(--muted); transition: background var(--motion-micro), color var(--motion-micro); }
+.kbe-bar__btn:hover, .kbe-bar__btn[aria-expanded="true"] { background: var(--hud-active); color: var(--ink); }
+.kbe-bar__btn:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.kbe-bar__btn.is-on { background: var(--paper); color: var(--ink); box-shadow: var(--lift); }
+.kbe-bar__text { font: var(--wt) var(--t)/1 var(--font-sans); padding: 0 calc(var(--ui) * 2); }
+.kbe-bar__sep { width: 1px; align-self: stretch; margin: 4px 2px; background: var(--rule-c); flex: none; }
+.kbe-bar__link { display: flex; align-items: center; gap: 2px; flex: 1; }
+.kbe-bar__input { width: 220px; height: var(--hs); border: 0; outline: none; padding: 0 calc(var(--ui) * 2); border-radius: var(--rin); background: var(--field); box-shadow: 0 0 0 1px var(--edge-control); font: 450 max(12.8px, var(--t))/1 var(--font-sans); color: var(--ink); }
+.kbe-bar__input:focus-visible { box-shadow: 0 0 0 2px var(--accent); }
+@media (pointer: coarse) {
+  /* 35.2px here is 44pt at the touch scale. */
+  .kbe-bar__btn { min-width: 35.2px; height: 35.2px; }
+  .kbe-bar__input { height: 35.2px; }
+}
+
+/* The + beside an empty line, in the gutter; its hit area reaches past it. */
+.kbe-plus { position: absolute; z-index: 2; width: 22px; height: 24px; margin-left: -28px; display: grid; place-items: center; border-radius: var(--rin); color: var(--faint); }
+.kbe-plus::after { content: ""; position: absolute; inset: -4px; }
+.kbe-plus:hover { background: var(--hud-active); color: var(--ink); }
+/* The caret block's type, in the +'s place: quiet until pointed at, and a menu of what it can turn into. */
+.kbe-handle svg { width: 14px; height: 14px; }
+.kbe-handle[aria-expanded="true"] { background: var(--hud-active); color: var(--ink); }
+
+/* The editor as a field of saved words: an agent's role, a task's
+   prompt, a skill. Boxed like the other fields, no gutter; Markdown is still
+   what's saved, never what's shown. */
+.kbe--field { border: 1px solid var(--edge-control); border-radius: var(--r); background: var(--field); }
+.kbe--field:focus-within { outline: 2px solid var(--accent); outline-offset: 0; border-color: transparent; }
+.kbe--field > .kbe__doc { min-height: 120px; padding: calc(var(--u) * 2) calc(var(--ui) * 3); font-size: var(--t); line-height: var(--lh); }
+.kbe--field.set__tall > .kbe__doc { min-height: 280px; }
+.kbe--field.is-disabled { opacity: 0.6; }
+.kbe--field > .kbe__doc > .kb + .kb { margin-top: calc(var(--u) * 2); }
+.kbe--field > .kbe__doc > .kb + h1.kb, .kbe--field > .kbe__doc > .kb + h2.kb { margin-top: calc(var(--u) * 6); }
+.kbe--field > .kbe__doc > .kb + h3.kb { margin-top: calc(var(--u) * 5); }
+.kbe--field > .kbe__doc h1.kb, .kbe--field > .kbe__doc h2.kb { font-size: 16px; line-height: 24px; }
+.kbe--field > .kbe__doc h3.kb { font-size: 14px; line-height: 22px; }
+/* A known @handle reads as the chip it is in a comment. */
+.kbe__doc .kbe-mention { font-weight: var(--wt); color: var(--ink); background: var(--mention); border-radius: 3px; padding: 1px 2px; -webkit-box-decoration-break: clone; box-decoration-break: clone; }
+.kbe-who { width: 240px; margin: 0; list-style: none; }
+.kbe-who .mfield__option { cursor: default; }
+/* As in the comment field: no ring, a quiet fill on the row Return takes. */
+.kbe-who .kbe-menu__item:hover { background: none; }
+.kbe-who .kbe-menu__item.is-active { background: color-mix(in oklab, var(--ink) 6%, var(--shell)); box-shadow: none; }
+
+/* The block menu: from the + or `/`. */
+.kbe-menu { position: absolute; z-index: 4; min-width: 200px; padding: var(--u); display: grid; border-radius: var(--rpop); background: var(--shell); border: 1px solid var(--edge); box-shadow: var(--shadow-overlay); animation: pop-down var(--motion-pop); max-height: 320px; overflow: auto; }
+.kbe-menu__item { display: flex; align-items: center; gap: calc(var(--u) * 2.5); min-height: var(--h); padding: 0 calc(var(--ui) * 2.5); border-radius: var(--rin); color: var(--ink); text-align: left; }
+.kbe-menu__item:hover { background: var(--hud-active); }
+.kbe-menu__item.is-active { background: var(--hud-active); box-shadow: inset 0 0 0 2px var(--accent); }
+.kbe-menu__icon { display: grid; place-items: center; width: 22px; height: 22px; border-radius: var(--rin); background: var(--paper); box-shadow: var(--lift); color: var(--muted); flex: none; }
+.kbe-menu__label { flex: 1; font: 450 var(--t)/var(--lh) var(--font-sans); }
+.kbe-menu__hint { font: 400 var(--tm)/var(--lhm) var(--font-mono); color: var(--muted); }
+/* The page picker: a search of the site's pages under the Link field. */
+.kbe-pages { position: absolute; top: calc(100% + var(--u) * 3); left: calc(var(--u) * -2); z-index: 5; width: 300px; display: grid; gap: var(--u); padding: var(--u); border-radius: var(--rpop); background: var(--shell); border: 1px solid var(--edge); box-shadow: var(--shadow-overlay); animation: pop-down var(--motion-pop); white-space: normal; }
+.kbe-pages .kbe-bar__input.kbe-pages__q { width: 100%; }
+.kbe-pages__list { position: relative; display: flex; flex-direction: column; max-height: 264px; overflow: auto; overscroll-behavior: contain; }
+.kbe-pages .kbe-pages__item { flex: none; cursor: pointer; gap: calc(var(--u) * 2); padding-block: calc(var(--u) * 1.5); }
+.kbe-pages .kbe-pages__item.is-active { box-shadow: none; }
+.kbe-pages__item svg { flex: none; color: var(--ink); }
+.kbe-pages__text { flex: 1; min-width: 0; display: grid; }
+.kbe-pages__title { font: 450 var(--t)/var(--lh) var(--font-sans); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.kbe-pages__path { font: 400 var(--tm)/var(--lhm) var(--font-mono); color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.kbe-pages__none { padding: calc(var(--u) * 3) calc(var(--ui) * 2.5); font: 400 var(--tm)/var(--lhm) var(--font-sans); color: var(--muted); }
+@media (pointer: coarse) {
+  .kbe-menu__item { min-height: 35.2px; }
+  .kbe__doc:focus > .kb-p.is-empty.is-caret:not(:only-child)::before { content: "Tap + or type / for blocks"; }
+}
+@media (prefers-contrast: more) { .kbe-bar, .kbe-menu { --hud-active: color-mix(in oklab, var(--outboard-color-dark) 6%, var(--outboard-color-light)); } }
+@media (prefers-contrast: more) and (prefers-color-scheme: dark) { .kbe-bar, .kbe-menu { --hud-active: color-mix(in oklab, var(--outboard-color-light) 15.8%, var(--outboard-color-dark)); } }
+@media (prefers-reduced-motion: reduce) { .kbe-bar { animation: none; } .kbe-menu, .kbe-pages { animation: none; } }
+
+/* Content's sections and folders: a section or folder row ends in its count and a chevron; inside one, the head reads Back and where you are. */
+.nav__detail--count { font: 400 var(--tm)/var(--lhm) var(--font-mono); font-variant-numeric: tabular-nums; }
+.nav__chev { display: grid; place-items: center; flex: none; color: var(--faint); margin-right: calc(var(--u) * -1); }
+.nav__note--quiet { padding-top: calc(var(--u) * 3); color: var(--faint); }
+.sb__title:has(> .sb__back) { align-items: center; gap: var(--u); margin-left: calc(var(--uf) * -2); }
+.sb__titletext { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+
+/* Arranging Content: a grip ends each row, a dragged row follows the finger on a lifted card, a line marks where it lands and a folder it would go into fills. */
+.nav__grip { flex: none; margin-right: var(--ui); color: var(--faint); cursor: grab; touch-action: none; }
+.nav__grip:active { cursor: grabbing; }
+.nav__group.is-dragging { user-select: none; -webkit-user-select: none; }
+.nav__group.is-dragging .nav__row:not(.is-dragging):hover { background: none; }
+.nav__row.is-dragging { position: relative; z-index: 2; background: var(--paper); box-shadow: 0 0 0 1px var(--edge), var(--raise); }
+.nav__row.is-drop-before::before, .nav__row.is-drop-after::after { content: ""; position: absolute; left: calc(var(--ui) * 2); right: calc(var(--ui) * 2); height: 2px; border-radius: 1px; background: var(--accent); pointer-events: none; }
+.nav__row.is-drop-before::before { top: -1px; }
+.nav__row.is-drop-after::after { bottom: -1px; }
+.nav__row.is-drop-into { background: var(--well); box-shadow: inset 0 0 0 1px var(--accent); }
+/* Picking several while arranging: a circle before the grip, filled when picked; picked rows sit on the well, and the bar below moves them together. */
+.nav__pick { flex: none; color: var(--faint); }
+.nav__pick.is-on { background: none; color: var(--accent); }
+.nav__row.is-picked { background: var(--well); }
+.nav__pickbar { display: flex; flex-wrap: wrap; gap: calc(var(--u) * 2); }
+.nav__arrange { display: grid; gap: calc(var(--u) * 2); justify-items: start; margin: calc(var(--u) * 3) calc(var(--ui) * 2.5) 0; padding-top: calc(var(--u) * 3); border-top: 1px solid var(--rule-c); color: var(--muted); font-size: var(--ts); font-weight: var(--wts); line-height: var(--lhs); }
+.nav__rename { flex: 1; min-width: 0; height: 24px; margin: -3px 0; padding: 0 calc(var(--u) * 2); border-radius: var(--rseg); border: 1px solid var(--accent); background: var(--paper); color: var(--ink); font: inherit; font-weight: var(--wt); outline: none; }
+
+/* ============================================================ themes: layouts */
+/* A theme (themes/) moves the dock's controls: these are the layouts its
+   `layout` names, shared by every theme that uses one, Outboard's or a mod's.
+   Each keeps Harbor's DNA: one release-tinted shape that grows into its panel,
+   the release's colour used the same way, the controls in their groups, the
+   dock's tight spacing. A theme's own CSS (its look) comes after these. */
+
+/* Parts a layout may show: the mode as an icon, a release's initials, a tool's name. */
+.pill__icon, .dock__initials, .pill__name { display: none; }
+.pill__icon { place-items: center; }
+.pill__name { font-weight: var(--wt); }
+/* The mode and the view are one group only where a layout lifts them together. */
+.pill__lead { display: contents; }
+
+/* ------------------------------------------------ Rail */
+/* Harbor on its side: one slim column at the window's edge, its icons together and
+   centred; closed it is only as tall as they are, and the release is its dot. The
+   mode and the view share one card, the tools another. */
+.lay-rail .dock--rail {
+  top: 50%; bottom: auto; left: 12px; right: auto; width: auto; max-width: none;
+  transform: translateY(-50%); align-items: center;
+}
+.lay-rail.t-edge-right .dock--rail { left: auto; right: 12px; }
+/* A phone: the same rail low on the thumb's side; a panel opens as the sheet. */
+.app.is-compact.lay-rail .dock--rail { top: auto; bottom: calc(var(--safe-bottom) + 24px); left: auto; right: 8px; width: auto; transform: none; }
+.dock--rail .dock__head { margin: 0; justify-content: center; }
+.dock--rail .dock__rel { width: var(--h); padding: 0; justify-content: center; }
+.dock--rail .dock__name, .dock--rail .dock__rel > svg, .dock--rail .dock__end { display: none; }
+/* A notice stands beside the rail rather than in it. */
+.dock--rail .dock__notice { position: absolute; left: calc(100% + 8px); top: 50%; translate: 0 -50%; width: 280px; box-shadow: var(--hud-shadow); }
+.lay-rail.t-edge-right .dock--rail .dock__notice, .app.is-compact .dock--rail .dock__notice { left: auto; right: calc(100% + 8px); width: min(280px, calc(100vw - 80px)); }
+:is(.dock--rail, .sb--rail) > .dock__card { background: none; box-shadow: none; overflow: visible; }
+:is(.dock--rail, .sb--rail) .pill { padding: 0; gap: var(--uf); }
+:is(.dock--rail, .sb--rail) .pill__sep { display: none; }
+:is(.dock--rail, .sb--rail) :is(.pill__lead, .pill__tools) { display: flex; align-items: center; gap: 2px; margin: 0; padding: calc(var(--uf) - 1px); background: var(--paper); border-radius: var(--rdock); box-shadow: var(--lift); }
+.lay-rail:not(.t-edge-bottom) :is(.dock--rail, .sb--rail) :is(.pill, .pill__lead, .pill__tools, .pill__group) { flex-direction: column; }
+.lay-rail:not(.t-edge-bottom) :is(.dock--rail, .sb--rail) .pill__chev { width: calc(var(--h) - 4px); height: 12px; }
+/* Under the mode rather than beside it, the arrow's touch area keeps to itself: the mode is a tap on its icon. */
+:is(.dock--rail, .sb--rail) .pill__chev::after { top: 0; bottom: 0; }
+.app.is-compact .dock--rail .pill__chev { height: 18px; }
+:is(.dock--rail, .sb--rail) .pill__view { width: var(--h); padding: 0; justify-content: center; }
+:is(.dock--rail, .sb--rail) .pill__view > svg:last-child { display: none; }
+:is(.dock--rail, .sb--rail) .pill__label { display: none; }
+:is(.dock--rail, .sb--rail) .pill__icon { display: grid; }
+.app :is(.dock--rail, .sb--rail) .pill__mode { width: calc(var(--h) - 4px); padding: 0; justify-content: center; }
+/* Open, the same shape widens into the panel: the column stays at the window's edge,
+   the release row tops the panel, its dot rising beside the name. */
+.sb--rail {
+  top: calc(12px + var(--top-room, 0px)); bottom: 12px; left: 12px; width: auto; max-width: calc(100vw - 24px);
+  display: grid; grid-template-columns: auto var(--sbw-rail, 340px); grid-template-rows: auto auto minmax(0, 1fr);
+  grid-template-areas: "pill notice" "pill head" "pill panel"; column-gap: calc(var(--uf) + 1px);
+  animation: rail-grow var(--motion-overlay);
+}
+.lay-rail.t-edge-right .sb--rail { left: auto; right: 12px; grid-template-columns: var(--sbw-rail, 340px) auto; grid-template-areas: "notice pill" "head pill" "panel pill"; animation-name: rail-grow-r; }
+.lay-rail.t-length-half .sb--rail { top: 25vh; bottom: 25vh; }
+.sb--rail > .dock__notice { grid-area: notice; }
+.sb--rail > .dock__head { grid-area: head; }
+.sb--rail > .dock__card { display: contents; }
+.sb--rail .dock__panel { grid-area: panel; background: var(--paper); border-radius: var(--rdock); box-shadow: var(--lift); border-bottom: 0; }
+.sb--rail .pill { grid-area: pill; align-self: center; }
+.sb--rail .dock__rel .dot { animation: rail-dot 360ms ease-out; }
+.sb--rail.is-leaving { animation: rail-fold var(--motion-overlay) forwards; }
+.lay-rail.t-edge-right .sb--rail.is-leaving { animation-name: rail-fold-r; }
+@keyframes rail-grow { from { clip-path: inset(0 calc(100% - 44px) 0 0 round var(--rtray)); } to { clip-path: inset(0 0 0 0 round var(--rtray)); } }
+@keyframes rail-fold { from { clip-path: inset(0 0 0 0 round var(--rtray)); } to { clip-path: inset(0 calc(100% - 44px) 0 0 round var(--rtray)); } }
+@keyframes rail-grow-r { from { clip-path: inset(0 0 0 calc(100% - 44px) round var(--rtray)); } to { clip-path: inset(0 0 0 0 round var(--rtray)); } }
+@keyframes rail-fold-r { from { clip-path: inset(0 0 0 0 round var(--rtray)); } to { clip-path: inset(0 0 0 calc(100% - 44px) round var(--rtray)); } }
+/* The release's dot leaves the column and rises beside its name. */
+@keyframes rail-dot { 0% { opacity: 0; translate: 0 6px; } 40% { opacity: 0; translate: 0 6px; } 100% { opacity: 1; translate: 0 0; } }
+/* Along the bottom edge: the same shape as a row, growing up into its panel. */
+.lay-rail.t-edge-bottom .dock--rail { top: auto; bottom: var(--dock-bottom, var(--safe-bottom)); left: 50%; right: auto; transform: translateX(-50%); flex-direction: row; }
+.lay-rail.t-edge-bottom .sb--rail {
+  top: auto; left: 50%; right: auto; transform: translateX(-50%); bottom: var(--dock-bottom, var(--safe-bottom)); height: calc(100vh - var(--dock-bottom, var(--safe-bottom)) - 12px - var(--top-room, 0px));
+  grid-template-columns: var(--sbw-rail, 360px); grid-template-rows: auto auto minmax(0, 1fr) auto; grid-template-areas: "notice" "head" "panel" "pill"; row-gap: calc(var(--uf) + 1px); animation-name: grow;
+}
+.lay-rail.t-edge-bottom.t-length-half .sb--rail { height: 50vh; }
+.lay-rail.t-edge-bottom .sb--rail .pill { justify-self: center; }
+.lay-rail.t-edge-bottom .sb--rail.is-leaving { animation-name: fold; }
+
+/* ------------------------------------------------ Bar */
+/* One full-width bar in the release's tint, a strong rule in its colour on its outer
+   edge: the release, then the modes side by side, the view, and the tools as tabs in
+   their own words. It pushes the site down rather than covering it. */
+.dock--bar {
+  top: 0; left: 0; right: 0; bottom: auto; transform: none; width: auto; max-width: none; height: 44px;
+  flex-direction: row; align-items: stretch; gap: calc(var(--uf) * 4); padding: 0 0 0 calc(var(--uf) * 3);
+  border-radius: 0; border-width: 0 0 1px; border-top: 3px solid var(--rel); box-shadow: none;
+}
+.lay-bar.t-edge-bottom .dock--bar { top: auto; bottom: 0; border-width: 1px 0 0; border-top-color: color-mix(in oklab, var(--rel) 26%, transparent); border-bottom: 3px solid var(--rel); padding-bottom: env(safe-area-inset-bottom, 0px); height: calc(44px + env(safe-area-inset-bottom, 0px)); }
+.dock--bar > .dock__head { margin: 0; flex: none; align-self: center; }
+.dock--bar > .dock__notice { position: absolute; top: calc(100% + 8px); left: 12px; width: 320px; box-shadow: var(--hud-shadow); }
+.lay-bar.t-edge-bottom .dock--bar > .dock__notice { top: auto; bottom: calc(100% + 8px); }
+.dock--bar > .dock__card { flex: 1; flex-direction: row; background: none; box-shadow: none; border-radius: 0; overflow: visible; }
+.dock--bar .pill { flex: 1; padding: 0; align-items: stretch; gap: calc(var(--uf) * 3); }
+.dock--bar .pill__lead { display: flex; align-items: center; gap: calc(var(--uf) * 3); }
+.dock--bar .pill__sep { display: none; }
+.dock--bar .pill__tools { align-items: stretch; gap: 0; }
+/* The modes: one segmented control, the one that is on filled; each says its key. */
+.pill__seg { display: flex; align-items: center; padding: 2px; border-radius: calc(var(--r) + 1px); background: color-mix(in oklab, var(--ink) 9%, transparent); }
+.pill__segbtn { display: inline-flex; align-items: center; gap: calc(var(--uf) * 2); height: calc(var(--h) - 4px); padding: 0 calc(var(--uf) * 3); border-radius: var(--r); font-weight: var(--wt); color: var(--ink); transition: background var(--motion-micro), color var(--motion-micro); }
+.pill__segbtn:hover:not(:disabled):not(.is-on) { background: var(--hud-active); }
+.pill__segbtn:disabled { color: var(--faint); }
+.pill__segbtn.is-on, .pill__segbtn.is-open { background: var(--ink); color: var(--paper); }
+.pill__key { font: inherit; font-family: var(--font-mono); font-size: calc(var(--ts) - 1px); opacity: 0.55; }
+.lay-bar .pill__name { display: inline; }
+.dock--bar .pill__view { width: auto; height: calc(var(--h) - 2px); padding: 0 calc(var(--uf) * 2.5); gap: calc(var(--uf) * 2); display: inline-flex; align-items: center; }
+/* The tools: tabs the bar's height; the open one is the panel's own paper, underlined in ink. */
+.dock--bar .pill__btn--labelled { width: auto; height: auto; padding: 0 calc(var(--uf) * 4.5); gap: calc(var(--uf) * 2.5); display: inline-flex; align-items: center; border-radius: 0; }
+.dock--bar .pill__btn.is-active { background: var(--paper); box-shadow: inset 0 -2px 0 var(--ink); }
+.lay-bar.t-edge-bottom .dock--bar .pill__btn.is-active { box-shadow: inset 0 2px 0 var(--ink); }
+.lay-bar .dock--bar .badge { position: static; margin-left: calc(var(--uf) * -1); border-radius: var(--r); box-shadow: none; }
+/* Open, the panel is a drawer down the window's side, flush under the bar: one flat sheet of paper, ruled. */
+.sb--bar { top: 44px; bottom: 0; right: 0; width: var(--float-w, 380px); max-width: 100vw; max-height: none; padding: 0; gap: 0; border-radius: 0; border-width: 0 0 0 1px; border-color: var(--rule-c); background: var(--paper); box-shadow: none; animation: drawer var(--motion-overlay); }
+.lay-bar.t-edge-bottom .sb--bar { top: 0; bottom: calc(44px + env(safe-area-inset-bottom, 0px)); }
+.sb--bar > .dock__card, .sb--dial > .dock__card { flex: 1; }
+.sb--bar > .dock__card, .sb--sheet-bar > .dock__card { border-radius: 0; box-shadow: none; background: none; }
+.sb--bar .dock__panel, .sb--dial .dock__panel, .sb--sheet-bar .dock__panel { border-bottom: 0; }
+.sb--bar.is-leaving, .sb--dial.is-leaving { animation: drawer-out var(--motion-overlay) forwards; }
+@keyframes drawer { from { opacity: 0; translate: 16px 0; } to { opacity: 1; translate: 0 0; } }
+@keyframes drawer-out { from { opacity: 1; translate: 0 0; } to { opacity: 0; translate: 16px 0; } }
+/* A phone: the bar splits in two, like a native app. The release and the modes along the top;
+   the tools as a tab bar along the bottom, a word under each. Both stay while a panel is open,
+   which rises between them as a square sheet. */
+.app.is-compact.lay-bar { --tabbar: calc(50px + env(safe-area-inset-bottom, 0px)); --sheet-bottom: var(--tabbar); }
+.app.is-compact .dock--bartop { left: 0; right: 0; top: 0; bottom: auto; width: auto; max-width: none; transform: none; height: calc(44px + env(safe-area-inset-top, 0px)); padding: env(safe-area-inset-top, 0px) calc(var(--uf) * 3) 0 calc(var(--uf) * 2); gap: calc(var(--uf) * 2); align-items: center; justify-content: space-between; z-index: calc(var(--z) + 3); }
+.app.is-compact .dock--bartop > .dock__head { min-width: 0; flex: 1; }
+.app.is-compact .dock--bartop .dock__end { display: none; }
+.app.is-compact .dock--bartop > .dock__card { flex: none; }
+.app.is-compact .dock--bartop .pill { flex: none; }
+.app.is-compact .dock--bartop .pill__key { display: none; }
+.app.is-compact .dock--bartop .pill__segbtn { padding: 0 calc(var(--uf) * 2.5); }
+.app.is-compact .dock--bartop .dock__rel { padding: 0 calc(var(--uf) * 1.5); }
+.app.is-compact .dock--bartop .dock__rel > svg { display: none; }
+.app.is-compact .dock--bartop > .dock__notice { top: calc(100% + 8px); left: 8px; right: 8px; width: auto; }
+.app.is-compact .dock--tabbar {
+  left: 0; right: 0; top: auto; bottom: 0; width: auto; max-width: none; transform: none; height: var(--tabbar); padding: 0 calc(var(--uf)) env(safe-area-inset-bottom, 0px);
+  border-width: 1px 0 0; border-color: var(--rule-c); background: var(--paper); z-index: calc(var(--z) + 3);
+}
+.app.is-compact .dock--tabbar .pill { gap: 0; }
+.app.is-compact .dock--tabbar .pill__lead { flex: 1; display: flex; }
+.app.is-compact .dock--tabbar .pill__tools { flex: 4; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); margin: 0; }
+.app.is-compact .dock--tabbar :is(.pill__btn, .pill__view) { flex: 1; width: auto; height: auto; min-width: 0; padding: 0 2px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; border-radius: 0; color: var(--muted); font-size: calc(var(--ts) - 1px); background: none; box-shadow: none; }
+.app.is-compact .dock--tabbar :is(.pill__btn, .pill__view) > svg { width: 20px; height: 20px; }
+.app.is-compact .dock--tabbar :is(.pill__btn.is-active, .pill__view.is-active, .pill__view[aria-expanded="true"]) { color: var(--ink); background: none; box-shadow: inset 0 2px 0 var(--ink); }
+.app.is-compact .dock--tabbar .pill__view > svg:last-child { display: none; }
+.app.is-compact .dock--tabbar .pill__name { display: block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+.app.is-compact .dock--tabbar .badge { position: absolute; top: 4px; left: calc(50% + 4px); right: auto; margin: 0; }
+.sb--sheet-bar { left: 0; right: 0; padding: calc(var(--u) * 3) 0 0; gap: 0; border-radius: 0; border-width: 1px 0 0; border-color: var(--rule-c); background: var(--paper); box-shadow: 0 -8px 24px color-mix(in oklab, var(--shade) 10%, transparent); }
+
+/* ------------------------------------------------ Dial */
+/* The release across the top: a slim bar in its tint, its name, its state and Review
+   centred, pushing the site down; the window outlined in its colour. */
+.dock--topbar {
+  top: 0; left: 0; right: 0; height: 32px; padding: 0 12px; border-radius: 0; border-width: 0 0 1px; box-shadow: none;
+  display: flex; flex-direction: row; align-items: center; justify-content: center;
+}
+.dock--topbar > .dock__head { margin: 0; gap: calc(var(--uf) * 3); justify-content: center; }
+.dock--topbar > .dock__notice { position: absolute; top: calc(100% + 8px); left: 50%; translate: -50% 0; width: min(340px, calc(100vw - 16px)); box-shadow: var(--hud-shadow); }
+.release-outline { position: fixed; inset: 0; z-index: calc(var(--z) + 1); pointer-events: none; box-shadow: inset 0 0 0 2px var(--rel); }
+/* The ring: wedges split by thin lines round the mode; a wedge fills when hovered or open. */
+.dial { position: fixed; z-index: calc(var(--z) + 2); padding: 0; gap: 0; display: block; border-radius: 50%; box-shadow: 0 0 0 2px var(--rel), var(--hud-shadow); transition: left 420ms cubic-bezier(0.34, 1.56, 0.64, 1), top 420ms cubic-bezier(0.34, 1.56, 0.64, 1); }
+.dial.is-dragging { transition: none; cursor: grabbing; box-shadow: 0 0 0 2px var(--rel), 0 20px 60px color-mix(in oklab, var(--shade) 22%, transparent); }
+.dial.is-free .dial__core { cursor: grab; }
+.dial__ring { position: absolute; inset: 0; }
+.dial__slot { position: absolute; inset: 0; clip-path: var(--clip); }
+.dial__slot > .pill__btn, .dial__slot > .pill__view { position: absolute; inset: 0; width: 100%; height: 100%; padding: 0; border-radius: 0; display: grid; place-items: center; }
+.dial__slot > .pill__btn::after, .dial__slot > .pill__view::after, .dial__core .pill__mode::after, .dial__core .pill__chev::after { content: none; }
+.dial__slot > .pill__btn > svg, .dial__slot > .pill__view > svg:first-child { translate: var(--x) var(--y); }
+.dial__slot > .pill__view > svg:last-child { display: none; }
+.dial__slot > .pill__btn > .badge { top: 50%; left: 50%; right: auto; translate: calc(var(--x) + 6px) calc(var(--y) - 14px); }
+.dial__slot > .pill__btn:hover, .dial__slot > .pill__view:hover { background: color-mix(in oklab, var(--rel) 22%, transparent); }
+.dial__slot > .pill__btn.is-active, .dial__slot > .pill__view.is-active, .dial__slot > .pill__view[aria-expanded="true"] { background: var(--paper); box-shadow: none; }
+.dial__lines { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; stroke: color-mix(in oklab, var(--rel) 30%, transparent); stroke-width: 1px; }
+.dial__core { position: absolute; left: 50%; top: 50%; translate: -50% -50%; border-radius: 50%; display: grid; place-items: center; }
+.dial__core > .pill { padding: 0; width: 100%; height: 100%; }
+.dial__core .pill__lead { display: block; width: 100%; height: 100%; }
+.dial__core .pill__group { position: relative; width: 100%; height: 100%; padding: 0; border-radius: 50%; flex-direction: column; justify-content: center; background: var(--paper); box-shadow: var(--lift); }
+.dial__core .pill__group.is-on { background: var(--accent); }
+.app .dial__core .pill__mode { width: 100%; height: 100%; padding: 0 0 22%; border-radius: 50%; justify-content: center; }
+.dial__core .pill__label { display: none; }
+.dial__core .pill__icon { display: grid; }
+.dial__core .pill__chev { position: absolute; bottom: 4%; left: 50%; translate: -50% 0; width: 46%; height: 26%; border-radius: 999px; }
+/* A phone: tucked into the corner, part of it past the window's edge; the wedges that show are a thumb's sweep. */
+.dial--tucked .dial__slot > :is(.pill__btn, .pill__view) > svg:first-child, .dial--tucked .pill__icon > svg { width: 20px; height: 20px; }
+.dial--tucked .dial__core .pill__chev > svg { width: 14px; height: 14px; }
+/* Open, the panel stands beside the dial, from under the top bar to the dial's foot. */
+.sb--dial { top: calc(var(--top-room, 32px) + 12px); bottom: calc(100vh - var(--dial-top) - var(--dial-size)); width: var(--float-w, 380px); max-width: calc(100vw - var(--dial-size) - 40px); max-height: none; animation: drawer var(--motion-overlay); }
+.dial-pl .sb--dial { right: calc(100vw - var(--dial-left) + 12px); }
+.dial-pr .sb--dial { left: calc(var(--dial-left) + var(--dial-size) + 12px); }
+.app.is-compact .dock--topbar { height: calc(32px + env(safe-area-inset-top, 0px)); padding-top: env(safe-area-inset-top, 0px); z-index: calc(var(--z) + 3); }
+.app.is-compact .dock--topbar .dock__rel { max-width: 60vw; }
+
+/* ------------------------------------------------ Islands */
+/* Release, mode and tools as three islands along the bottom: the release at the left
+   with its people, the mode alone in the middle, the view and tools at the right.
+   Each grows up into its own panel or menu; the tools' island into the open panel. */
+.dock--island { top: auto; bottom: var(--dock-bottom, var(--safe-bottom)); width: auto; max-width: none; transform: none; }
+.dock--island-release { left: 12px; right: auto; }
+.dock--island-release > .dock__head { margin: 0; }
+.dock--island-release > .dock__notice { position: absolute; bottom: calc(100% + 8px); left: 0; width: 320px; box-shadow: var(--hud-shadow); }
+.dock--island-mode { left: 50%; transform: translateX(-50%); }
+.dock--island-tools { left: auto; right: 12px; }
+.sb--islands {
+  right: 12px; bottom: var(--dock-bottom, var(--safe-bottom)); width: var(--float-w, 380px); max-width: calc(100vw - 24px);
+  height: calc(100vh - var(--dock-bottom, var(--safe-bottom)) - 12px - var(--top-room, 0px)); animation: grow var(--motion-overlay);
+}
+.sb--islands .pill { justify-content: flex-end; }
+.sb--islands .pill__tools { margin-left: 0; }
+/* The mode, as Harbor's toggle: its word, and the arrow as a small circle cut into its end. */
+.lay-islands .pill__group { position: relative; padding: 2px; }
+.lay-islands .pill__chev { width: 20px; height: 20px; border-radius: 50%; margin-left: 2px; background: var(--ink); color: var(--paper); }
+.lay-islands .pill__chev:hover, .lay-islands .pill__chev[aria-expanded="true"] { background: color-mix(in oklab, var(--ink) 80%, var(--paper)); color: var(--paper); }
+.lay-islands .pill__group.is-on .pill__chev { background: var(--accent-ink); color: var(--accent); }
+/* A phone: one centred pill; the release as its initials in its colour, the mode, the view, a tool or two and ⋯. */
+.app.is-compact .dock--capsule { left: 50%; right: auto; transform: translateX(-50%); width: max-content; max-width: calc(100vw - 16px); flex-direction: row; align-items: center; border-radius: 999px; padding: 4px; }
+.app.is-compact .dock--capsule > .dock__head { margin: 0; }
+.app.is-compact .dock--capsule > .dock__notice { position: absolute; bottom: calc(100% + 8px); left: 50%; translate: -50% 0; width: min(340px, calc(100vw - 16px)); }
+.app.is-compact .dock--capsule .dock__rel { padding: 0; width: var(--h); height: var(--h); border-radius: 50%; justify-content: center; }
+.app.is-compact .dock--capsule .dock__rel > .dot, .app.is-compact .dock--capsule .dock__name, .app.is-compact .dock--capsule .dock__rel > svg, .app.is-compact .dock--capsule .dock__end { display: none; }
+.app.is-compact .dock--capsule .dock__initials { display: grid; place-items: center; width: var(--h); height: var(--h); border-radius: 50%; background: var(--rel); color: var(--rel-ink, #fff); font-size: var(--ts); font-weight: 600; letter-spacing: 0.02em; }
+.app.is-compact .dock--capsule > .dock__card { background: none; box-shadow: none; border-radius: 999px; overflow: visible; }
+.app.is-compact .dock--capsule .pill__sep { display: none; }
+.app.is-compact .dock--capsule .pill__view { width: var(--h); padding: 0; justify-content: center; border-radius: 50%; }
+.app.is-compact .dock--capsule .pill__view > svg:last-child { display: none; }
+.app.is-compact .dock--capsule .pill__btn { border-radius: 50%; }

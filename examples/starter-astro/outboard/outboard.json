@@ -1,0 +1,31 @@
+{
+  "$schema": "outboard/v0.1",
+  "site": {
+    "name": "Outboard starter",
+    "url": "http://localhost:4420"
+  },
+  "agents": [
+    {
+      "id": "claude",
+      "name": "Claude",
+      "context": "You edit a one-page Astro site: src/pages/index.astro and src/styles.css. Change the page and CSS directly and keep them tidy.",
+      "skills": []
+    }
+  ],
+  "roles": {
+    "admin": {
+      "label": "Admin"
+    },
+    "editor": {
+      "label": "Editor"
+    },
+    "commenter": {
+      "label": "Commenter"
+    }
+  },
+  "tags": [
+    "copy",
+    "design",
+    "bug"
+  ]
+}

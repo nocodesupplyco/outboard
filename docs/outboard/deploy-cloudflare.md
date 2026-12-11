@@ -1,0 +1,333 @@
+# Deploying on Cloudflare Workers
+
+One Worker serves your site and Outboard. Your repository on GitHub is the
+store, and each release gets a preview at its own address. This guide is
+for an Astro site built with `@astrojs/cloudflare`, the setup Outboard is
+tested on. The Worker entry takes any handler with a `fetch`, so another
+framework's Worker follows the same steps with its own build.
+
+Placeholders used below: `my-site` (the Worker's name), `my-subdomain`
+(your account's `workers.dev` subdomain), `my-org/my-site` (the GitHub
+repository) and `main` (the branch the live site is built from).
+
+## What you need
+
+- **The Workers Paid plan.** On the free plan a Worker gets 10 ms of CPU
+  time and 50 outbound requests per request, and Outboard needs more of
+  both.
+- **Static assets**, with the Worker run first for `/outboard`.
+- **Workflows**, for the built-in agent: each run is a Workflow instance.
+  Leave it out if agents only connect over MCP.
+- **A browser binding** (Cloudflare's Browser Rendering, also called
+  Browser Run), for the agent's screenshots. Optional.
+- **A cron trigger**, for scheduled tasks. Optional.
+- **Workers Builds**, to build the live site and a preview for each branch
+  from GitHub.
+- A GitHub token for the repository (step 3).
+
+## 1. The site
+
+Install the adapter, wrangler and, for screenshots, the browser driver:
+
+```sh
+npm i @nocodesupplyco/outboard @astrojs/cloudflare
+npm i -D wrangler
+npm i @cloudflare/puppeteer     # only for the agent's screenshots
+npm i @anthropic-ai/sdk         # only for the built-in agent
+```
+
+```js
+// astro.config.mjs
+import { defineConfig } from "astro/config";
+import cloudflare from "@astrojs/cloudflare";
+import outboard from "@nocodesupplyco/outboard/astro";
+
+export default defineConfig({
+  output: "static",
+  // Pages are prerendered in Node; Outboard keeps its own session in a cookie.
+  adapter: cloudflare({ prerenderEnvironment: "node", imageService: "passthrough" }),
+  session: false,
+  integrations: [
+    // The branch the live site is built from. A build of any other branch
+    // is a release's preview, with its pages rendered on request.
+    outboard({ defaultBranch: "main", drafts: "on-request" }),
+  ],
+});
+```
+
+`drafts: "on-request"` matters twice. A preview's pages pass through the
+Worker, so the lock that keeps a preview to your team can run. And on a
+site with structured content in `outboard/content/`, a change of words in a
+release shows on the next load, read from the release's branch through
+GitHub, without waiting for a build. The live site stays static.
+
+`defaultBranch` here must name the same branch as `OUTBOARD_DEFAULT_BRANCH`
+in `wrangler.jsonc`: the build reads the first and the running Worker the
+second.
+
+## 2. The Worker entry
+
+```ts
+// src/worker.ts — wrangler.jsonc's "main"
+import puppeteer from "@cloudflare/puppeteer";
+import { handle } from "@astrojs/cloudflare/handler";
+import { outboard } from "@nocodesupplyco/outboard/astro/instance";
+import { withOutboard } from "@nocodesupplyco/outboard/cloudflare";
+
+export default withOutboard({ fetch: handle }, outboard, { browser: puppeteer });
+export { OutboardAgent } from "@nocodesupplyco/outboard/cloudflare/agent";
+```
+
+- `withOutboard(handler, outboard, options)` answers `/outboard/*` (and
+  the OAuth discovery paths under `/.well-known/`) itself, applies a
+  preview's lock, and passes everything else to your site's handler. It
+  also adds the `scheduled` handler the cron trigger wakes.
+- `OutboardAgent` is the Workflow class. It must be exported from the same
+  module as the default export.
+- Without screenshots, leave out the `puppeteer` import and the third
+  argument.
+
+## 3. wrangler.jsonc
+
+```jsonc
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "my-site",
+  "main": "./src/worker.ts",
+  "compatibility_date": "2026-10-01",
+  // nodejs_compat: Node APIs, and vars and secrets on process.env, which
+  // is where Outboard reads them.
+  // global_fetch_strictly_public: fetch() goes through the front door, so
+  // Outboard can read a release's preview, another workers.dev address on
+  // the same account.
+  "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
+  "workers_dev": true,
+  "preview_urls": true,
+
+  // Outboard's own requests reach the Worker even where a file of the
+  // same name was built. Only the loader stays a static file.
+  "assets": { "binding": "ASSETS", "run_worker_first": ["/outboard/*", "!/outboard/loader.js"] },
+
+  // An agent's turn can take a while. Paid plan; 300000 is the most.
+  "limits": { "cpu_ms": 300000 },
+  "observability": { "enabled": true },
+
+  // The built-in agent's runs. A deploy creates the Workflow.
+  "workflows": [{ "name": "my-site-agent", "binding": "OUTBOARD_AGENT_WORKFLOW", "class_name": "OutboardAgent" }],
+
+  // A browser for the agent's screenshots. Optional.
+  "browser": { "binding": "OUTBOARD_BROWSER" },
+
+  // Scheduled tasks. The cron only wakes Outboard, which reads the
+  // schedules from outboard.json. Optional.
+  "triggers": { "crons": ["*/15 * * * *"] },
+
+  // Plain values. Secrets are set with `wrangler secret put` (step 5).
+  "vars": {
+    "OUTBOARD_GITHUB_REPO": "my-org/my-site",
+    "OUTBOARD_DEFAULT_BRANCH": "main",
+    "OUTBOARD_URL": "https://my-site.my-subdomain.workers.dev",
+    "OUTBOARD_PREVIEW_URL": "https://{branch}-my-site.my-subdomain.workers.dev"
+    // "OUTBOARD_MAIL_FROM": "Your Site <hello@your-domain.example>"
+  }
+}
+```
+
+What each part is for:
+
+| Setting | Why |
+| --- | --- |
+| `assets.binding: "ASSETS"` | A Worker can't fetch its own address, so Outboard reads the site's own pages (for search, QA and the agent) from the assets binding. The name must be `ASSETS`. |
+| `assets.run_worker_first` | A release's preview forwards `/outboard` requests to the live site. Without this, a static file of the same name would be served before the Worker saw the request. |
+| `workflows[].binding` | Must be `OUTBOARD_AGENT_WORKFLOW`, with `class_name` `OutboardAgent`. The Workflow's `name` is yours to choose. |
+| `browser.binding` | Must be `OUTBOARD_BROWSER`. |
+| `triggers.crons` | Any interval. A scheduled task runs at the first wake after it is due. |
+| `OUTBOARD_URL` | The live site's address. A deployment at any other address is a preview and forwards `/outboard` there. |
+| `OUTBOARD_PREVIEW_URL` | Where a branch's preview answers. `{branch}` stands for the branch's name as a DNS label: `outboard/spring-pricing` becomes `outboard-spring-pricing`. |
+
+The assets directory is not named here: the Astro adapter fills it in at
+build. Another framework's Worker names `assets.directory` itself.
+
+Set `site.url` in `outboard/outboard.json` to the same address as
+`OUTBOARD_URL`, and commit it. Sign-in links point there.
+
+On a custom domain, use that address for `OUTBOARD_URL` and `site.url`.
+Previews stay on `workers.dev`.
+
+## 4. The first deploy, from a terminal
+
+Deploy once by hand, so the Worker exists and has its secrets before
+Workers Builds runs.
+
+```sh
+npx astro build
+npx wrangler deploy
+```
+
+A build bakes in its branch. Workers Builds names it (`WORKERS_CI_BRANCH`).
+From a terminal on another branch, set `OUTBOARD_DEPLOY_BRANCH=main` for the
+build.
+
+## 5. Secrets
+
+```sh
+openssl rand -base64 32 | npx wrangler secret put OUTBOARD_SECRET
+npx wrangler secret put OUTBOARD_GITHUB_TOKEN
+npx wrangler secret put ANTHROPIC_API_KEY      # optional: the built-in agent
+npx wrangler secret put RESEND_API_KEY         # optional: emailed sign-in links
+npx wrangler secret put SLACK_BOT_TOKEN        # optional: the Slack app
+npx wrangler secret put SLACK_SIGNING_SECRET
+```
+
+| Secret | Value |
+| --- | --- |
+| `OUTBOARD_SECRET` | At least 32 random characters. Outboard refuses a shorter one. Keep a copy: step 6 needs it. |
+| `OUTBOARD_GITHUB_TOKEN` | A fine-grained GitHub token for the one repository, with **Contents** and **Pull requests** set to read and write. (Metadata: read is added by GitHub.) A GitHub App works in its place: `OUTBOARD_GITHUB_APP_ID`, `OUTBOARD_GITHUB_APP_PRIVATE_KEY` and `OUTBOARD_GITHUB_APP_INSTALLATION_ID`. |
+| `ANTHROPIC_API_KEY` | The built-in agent, auto-tagging and QA's proofreading. Needs `@anthropic-ai/sdk` in the site's dependencies. |
+| `RESEND_API_KEY` | With `OUTBOARD_MAIL_FROM` in `vars`, adds "Email me a sign-in link". |
+
+Keep the plain variables in `wrangler.jsonc`, not the dashboard: a deploy
+sets them from the file and removes dashboard-only ones.
+
+Commits go through the token's account, and Outboard names each person in
+them. A fine-grained token has no Checks permission and doesn't need one: a
+preview says itself which commit it serves, at `GET /outboard/api/build`.
+
+## 6. The first admin
+
+Add yourself to `outboard/users.json` if `init` has not already:
+
+```sh
+npx @nocodesupplyco/outboard init --email you@example.com --url https://my-site.my-subdomain.workers.dev
+```
+
+Push that, then make your sign-in link, signed with the Worker's secret:
+
+```sh
+OUTBOARD_SECRET=<the Worker's secret> npx @nocodesupplyco/outboard link you@example.com --url https://my-site.my-subdomain.workers.dev
+```
+
+Open it, sign in, and save a passkey. Everyone after is invited from
+Settings › People.
+
+## 7. Workers Builds: the live site and a preview for each branch
+
+In the Cloudflare dashboard: Workers & Pages › `my-site` › Settings ›
+Builds › Connect, and pick the repository. Connect the Worker you already
+deployed; importing the repository as a new project makes a second Worker.
+
+| Setting | Value |
+| --- | --- |
+| Git branch (production) | `main` |
+| Root directory | the site's folder, if it is not the repository's root |
+| Build command | `npm ci && npx astro build` (or your package manager's) |
+| Deploy command | `npx wrangler deploy` |
+| Enable Preview Builds | on |
+| Preview command | `node scripts/upload-preview.mjs` (below) |
+| Build watch paths | exclude `outboard/*`, so a comment doesn't rebuild the site |
+
+The Preview command uploads the branch's build as a version of the same
+Worker, under an alias Outboard can work out from the branch's name:
+
+```js
+// scripts/upload-preview.mjs
+import { execFileSync } from "node:child_process";
+import { readFileSync } from "node:fs";
+import { previewAlias } from "@nocodesupplyco/outboard/server";
+
+const branch = process.env.WORKERS_CI_BRANCH;
+if (!branch) throw new Error("WORKERS_CI_BRANCH is not set: run this from Workers Builds, or set it to the branch.");
+const name = /"name"\s*:\s*"([^"]+)"/.exec(readFileSync(new URL("../wrangler.jsonc", import.meta.url), "utf8"))?.[1];
+if (!name) throw new Error("wrangler.jsonc has no name.");
+// A DNS label is 63 characters: the alias, a dash, the Worker's name.
+const alias = await previewAlias(branch, 63 - name.length - 1);
+execFileSync("npx", ["wrangler", "versions", "upload", "--preview-alias", alias], { stdio: "inherit" });
+```
+
+The preview then answers at `https://<alias>-my-site.my-subdomain.workers.dev`,
+which is what `OUTBOARD_PREVIEW_URL` describes. Because it is a version of
+the live Worker, it has the same secrets, variables and bindings, and
+nothing is set up per release.
+
+Push to `main` and watch the build under the Worker's Deployments. Then
+start a release in Outboard: its branch builds, and the release menu's
+Open Preview takes you there, signed in.
+
+> **Check this against Cloudflare's current docs.** Outboard's previews
+> were built and tested on aliased version addresses
+> (`wrangler versions upload --preview-alias`). Cloudflare has since added
+> Worker Previews (`wrangler preview`), which give each preview variables
+> and secrets of its own and are the default Preview command for a newly
+> connected Worker. Its docs now say a custom Preview command must call
+> `npx wrangler preview`, and that an older Worker keeps the earlier model
+> until a one-time switch. We have not verified that a newly connected
+> Worker still accepts the command above, nor tested Outboard on Worker
+> Previews. If you use them: a preview needs `OUTBOARD_URL`,
+> `OUTBOARD_GITHUB_REPO`, `OUTBOARD_DEFAULT_BRANCH` and the secrets among
+> its own settings, and its address must match `OUTBOARD_PREVIEW_URL`
+> (Cloudflare documents `<preview-name>-<worker-name>.<subdomain>.workers.dev`;
+> how the preview's name is made from a branch like `outboard/spring-pricing`
+> is not something we have checked).
+
+## How a preview behaves
+
+- It runs no Outboard of its own. It answers `/outboard/loader.js` and
+  `GET /outboard/api/build`, and forwards every other `/outboard` request
+  to the live Worker. Updating Outboard is one deploy of `main`.
+- It is locked to the team. A page asks the live Outboard who is signed
+  in before it is served. Someone not signed in is sent to sign in on the
+  live site and comes straight back.
+- The Workflow and the cron trigger belong to the live Worker. Agent runs
+  and scheduled tasks start there, whichever release they are for.
+
+## What does not work on Workers
+
+- **Who's here.** The faces of who is on the site, and the outline on a
+  field someone is typing in, are kept in one Worker instance's memory.
+  Two people served by different instances may not see each other.
+  Comments, saves and their merging are unaffected. A shared store for it
+  is not built.
+- **The local secret and checkout.** There is no file system: the GitHub
+  store and `OUTBOARD_SECRET` are required.
+- **Playwright.** Screenshots go through the browser binding instead.
+
+## Troubleshooting
+
+- **`/outboard` says it needs `OUTBOARD_GITHUB_TOKEN`.** `OUTBOARD_GITHUB_REPO`
+  is set and the secret is not. Run `wrangler secret put` and try again.
+- **"No OUTBOARD_AGENT_WORKFLOW binding".** The `workflows` entry is
+  missing, or its `binding` has another name.
+- **"OutboardAgent runs on the Worker withOutboard made".** Export
+  `OutboardAgent` from the same file as the `withOutboard` default export.
+- **"Screenshots on a Worker need Browser Rendering".** Add the `browser`
+  binding as `OUTBOARD_BROWSER` and pass `@cloudflare/puppeteer` to
+  `withOutboard`. Agents still reply without it, with no picture.
+- **`OUTBOARD_PREVIEW_URL must be an https address with {branch} in its host`.**
+  Write it as `https://{branch}-my-site.my-subdomain.workers.dev`.
+- **A preview shows the overlay but every action fails, or it shows an
+  old Outboard.** Check `OUTBOARD_URL` is the live address and that
+  `run_worker_first` lists `/outboard/*`.
+- **A release has no preview.** Check Preview Builds are on, the Preview
+  command ran in the build's log, and the address it printed matches
+  `OUTBOARD_PREVIEW_URL`.
+- **Comments on General updates are refused.** The default branch is
+  protected. Add the token's account, or the GitHub App, to the rule's
+  bypass list.
+- **Error 1102, "Worker exceeded resource limits".** Check the Worker is
+  on the paid plan and `limits.cpu_ms` is set.
+- **Error 1042 when the agent reads a preview.** Add
+  `global_fetch_strictly_public` to `compatibility_flags`.
+- **Variables are undefined.** Outboard reads `process.env`. That needs
+  `nodejs_compat` and a `compatibility_date` of 2025-04-01 or later.
+
+## What was checked, and what was not
+
+The binding and option names in this guide are the ones the code reads
+(`packages/outboard/src/cloudflare`). The Wrangler keys (`workflows`,
+`browser`, `assets.run_worker_first` with a negative pattern, `limits.cpu_ms`,
+`triggers.crons`), the plan limits, the `WORKERS_CI_BRANCH` and
+`WORKERS_CI_COMMIT_SHA` build variables and the `process.env` rule were
+read against Cloudflare's documentation in December 2026. Not verified:
+the Preview command on a newly connected Worker (see the note in step 7),
+the exact labels in the Builds settings page, and the Astro adapter
+options on versions other than `@astrojs/cloudflare` 14 with Astro 7.

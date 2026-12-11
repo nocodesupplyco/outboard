@@ -1,0 +1,24 @@
+/* Dial's look (themes): dark, the ring in a deep tint of the release ringed in its colour,
+   the open wedge light. An open panel is one dark rounded shape with no frame round it
+   and no lines in it; the message box a filled field. */
+.dial { background: color-mix(in oklab, var(--rel) 14%, var(--paper)); border: 0; }
+.dial__slot > .pill__btn, .dial__slot > .pill__view { color: var(--ink); }
+.dial__slot > .pill__btn.is-active, .dial__slot > .pill__view.is-active, .dial__slot > .pill__view[aria-expanded="true"] { background: var(--ink); color: var(--paper); }
+.dial__core .pill__group { background: color-mix(in oklab, var(--ink) 12%, var(--paper)); box-shadow: 0 0 0 1px color-mix(in oklab, var(--rel) 30%, transparent); }
+.dock--topbar { background: color-mix(in oklab, var(--rel) 18%, var(--paper)); border-color: color-mix(in oklab, var(--rel) 45%, transparent); }
+.dock--topbar .dock__rel { color: var(--ink); }
+.pill__name, .dock__name { letter-spacing: 0; }
+.sb--dial, .sb--sheet-dial { background: color-mix(in oklab, var(--ink) 4%, var(--paper)); border-color: transparent; border-radius: 20px; padding: 4px; gap: 0; }
+.sb--sheet-dial { padding-top: calc(var(--u) * 4); border-radius: 20px; }
+:is(.sb--dial, .sb--sheet-dial) > .dock__card { background: none; box-shadow: none; border-radius: 16px; }
+:is(.sb--dial, .sb--sheet-dial) .dock__panel { border-bottom: 0; }
+.sb--sheet-dial .dock__card > .pill { margin: 4px 0 0; padding: 6px 2px 2px; border-top: 1px solid var(--rule-c); }
+.sb__head { min-height: calc(var(--h) + var(--uf) * 5); padding-left: calc(var(--uf) * 5); }
+.sb__title { font-size: calc(var(--t) + 3px); font-weight: 600; }
+.sb__head, .thread__bar, .ed__bar { border-bottom-color: transparent; }
+.composer__card { background: color-mix(in oklab, var(--ink) 9%, var(--paper)); border-radius: 14px; box-shadow: none; }
+.composer__card:focus-within { box-shadow: 0 0 0 1px color-mix(in oklab, var(--rel) 70%, transparent); }
+.send { border-radius: 50%; width: var(--hs); }
+.mention { border-radius: 6px; }
+/* A phone's row gives the mode's word a little less room, so every tool still fits beside it. */
+.app.is-compact .sb--sheet-dial .pill__mode { padding-left: calc(var(--uf) * 2); }

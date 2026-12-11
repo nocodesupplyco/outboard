@@ -1,0 +1,118 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`markdownSerialize on the fixture corpus > matches the pricing snapshot in full 1`] = `
+"## Pricing that scales with you
+
+*Start free. Upgrade when your work does.*
+
+**More than 12,000 teams** plan, build, and ship with Meridian. Every plan starts with a 14-day free trial — no credit card required.
+
+→ [Start free](page.signup)
+
+→ [Talk to sales](page.contact) {contact}
+
+---
+
+### Freelancer
+
+plan: freelancer · price: @claim.price-freelancer · period: per month · projects: Unlimited · collaborators: Just you · automationRuns: 500
+
+Everything one person needs to run client work end to end.
+
+- Unlimited projects
+- Client-ready share links
+- Invoicing and proposals
+- Community support
+
+### Team
+
+plan: team · price: @claim.price-team · period: per user / month · badge: Most popular · projects: Unlimited · collaborators: Unlimited · automationRuns: 10000 · auditLogs: 30-day history
+
+Shared workflows, reviews, and reporting for growing teams.
+
+- Everything in Freelancer
+- Unlimited collaborators
+- Approval workflows
+- Analytics dashboard
+- Priority support
+
+### Enterprise
+
+plan: enterprise · price: @claim.price-enterprise · projects: Unlimited · collaborators: Unlimited · automationRuns: Custom · ssoScim: Included · auditLogs: Full history · uptimeSla: @claim.uptime-9999
+
+Governance, security, and support for organizations at scale, backed by a **99.99% uptime SLA**.
+
+- Everything in Team
+- SSO and SCIM provisioning
+- Audit logs and data residency
+- Dedicated success manager
+- 99.99% uptime SLA
+
+## Proof, not promises
+
+#### teams building on Meridian
+
+value: @claim.teams-12k
+
+#### faster release cadence on average
+
+value: @claim.ship-2x
+
+#### uptime SLA on Enterprise
+
+value: @claim.uptime-9999
+
+---
+
+---
+
+### Arcadia Labs
+
+![Arcadia Labs logo](asset.logos.arcadia)
+
+### Polaris Health
+
+![Polaris Health logo](asset.logos.polaris)
+
+### Vector & Co
+
+![Vector & Co logo](asset.logos.vector)
+
+### Bluewater
+
+![Bluewater logo](asset.logos.bluewater)
+
+---
+
+> Meridian replaced four internal tools in a quarter. Our release process finally has one source of truth.
+> — Dana Whitfield, VP of Engineering, Arcadia Labs
+
+### Is there a free trial?
+
+Yes — every plan starts with a 14-day free trial, no credit card required. You keep everything you build during the trial.
+
+### How do you handle security and compliance?
+
+Meridian is **SOC 2 Type II certified**. Enterprise plans add SSO, SCIM, audit logs, and data residency controls.
+
+### Can I change plans later?
+
+Any time. Upgrades apply immediately; downgrades apply at the next billing cycle. Your content and history carry over unchanged.
+
+### What happens if I cancel?
+
+Your workspace becomes read-only and you can export everything as plain files. No lock-in is a feature, not a promise.
+
+## Working solo?
+
+The Freelancer plan has everything one person needs — and moving to Team later takes one click, not a migration.
+
+→ [Start with Freelancer](page.signup) {secondary}
+
+## Ready to ship faster?
+
+Join the 12,000+ teams already building on Meridian.
+
+→ [Start free](page.signup)
+"
+`;

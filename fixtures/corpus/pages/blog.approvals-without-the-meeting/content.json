@@ -1,0 +1,116 @@
+{
+  "$schema": "corpus/content/v0.1",
+  "id": "page.blog.approvals-without-the-meeting",
+  "meta": {
+    "title": "Approvals without the meeting",
+    "description": "Why sign-off belongs on the task, not in a calendar invite, and how to set it up in ten minutes.",
+    "intent": "education",
+    "canonicalUrl": "/blog/approvals-without-the-meeting",
+    "properties": {
+      "date": "2026-07-29",
+      "author": "Tomas Reyes",
+      "category": "page.category.product",
+      "tags": [
+        "approvals"
+      ],
+      "readTime": 4
+    }
+  },
+  "blocks": [
+    {
+      "id": "b.hero",
+      "type": "section",
+      "role": "hero",
+      "title": "Approvals without the meeting",
+      "subtitle": "Why sign-off belongs on the task, not in a calendar invite, and how to set it up in ten minutes.",
+      "blocks": []
+    },
+    {
+      "id": "b.why",
+      "type": "section",
+      "title": "Why a meeting is the wrong shape",
+      "blocks": [
+        {
+          "id": "b.why-copy-1",
+          "type": "text",
+          "content": [
+            {
+              "t": "An approval is one decision by one person about one piece of work. A meeting is thirty minutes for six people about everything. The mismatch is why sign-offs slip: the decision waits for the slot, and the slot waits for the calendar."
+            }
+          ]
+        },
+        {
+          "id": "b.why-copy-2",
+          "type": "text",
+          "content": [
+            {
+              "t": "When the approval lives on the task, the reviewer sees the work, the change, and the deadline in one place. The yes is recorded where the work is, with a name and a time."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "b.setup",
+      "type": "section",
+      "title": "Setting it up",
+      "blocks": [
+        {
+          "id": "b.setup-copy",
+          "type": "text",
+          "content": [
+            {
+              "t": "Open any task, choose Request approval, and name the reviewer. The task moves to Review; the reviewer gets one notification with the diff attached. Approve or decline from there — no separate tool, no thread."
+            }
+          ]
+        },
+        {
+          "id": "b.setup-list",
+          "type": "list",
+          "ordered": true,
+          "items": [
+            [
+              {
+                "t": "Name one reviewer per task. Two names is a meeting again."
+              }
+            ],
+            [
+              {
+                "t": "Attach the change, not a description of it."
+              }
+            ],
+            [
+              {
+                "t": "Set a due date; an approval without one is a wish."
+              }
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "b.closing",
+      "type": "section",
+      "role": "closing",
+      "title": "Try it on the next release",
+      "blocks": [
+        {
+          "id": "b.closing-copy",
+          "type": "text",
+          "content": [
+            {
+              "t": "Pick one release checklist and route its approvals through the task. Most teams stop scheduling the review meeting within a month."
+            }
+          ]
+        },
+        {
+          "id": "b.closing-action",
+          "type": "action",
+          "intent": "primary-convert",
+          "label": "Start free",
+          "target": "page.signup"
+        }
+      ]
+    }
+  ]
+}

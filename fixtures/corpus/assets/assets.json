@@ -1,0 +1,237 @@
+{
+  "$schema": "corpus/assets/v0.1",
+  "assets": [
+    {
+      "id": "asset.about.office",
+      "file": "about/office.svg",
+      "alt": "The Meridian team working at a shared table in the Portland office",
+      "intent": "ambient",
+      "width": 1600,
+      "height": 900
+    },
+    {
+      "id": "asset.blog.approvals",
+      "file": "blog/approvals.svg",
+      "alt": "A task card with a signed approval stamp",
+      "intent": "illustration",
+      "width": 1600,
+      "height": 900
+    },
+    {
+      "id": "asset.blog.capacity",
+      "file": "blog/capacity.svg",
+      "alt": "A two-week capacity bar with three names on it",
+      "intent": "illustration",
+      "width": 1600,
+      "height": 900
+    },
+    {
+      "id": "asset.blog.checklists",
+      "file": "blog/checklists.svg",
+      "alt": "A checklist with every box ticked",
+      "intent": "illustration",
+      "width": 1600,
+      "height": 900
+    },
+    {
+      "id": "asset.blog.dogfood",
+      "file": "blog/dogfood.svg",
+      "alt": "The Meridian product board showing the current release milestone",
+      "intent": "illustration",
+      "width": 1600,
+      "height": 900
+    },
+    {
+      "id": "asset.blog.featured",
+      "file": "blog/featured.svg",
+      "alt": "Four scattered tool icons converging into a single board",
+      "intent": "illustration",
+      "width": 1600,
+      "height": 900
+    },
+    {
+      "id": "asset.blog.flow",
+      "file": "blog/flow.svg",
+      "alt": "Diagram: a single work record feeding the milestone board, the review queue, and the release checklist, with approvals attached to the record",
+      "intent": "diagram",
+      "width": 1600,
+      "height": 900
+    },
+    {
+      "id": "asset.blog.four-tools",
+      "file": "blog/four-tools.svg",
+      "alt": "Four boxes labelled plan, track, approve, and release merging into one",
+      "intent": "illustration",
+      "width": 1600,
+      "height": 900
+    },
+    {
+      "id": "asset.blog.one-source-of-truth",
+      "file": "blog/one-source-of-truth.svg",
+      "alt": "A single record with four arrows pointing into it",
+      "intent": "illustration",
+      "width": 1600,
+      "height": 900
+    },
+    {
+      "id": "asset.home.build",
+      "file": "home/build.svg",
+      "alt": "An automation rule sending a finished task to a reviewer",
+      "intent": "product-shot",
+      "width": 1200,
+      "height": 900
+    },
+    {
+      "id": "asset.home.hero",
+      "file": "home/hero.svg",
+      "alt": "The Meridian workspace with a milestone board, an open task, and a release checklist side by side",
+      "intent": "product-shot",
+      "width": 1200,
+      "height": 900
+    },
+    {
+      "id": "asset.home.plan",
+      "file": "home/plan.svg",
+      "alt": "A milestone board with owners and a capacity bar for the next two weeks",
+      "intent": "product-shot",
+      "width": 1200,
+      "height": 900
+    },
+    {
+      "id": "asset.home.ship",
+      "file": "home/ship.svg",
+      "alt": "A release checklist with all sign-offs completed and a ship button enabled",
+      "intent": "product-shot",
+      "width": 1200,
+      "height": 900
+    },
+    {
+      "id": "asset.logos.arcadia",
+      "file": "logos/arcadia.svg",
+      "alt": "Arcadia Labs logo",
+      "intent": "illustration",
+      "width": 240,
+      "height": 80
+    },
+    {
+      "id": "asset.logos.bluewater",
+      "file": "logos/bluewater.svg",
+      "alt": "Bluewater logo",
+      "intent": "illustration",
+      "width": 240,
+      "height": 80
+    },
+    {
+      "id": "asset.logos.halcyon",
+      "file": "logos/halcyon.svg",
+      "alt": "Halcyon Studio logo",
+      "intent": "illustration",
+      "width": 240,
+      "height": 80
+    },
+    {
+      "id": "asset.logos.northwind",
+      "file": "logos/northwind.svg",
+      "alt": "Northwind Freight logo",
+      "intent": "illustration",
+      "width": 240,
+      "height": 80
+    },
+    {
+      "id": "asset.logos.polaris",
+      "file": "logos/polaris.svg",
+      "alt": "Polaris Health logo",
+      "intent": "illustration",
+      "width": 240,
+      "height": 80
+    },
+    {
+      "id": "asset.logos.vector",
+      "file": "logos/vector.svg",
+      "alt": "Vector & Co logo",
+      "intent": "illustration",
+      "width": 240,
+      "height": 80
+    },
+    {
+      "id": "asset.product.architecture",
+      "file": "product/architecture.svg",
+      "alt": "Diagram: one shared data model feeding boards, automations, and reports",
+      "intent": "diagram",
+      "width": 1600,
+      "height": 900
+    },
+    {
+      "id": "asset.product.automations",
+      "file": "product/automations.svg",
+      "alt": "An automation rule routing a finished task to review",
+      "intent": "product-shot",
+      "width": 1200,
+      "height": 900
+    },
+    {
+      "id": "asset.product.board",
+      "file": "product/board.svg",
+      "alt": "The Meridian board with work grouped by milestone",
+      "intent": "product-shot",
+      "width": 1200,
+      "height": 900
+    },
+    {
+      "id": "asset.product.releases",
+      "file": "product/releases.svg",
+      "alt": "A release checklist with every sign-off completed",
+      "intent": "product-shot",
+      "width": 1200,
+      "height": 900
+    },
+    {
+      "id": "asset.team.amara-nwosu",
+      "file": "team/amara-nwosu.svg",
+      "alt": "Portrait of Amara Nwosu",
+      "intent": "illustration",
+      "width": 600,
+      "height": 600
+    },
+    {
+      "id": "asset.team.jonas-lindqvist",
+      "file": "team/jonas-lindqvist.svg",
+      "alt": "Portrait of Jonas Lindqvist",
+      "intent": "illustration",
+      "width": 600,
+      "height": 600
+    },
+    {
+      "id": "asset.team.lena-ostrowski",
+      "file": "team/lena-ostrowski.svg",
+      "alt": "Portrait of Lena Ostrowski",
+      "intent": "illustration",
+      "width": 600,
+      "height": 600
+    },
+    {
+      "id": "asset.team.mei-tanaka",
+      "file": "team/mei-tanaka.svg",
+      "alt": "Portrait of Mei Tanaka",
+      "intent": "illustration",
+      "width": 600,
+      "height": 600
+    },
+    {
+      "id": "asset.team.sam-okafor",
+      "file": "team/sam-okafor.svg",
+      "alt": "Portrait of Sam Okafor",
+      "intent": "illustration",
+      "width": 600,
+      "height": 600
+    },
+    {
+      "id": "asset.team.tomas-reyes",
+      "file": "team/tomas-reyes.svg",
+      "alt": "Portrait of Tomas Reyes",
+      "intent": "illustration",
+      "width": 600,
+      "height": 600
+    }
+  ]
+}

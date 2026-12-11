@@ -1,0 +1,23 @@
+/* Ledger's look (themes): Harbor's shape with no lines. The release row keeps the
+   release's tint; the toolbar is the high-contrast opposite of the colour scheme
+   (dark in light mode); an open panel's body is a lighter tint of the release, and
+   the message box a filled field. */
+.dock { border-color: transparent; }
+.dock__card { box-shadow: none; background: transparent; }
+.dock__panel { background: color-mix(in oklab, var(--rel) 4%, var(--paper)); border-bottom: 0; border-radius: var(--rdock); margin-bottom: var(--uf); }
+.dock__card > .pill { background: var(--ink); color: var(--paper); border-radius: var(--rdock); --hud-active: color-mix(in oklab, var(--paper) 14%, transparent); --sunk: var(--paper); }
+.dock__card > .pill .pill__btn, .dock__card > .pill .pill__view, .dock__card > .pill .pill__mode { color: var(--paper); }
+.dock__card > .pill .pill__btn.is-active, .dock__card > .pill .pill__view.is-active, .dock__card > .pill .pill__view[aria-expanded="true"] { background: var(--paper); color: var(--ink); }
+.dock__card > .pill .pill__view > svg:last-child, .dock__card > .pill .pill__chev { color: color-mix(in oklab, var(--paper) 65%, transparent); }
+.dock__card > .pill .pill__sep { background: color-mix(in oklab, var(--paper) 22%, transparent); }
+.dock__card > .pill .pill__group.is-on { background: var(--paper); box-shadow: none; }
+.dock__card > .pill .pill__group.is-on .pill__mode, .dock__card > .pill .pill__group.is-on .pill__chev { color: var(--ink); }
+.dock__card > .pill .badge { box-shadow: 0 0 0 1.5px var(--ink); }
+.sb__head, .thread__bar, .ed__bar { border-bottom-color: transparent; }
+.sb__title { font-weight: 600; }
+.composer__card { background: color-mix(in oklab, var(--rel) 11%, var(--paper)); box-shadow: none; border-radius: var(--rdock); }
+.composer__card:focus-within { box-shadow: 0 0 0 1px color-mix(in oklab, var(--rel) 60%, transparent); }
+.send { background: none; color: var(--ink); box-shadow: none; }
+.sheet__grabber { background: color-mix(in oklab, var(--rel) 45%, transparent); }
+/* Inter runs a touch wider than Geist: a phone's row gives the mode's word a little less room, so every tool still fits. */
+.app.is-compact .dock__card > .pill .pill__mode { padding-left: calc(var(--uf) * 2); }

@@ -1,0 +1,13 @@
+{
+  "$schema": "corpus/config/v0.1",
+  "name": "Meridian (fixture)",
+  "trafficTier": "low",
+  "surfaces": [
+    "surface.web",
+    "surface.email"
+  ],
+  "sourceLocale": "en",
+  "promotion": {
+    "evidence": 3
+  }
+}

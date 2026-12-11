@@ -1,0 +1,519 @@
+{
+  "$schema": "corpus/content/v0.1",
+  "id": "page.pricing",
+  "meta": {
+    "title": "Pricing",
+    "description": "Simple, transparent pricing for freelancers, teams, and enterprises.",
+    "intent": "conversion",
+    "canonicalUrl": "/pricing"
+  },
+  "blocks": [
+    {
+      "id": "b.hero",
+      "type": "section",
+      "role": "hero",
+      "title": "Pricing that scales with you",
+      "subtitle": "Start free. Upgrade when your work does.",
+      "blocks": [
+        {
+          "id": "b.hero-copy",
+          "type": "text",
+          "content": [
+            {
+              "t": "More than 12,000 teams",
+              "marks": [
+                "strong"
+              ],
+              "claimRef": "claim.teams-12k"
+            },
+            {
+              "t": " plan, build, and ship with Meridian. Every plan starts with a "
+            },
+            {
+              "t": "14-day free trial — no credit card required",
+              "claimRef": "claim.no-card-trial"
+            },
+            {
+              "t": "."
+            }
+          ]
+        },
+        {
+          "id": "b.hero-cta-start",
+          "type": "action",
+          "intent": "primary-convert",
+          "label": "Start free",
+          "target": "page.signup"
+        },
+        {
+          "id": "b.hero-cta-sales",
+          "type": "action",
+          "intent": "contact",
+          "label": "Talk to sales",
+          "target": "page.contact"
+        }
+      ]
+    },
+    {
+      "id": "b.plans",
+      "type": "group",
+      "role": "plans",
+      "items": [
+        {
+          "id": "b.plan-freelancer",
+          "type": "item",
+          "title": "Freelancer",
+          "attrs": {
+            "plan": "freelancer",
+            "price": {
+              "claimRef": "claim.price-freelancer"
+            },
+            "period": "per month",
+            "projects": "Unlimited",
+            "collaborators": "Just you",
+            "automationRuns": 500
+          },
+          "blocks": [
+            {
+              "id": "b.plan-freelancer-desc",
+              "type": "text",
+              "content": [
+                {
+                  "t": "Everything one person needs to run client work end to end."
+                }
+              ]
+            },
+            {
+              "id": "b.plan-freelancer-features",
+              "type": "list",
+              "ordered": false,
+              "items": [
+                [
+                  {
+                    "t": "Unlimited projects"
+                  }
+                ],
+                [
+                  {
+                    "t": "Client-ready share links"
+                  }
+                ],
+                [
+                  {
+                    "t": "Invoicing and proposals"
+                  }
+                ],
+                [
+                  {
+                    "t": "Community support"
+                  }
+                ]
+              ]
+            }
+          ]
+        },
+        {
+          "id": "b.plan-team",
+          "type": "item",
+          "title": "Team",
+          "attrs": {
+            "plan": "team",
+            "price": {
+              "claimRef": "claim.price-team"
+            },
+            "period": "per user / month",
+            "badge": "Most popular",
+            "projects": "Unlimited",
+            "collaborators": "Unlimited",
+            "automationRuns": 10000,
+            "auditLogs": "30-day history"
+          },
+          "blocks": [
+            {
+              "id": "b.plan-team-desc",
+              "type": "text",
+              "content": [
+                {
+                  "t": "Shared workflows, reviews, and reporting for growing teams."
+                }
+              ]
+            },
+            {
+              "id": "b.plan-team-features",
+              "type": "list",
+              "ordered": false,
+              "items": [
+                [
+                  {
+                    "t": "Everything in Freelancer"
+                  }
+                ],
+                [
+                  {
+                    "t": "Unlimited collaborators"
+                  }
+                ],
+                [
+                  {
+                    "t": "Approval workflows"
+                  }
+                ],
+                [
+                  {
+                    "t": "Analytics dashboard"
+                  }
+                ],
+                [
+                  {
+                    "t": "Priority support"
+                  }
+                ]
+              ]
+            }
+          ]
+        },
+        {
+          "id": "b.plan-enterprise",
+          "type": "item",
+          "title": "Enterprise",
+          "attrs": {
+            "plan": "enterprise",
+            "price": {
+              "claimRef": "claim.price-enterprise"
+            },
+            "projects": "Unlimited",
+            "collaborators": "Unlimited",
+            "automationRuns": "Custom",
+            "ssoScim": "Included",
+            "auditLogs": "Full history",
+            "uptimeSla": {
+              "claimRef": "claim.uptime-9999"
+            }
+          },
+          "blocks": [
+            {
+              "id": "b.plan-enterprise-desc",
+              "type": "text",
+              "content": [
+                {
+                  "t": "Governance, security, and support for organizations at scale, backed by a "
+                },
+                {
+                  "t": "99.99% uptime SLA",
+                  "marks": [
+                    "strong"
+                  ],
+                  "claimRef": "claim.uptime-9999"
+                },
+                {
+                  "t": "."
+                }
+              ]
+            },
+            {
+              "id": "b.plan-enterprise-features",
+              "type": "list",
+              "ordered": false,
+              "items": [
+                [
+                  {
+                    "t": "Everything in Team"
+                  }
+                ],
+                [
+                  {
+                    "t": "SSO and SCIM provisioning"
+                  }
+                ],
+                [
+                  {
+                    "t": "Audit logs and data residency"
+                  }
+                ],
+                [
+                  {
+                    "t": "Dedicated success manager"
+                  }
+                ],
+                [
+                  {
+                    "t": "99.99% uptime SLA",
+                    "claimRef": "claim.uptime-9999"
+                  }
+                ]
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "b.proof",
+      "type": "section",
+      "role": "proof",
+      "title": "Proof, not promises",
+      "blocks": [
+        {
+          "id": "b.proof-stats",
+          "type": "group",
+          "role": "stats",
+          "items": [
+            {
+              "id": "b.stat-teams",
+              "type": "item",
+              "title": "teams building on Meridian",
+              "attrs": {
+                "value": {
+                  "claimRef": "claim.teams-12k"
+                }
+              },
+              "blocks": []
+            },
+            {
+              "id": "b.stat-ship",
+              "type": "item",
+              "title": "faster release cadence on average",
+              "attrs": {
+                "value": {
+                  "claimRef": "claim.ship-2x"
+                }
+              },
+              "blocks": []
+            },
+            {
+              "id": "b.stat-uptime",
+              "type": "item",
+              "title": "uptime SLA on Enterprise",
+              "attrs": {
+                "value": {
+                  "claimRef": "claim.uptime-9999"
+                }
+              },
+              "blocks": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "b.social-proof",
+      "type": "group",
+      "role": "logos",
+      "items": [
+        {
+          "id": "b.logo-arcadia",
+          "type": "item",
+          "title": "Arcadia Labs",
+          "blocks": [
+            {
+              "id": "b.logo-arcadia-img",
+              "type": "media",
+              "intent": "illustration",
+              "assetRef": "asset.logos.arcadia",
+              "alt": "Arcadia Labs logo"
+            }
+          ]
+        },
+        {
+          "id": "b.logo-polaris",
+          "type": "item",
+          "title": "Polaris Health",
+          "blocks": [
+            {
+              "id": "b.logo-polaris-img",
+              "type": "media",
+              "intent": "illustration",
+              "assetRef": "asset.logos.polaris",
+              "alt": "Polaris Health logo"
+            }
+          ]
+        },
+        {
+          "id": "b.logo-vector",
+          "type": "item",
+          "title": "Vector & Co",
+          "blocks": [
+            {
+              "id": "b.logo-vector-img",
+              "type": "media",
+              "intent": "illustration",
+              "assetRef": "asset.logos.vector",
+              "alt": "Vector & Co logo"
+            }
+          ]
+        },
+        {
+          "id": "b.logo-bluewater",
+          "type": "item",
+          "title": "Bluewater",
+          "blocks": [
+            {
+              "id": "b.logo-bluewater-img",
+              "type": "media",
+              "intent": "illustration",
+              "assetRef": "asset.logos.bluewater",
+              "alt": "Bluewater logo"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "b.testimonial",
+      "type": "quote",
+      "content": [
+        {
+          "t": "Meridian replaced four internal tools in a quarter. Our release process finally has one source of truth."
+        }
+      ],
+      "attribution": {
+        "name": "Dana Whitfield",
+        "role": "VP of Engineering",
+        "org": "Arcadia Labs"
+      }
+    },
+    {
+      "id": "b.faq",
+      "type": "group",
+      "role": "faq",
+      "items": [
+        {
+          "id": "b.faq-trial",
+          "type": "item",
+          "title": "Is there a free trial?",
+          "blocks": [
+            {
+              "id": "b.faq-trial-answer",
+              "type": "text",
+              "content": [
+                {
+                  "t": "Yes — every plan starts with a "
+                },
+                {
+                  "t": "14-day free trial, no credit card required",
+                  "claimRef": "claim.no-card-trial"
+                },
+                {
+                  "t": ". You keep everything you build during the trial."
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "b.faq-security",
+          "type": "item",
+          "title": "How do you handle security and compliance?",
+          "blocks": [
+            {
+              "id": "b.faq-security-answer",
+              "type": "text",
+              "content": [
+                {
+                  "t": "Meridian is "
+                },
+                {
+                  "t": "SOC 2 Type II certified",
+                  "marks": [
+                    "strong"
+                  ],
+                  "claimRef": "claim.soc2"
+                },
+                {
+                  "t": ". Enterprise plans add SSO, SCIM, audit logs, and data residency controls."
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "b.faq-switch",
+          "type": "item",
+          "title": "Can I change plans later?",
+          "blocks": [
+            {
+              "id": "b.faq-switch-answer",
+              "type": "text",
+              "content": [
+                {
+                  "t": "Any time. Upgrades apply immediately; downgrades apply at the next billing cycle. Your content and history carry over unchanged."
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "b.faq-cancel",
+          "type": "item",
+          "title": "What happens if I cancel?",
+          "blocks": [
+            {
+              "id": "b.faq-cancel-answer",
+              "type": "text",
+              "content": [
+                {
+                  "t": "Your workspace becomes read-only and you can export everything as plain files. No lock-in is a feature, not a promise."
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "b.freelancer-cta",
+      "type": "section",
+      "role": "aside",
+      "title": "Working solo?",
+      "blocks": [
+        {
+          "id": "b.freelancer-cta-copy",
+          "type": "text",
+          "content": [
+            {
+              "t": "The Freelancer plan has everything one person needs — and moving to Team later takes one click, not a migration."
+            }
+          ]
+        },
+        {
+          "id": "b.freelancer-cta-action",
+          "type": "action",
+          "intent": "secondary",
+          "label": "Start with Freelancer",
+          "target": "page.signup"
+        }
+      ]
+    },
+    {
+      "id": "b.final-cta",
+      "type": "section",
+      "role": "closing",
+      "title": "Ready to ship faster?",
+      "blocks": [
+        {
+          "id": "b.final-cta-copy",
+          "type": "text",
+          "content": [
+            {
+              "t": "Join the "
+            },
+            {
+              "t": "12,000+ teams",
+              "claimRef": "claim.teams-12k"
+            },
+            {
+              "t": " already building on Meridian."
+            }
+          ]
+        },
+        {
+          "id": "b.final-cta-action",
+          "type": "action",
+          "intent": "primary-convert",
+          "label": "Start free",
+          "target": "page.signup"
+        }
+      ]
+    }
+  ]
+}

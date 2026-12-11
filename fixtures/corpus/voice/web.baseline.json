@@ -1,0 +1,11 @@
+{
+  "$schema": "corpus/voice/v0.1",
+  "id": "voice.web.baseline",
+  "register": "plainspoken-confident",
+  "readingLevel": { "target": "grade-8" },
+  "terminology": {
+    "prefer": { "users": "teams", "utilize": "use" }
+  },
+  "banned": ["revolutionary", "game-changing", "synergy", "world-class"],
+  "sentenceLength": { "maxAvg": 20 }
+}

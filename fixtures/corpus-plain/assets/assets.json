@@ -1,0 +1,14 @@
+{
+  "$schema": "corpus/assets/v0.1",
+  "assets": [
+    {
+      "id": "asset.home.hero",
+      "src": "https://images.example.com/fieldnote/hero.jpg",
+      "alt": "A team reviewing a draft together at a long table",
+      "width": 1600,
+      "height": 900,
+      "credit": "Photo: Fieldnote",
+      "usage": "Home and campaign heroes only; never crop the faces out."
+    }
+  ]
+}

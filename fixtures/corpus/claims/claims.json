@@ -1,0 +1,123 @@
+{
+  "$schema": "corpus/claims/v0.1",
+  "claims": [
+    {
+      "id": "claim.teams-12k",
+      "statement": "More than 12,000 teams use Meridian",
+      "kind": "market",
+      "value": "12,000+",
+      "evidence": "internal://research/2026-q2-adoption.pdf",
+      "approvedBy": "legal",
+      "approvedAt": "2026-06-12",
+      "expires": "2027-06-30",
+      "surfaces": [
+        "web",
+        "email"
+      ],
+      "segments": "*"
+    },
+    {
+      "id": "claim.uptime-9999",
+      "statement": "99.99% uptime SLA on Enterprise plans",
+      "kind": "product",
+      "value": "99.99%",
+      "evidence": "internal://ops/sla-terms-2026.pdf",
+      "approvedBy": "legal",
+      "approvedAt": "2026-05-02",
+      "expires": "2027-05-02",
+      "surfaces": [
+        "web",
+        "email"
+      ],
+      "segments": "*"
+    },
+    {
+      "id": "claim.soc2",
+      "statement": "SOC 2 Type II certified",
+      "kind": "compliance",
+      "evidence": "internal://compliance/soc2-type2-2026-report.pdf",
+      "approvedBy": "legal",
+      "approvedAt": "2026-03-18",
+      "expires": "2027-03-18",
+      "surfaces": [
+        "web",
+        "email"
+      ],
+      "segments": "*"
+    },
+    {
+      "id": "claim.ship-2x",
+      "statement": "Customer teams ship releases 2× faster on average",
+      "kind": "product",
+      "value": "2×",
+      "evidence": "internal://research/2026-velocity-study.pdf",
+      "approvedBy": "legal",
+      "approvedAt": "2026-04-22",
+      "expires": "2026-12-31",
+      "surfaces": [
+        "web"
+      ],
+      "segments": "*"
+    },
+    {
+      "id": "claim.f500-40",
+      "statement": "40% of the Fortune 500 run Meridian workflows",
+      "kind": "market",
+      "value": "40%",
+      "evidence": "internal://research/2026-q1-f500-usage.pdf",
+      "approvedBy": "legal",
+      "approvedAt": "2026-02-10",
+      "expires": "2026-12-31",
+      "surfaces": [
+        "web"
+      ],
+      "segments": [
+        "seg.enterprise"
+      ]
+    },
+    {
+      "id": "claim.no-card-trial",
+      "statement": "14-day free trial, no credit card required",
+      "kind": "pricing",
+      "evidence": "internal://product/billing-policy-2026.pdf",
+      "approvedBy": "legal",
+      "approvedAt": "2026-01-15",
+      "expires": "2026-12-31",
+      "surfaces": "*",
+      "segments": "*"
+    },
+    {
+      "id": "claim.price-freelancer",
+      "statement": "The Freelancer plan costs $19 per month",
+      "kind": "pricing",
+      "value": 19,
+      "evidence": "internal://pricing/2026-plans.md",
+      "approvedBy": "finance",
+      "approvedAt": "2026-06-12",
+      "surfaces": "*",
+      "segments": "*"
+    },
+    {
+      "id": "claim.price-team",
+      "statement": "The Team plan costs $49 per user per month",
+      "kind": "pricing",
+      "value": 49,
+      "evidence": "internal://pricing/2026-plans.md",
+      "approvedBy": "finance",
+      "approvedAt": "2026-06-12",
+      "surfaces": "*",
+      "segments": "*"
+    },
+    {
+      "id": "claim.price-enterprise",
+      "statement": "Enterprise pricing is custom",
+      "kind": "pricing",
+      "value": "Custom",
+      "evidence": "internal://pricing/2026-plans.md",
+      "approvedBy": "finance",
+      "approvedAt": "2026-06-12",
+      "surfaces": "*",
+      "segments": "*"
+    }
+  ]
+}

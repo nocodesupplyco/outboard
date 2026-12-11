@@ -1,0 +1,31 @@
+{
+  "$schema": "corpus/content/v0.1",
+  "id": "page.category.inside",
+  "meta": {
+    "title": "Inside",
+    "description": "How we run Meridian on Meridian.",
+    "intent": "navigation",
+    "canonicalUrl": "/blog/inside",
+    "properties": {
+      "color": "#96621c"
+    }
+  },
+  "blocks": [
+    {
+      "id": "b.about",
+      "type": "section",
+      "title": "Inside",
+      "blocks": [
+        {
+          "id": "b.about-copy",
+          "type": "text",
+          "content": [
+            {
+              "t": "How we run Meridian on Meridian."
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

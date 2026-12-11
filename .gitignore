@@ -1,0 +1,16 @@
+node_modules/
+dist/
+*.tsbuildinfo
+.next/
+out/
+.astro/
+coverage/
+.DS_Store
+*.log
+.outboard/
+.pack/
+.env
+.env.local
+.env.*.local
+
+.wrangler/

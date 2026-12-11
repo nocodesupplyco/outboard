@@ -1,0 +1,306 @@
+{
+  "$schema": "corpus/content/v0.1",
+  "id": "page.product",
+  "meta": {
+    "title": "Product",
+    "description": "How Meridian helps teams plan, build, and ship from one workspace.",
+    "intent": "education",
+    "canonicalUrl": "/product"
+  },
+  "blocks": [
+    {
+      "id": "b.product-hero",
+      "type": "section",
+      "role": "hero",
+      "title": "Plan, build, and ship at once",
+      "subtitle": "Meridian connects planning, approvals, and releases so work moves without handoffs.",
+      "blocks": [
+        {
+          "id": "b.product-hero-copy",
+          "type": "text",
+          "content": [
+            {
+              "t": "More than 12,000 teams",
+              "marks": [
+                "strong"
+              ],
+              "claimRef": "claim.teams-12k"
+            },
+            {
+              "t": " run their work on Meridian — and on average they "
+            },
+            {
+              "t": "ship releases 2× faster",
+              "claimRef": "claim.ship-2x"
+            },
+            {
+              "t": "."
+            }
+          ]
+        },
+        {
+          "id": "b.product-hero-cta-start",
+          "type": "action",
+          "intent": "primary-convert",
+          "label": "Start free",
+          "target": "page.signup"
+        },
+        {
+          "id": "b.product-hero-cta-pricing",
+          "type": "action",
+          "intent": "learn",
+          "label": "See pricing",
+          "target": "page.pricing"
+        }
+      ]
+    },
+    {
+      "id": "b.workflow-section",
+      "type": "section",
+      "title": "How work moves through Meridian",
+      "subtitle": "Three stages, one workspace — nothing gets copied between tools.",
+      "blocks": [
+        {
+          "id": "b.workflow",
+          "type": "group",
+          "role": "steps",
+          "items": [
+            {
+              "id": "b.workflow-plan",
+              "type": "item",
+              "title": "Plan",
+              "blocks": [
+                {
+                  "id": "b.workflow-plan-copy",
+                  "type": "text",
+                  "content": [
+                    {
+                      "t": "Break work into milestones, assign owners, and see team capacity before you commit to a date."
+                    }
+                  ]
+                },
+                {
+                  "id": "b.workflow-plan-shot",
+                  "type": "media",
+                  "intent": "product-shot",
+                  "assetRef": "asset.product.board",
+                  "alt": "The Meridian board with work grouped by milestone"
+                }
+              ]
+            },
+            {
+              "id": "b.workflow-build",
+              "type": "item",
+              "title": "Build",
+              "blocks": [
+                {
+                  "id": "b.workflow-build-copy",
+                  "type": "text",
+                  "content": [
+                    {
+                      "t": "Automations move tasks between stages and request approvals the moment work is ready for review."
+                    }
+                  ]
+                },
+                {
+                  "id": "b.workflow-build-shot",
+                  "type": "media",
+                  "intent": "product-shot",
+                  "assetRef": "asset.product.automations",
+                  "alt": "An automation rule routing a finished task to review"
+                }
+              ]
+            },
+            {
+              "id": "b.workflow-ship",
+              "type": "item",
+              "title": "Ship",
+              "blocks": [
+                {
+                  "id": "b.workflow-ship-copy",
+                  "type": "text",
+                  "content": [
+                    {
+                      "t": "Release checklists collect sign-offs in one thread, so shipping is a decision — not a scramble."
+                    }
+                  ]
+                },
+                {
+                  "id": "b.workflow-ship-shot",
+                  "type": "media",
+                  "intent": "product-shot",
+                  "assetRef": "asset.product.releases",
+                  "alt": "A release checklist with every sign-off completed"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "b.architecture",
+      "type": "section",
+      "title": "How Meridian fits together",
+      "blocks": [
+        {
+          "id": "b.architecture-copy",
+          "type": "text",
+          "content": [
+            {
+              "t": "Projects, automations, and reporting share one data model. Change a plan and every view updates — no exports, no copies, no stale spreadsheets."
+            }
+          ]
+        },
+        {
+          "id": "b.architecture-diagram",
+          "type": "media",
+          "intent": "diagram",
+          "assetRef": "asset.product.architecture",
+          "alt": "Diagram: one shared data model feeding boards, automations, and reports"
+        }
+      ]
+    },
+    {
+      "id": "b.editions-section",
+      "type": "section",
+      "title": "Editions at a glance",
+      "subtitle": "Every edition uses the same workspace — pick the guardrails your team needs.",
+      "blocks": [
+        {
+          "id": "b.editions",
+          "type": "group",
+          "role": "plans",
+          "items": [
+            {
+              "id": "b.edition-freelancer",
+              "type": "item",
+              "title": "Freelancer",
+              "attrs": {
+                "plan": "freelancer",
+                "price": {
+                  "claimRef": "claim.price-freelancer"
+                },
+                "period": "per month"
+              },
+              "blocks": [
+                {
+                  "id": "b.edition-freelancer-desc",
+                  "type": "text",
+                  "content": [
+                    {
+                      "t": "For one person running client work end to end."
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "b.edition-team",
+              "type": "item",
+              "title": "Team",
+              "attrs": {
+                "plan": "team",
+                "price": {
+                  "claimRef": "claim.price-team"
+                },
+                "period": "per user / month",
+                "badge": "Most popular"
+              },
+              "blocks": [
+                {
+                  "id": "b.edition-team-desc",
+                  "type": "text",
+                  "content": [
+                    {
+                      "t": "Shared workflows, approvals, and reporting for growing teams."
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "b.edition-enterprise",
+              "type": "item",
+              "title": "Enterprise",
+              "attrs": {
+                "plan": "enterprise",
+                "price": {
+                  "claimRef": "claim.price-enterprise"
+                }
+              },
+              "blocks": [
+                {
+                  "id": "b.edition-enterprise-desc",
+                  "type": "text",
+                  "content": [
+                    {
+                      "t": "Governance and support at scale, backed by a "
+                    },
+                    {
+                      "t": "99.99% uptime SLA",
+                      "claimRef": "claim.uptime-9999"
+                    },
+                    {
+                      "t": "."
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "b.editions-link",
+          "type": "text",
+          "content": [
+            {
+              "t": "Full plan details live on the "
+            },
+            {
+              "t": "pricing page",
+              "marks": [
+                "link"
+              ],
+              "target": "page.pricing"
+            },
+            {
+              "t": "."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "b.product-cta",
+      "type": "section",
+      "role": "closing",
+      "title": "See it with your own work",
+      "blocks": [
+        {
+          "id": "b.product-cta-copy",
+          "type": "text",
+          "content": [
+            {
+              "t": "Every plan starts with a "
+            },
+            {
+              "t": "14-day free trial — no credit card required",
+              "claimRef": "claim.no-card-trial"
+            },
+            {
+              "t": "."
+            }
+          ]
+        },
+        {
+          "id": "b.product-cta-action",
+          "type": "action",
+          "intent": "primary-convert",
+          "label": "Start free",
+          "target": "page.signup"
+        }
+      ]
+    }
+  ]
+}

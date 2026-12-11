@@ -1,0 +1,49 @@
+{
+  "$schema": "corpus/content/v0.1",
+  "id": "page.home",
+  "meta": {
+    "title": "Fieldnote",
+    "description": "Write together, review in place, publish with confidence.",
+    "intent": "conversion",
+    "canonicalUrl": "/"
+  },
+  "blocks": [
+    {
+      "id": "b.hero",
+      "type": "section",
+      "title": "Write together, publish with confidence",
+      "blocks": [
+        {
+          "id": "b.hero-copy",
+          "type": "text",
+          "content": [
+            {
+              "t": "Used by "
+            },
+            {
+              "t": "4,000+",
+              "claimRef": "claim.teams-4k"
+            },
+            {
+              "t": " teams who would rather write than wrangle tools."
+            }
+          ]
+        },
+        {
+          "id": "b.hero-image",
+          "type": "media",
+          "assetRef": "asset.home.hero",
+          "alt": "A team reviewing a draft together",
+          "intent": "ambient"
+        },
+        {
+          "id": "b.hero-action",
+          "type": "action",
+          "intent": "primary-convert",
+          "label": "See pricing",
+          "target": "page.pricing"
+        }
+      ]
+    }
+  ]
+}

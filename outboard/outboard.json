@@ -1,0 +1,21 @@
+{
+  "$schema": "outboard/v0.1",
+  "site": {
+    "name": "Outboard starter",
+    "url": "http://localhost:4321"
+  },
+  "agents": [
+    {
+      "id": "claude",
+      "name": "Claude",
+      "context": "You edit this starter site. Change the source file an element is marked with.",
+      "skills": []
+    }
+  ],
+  "roles": {
+    "admin": { "label": "Admin" },
+    "editor": { "label": "Editor" },
+    "commenter": { "label": "Commenter" }
+  },
+  "tags": ["copy", "design", "bug", "seo", "a11y", "content", "layout"]
+}

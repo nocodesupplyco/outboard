@@ -1,0 +1,43 @@
+{
+  "$schema": "corpus/content/v0.1",
+  "id": "page.signup",
+  "meta": {
+    "title": "Start free",
+    "description": "Create your Meridian workspace in under a minute.",
+    "intent": "conversion",
+    "canonicalUrl": "/signup"
+  },
+  "blocks": [
+    {
+      "id": "b.signup-hero",
+      "type": "section",
+      "role": "hero",
+      "title": "Create your workspace",
+      "blocks": [
+        {
+          "id": "b.signup-copy",
+          "type": "text",
+          "content": [
+            {
+              "t": "Every plan starts with a "
+            },
+            {
+              "t": "14-day free trial — no credit card required",
+              "claimRef": "claim.no-card-trial"
+            },
+            {
+              "t": "."
+            }
+          ]
+        },
+        {
+          "id": "b.signup-action",
+          "type": "action",
+          "intent": "primary-convert",
+          "label": "Create workspace",
+          "target": "route.app.signup"
+        }
+      ]
+    }
+  ]
+}

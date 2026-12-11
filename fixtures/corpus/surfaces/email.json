@@ -1,0 +1,11 @@
+{
+  "$schema": "corpus/surface/v0.2",
+  "id": "surface.email",
+  "kind": "email",
+  "constraints": { "form": "short-form", "evergreen": false },
+  "grid": {
+    "columns": 2
+  },
+  "voiceDefault": "voice.email.baseline",
+  "adapter": "renderer.email"
+}

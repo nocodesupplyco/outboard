@@ -1,0 +1,31 @@
+{
+  "$schema": "corpus/content/v0.1",
+  "id": "page.category.product",
+  "meta": {
+    "title": "Product",
+    "description": "What Meridian does and how to use it.",
+    "intent": "navigation",
+    "canonicalUrl": "/blog/product",
+    "properties": {
+      "color": "#0073e6"
+    }
+  },
+  "blocks": [
+    {
+      "id": "b.about",
+      "type": "section",
+      "title": "Product",
+      "blocks": [
+        {
+          "id": "b.about-copy",
+          "type": "text",
+          "content": [
+            {
+              "t": "What Meridian does and how to use it."
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

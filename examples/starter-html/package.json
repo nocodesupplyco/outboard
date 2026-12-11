@@ -1,0 +1,14 @@
+{
+  "name": "outboard-html-starter",
+  "version": "0.0.0",
+  "private": true,
+  "description": "A one-page plain HTML site with Outboard on it: the page says how to get started, and is the first thing to edit",
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "dev": "outboard serve --dir . --port 4410 --root outboard"
+  },
+  "devDependencies": {
+    "@nocodesupplyco/outboard": "workspace:*"
+  }
+}

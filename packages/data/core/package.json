@@ -1,0 +1,59 @@
+{
+  "name": "@nocodesupplyco/outboard-data",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Outboard Data: the corpus as content any frontend reads — pages, collections (Markdown + JSON), claims, assets, globals, an optional routes manifest — plus field writes, a page as a Markdown document, the field annotation Outboard reads and an Astro content-layer loader",
+  "license": "MIT",
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./annotate": {
+      "types": "./dist/annotate.d.ts",
+      "import": "./dist/annotate.js"
+    },
+    "./document": {
+      "types": "./dist/document/index.d.ts",
+      "import": "./dist/document/index.js"
+    },
+    "./astro": {
+      "types": "./dist/astro.d.ts",
+      "import": "./dist/astro.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "test": "vitest run",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "clean": "rm -rf dist *.tsbuildinfo"
+  },
+  "dependencies": {
+    "@nocodesupplyco/outboard-reconciler": "workspace:*",
+    "@nocodesupplyco/outboard-schema": "workspace:*",
+    "@lezer/common": "^1.5.2",
+    "@lezer/markdown": "^1.7.2",
+    "yaml": "^2.9.0",
+    "zod": "^4.4.3"
+  },
+  "peerDependencies": {
+    "astro": "^7.0.0"
+  },
+  "peerDependenciesMeta": {
+    "astro": {
+      "optional": true
+    }
+  },
+  "devDependencies": {
+    "@types/node": "^26.2.0",
+    "astro": "^7.2.6",
+    "typescript": "^7.0.2",
+    "vitest": "^4.1.10"
+  }
+}

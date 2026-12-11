@@ -1,0 +1,31 @@
+{
+  "$schema": "corpus/content/v0.1",
+  "id": "page.category.customers",
+  "meta": {
+    "title": "Customers",
+    "description": "Teams on Meridian, in their own words.",
+    "intent": "navigation",
+    "canonicalUrl": "/blog/customers",
+    "properties": {
+      "color": "#1d7a55"
+    }
+  },
+  "blocks": [
+    {
+      "id": "b.about",
+      "type": "section",
+      "title": "Customers",
+      "blocks": [
+        {
+          "id": "b.about-copy",
+          "type": "text",
+          "content": [
+            {
+              "t": "Teams on Meridian, in their own words."
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

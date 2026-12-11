@@ -1,0 +1,50 @@
+{
+  "$schema": "corpus/content/v0.1",
+  "id": "page.scratch",
+  "meta": {
+    "title": "Scratch",
+    "description": "A page for trying things out.",
+    "intent": "conversion",
+    "canonicalUrl": "/scratch"
+  },
+  "blocks": [
+    {
+      "id": "b.intro",
+      "type": "section",
+      "role": "hero",
+      "title": "Scratch",
+      "blocks": [
+        {
+          "id": "b.scratch-media-1",
+          "type": "media",
+          "intent": "illustration",
+          "assetRef": "asset.logos.vector",
+          "alt": "Vector & Co logo"
+        }
+      ]
+    },
+    {
+      "id": "b.this-will-be-a-section",
+      "type": "section",
+      "title": "This will be a section about",
+      "blocks": [
+        {
+          "id": "b.this-will-be-a-section-text-1",
+          "type": "text",
+          "content": [
+            {
+              "t": "Words to try an edit on.\n→ "
+            },
+            {
+              "t": "Test",
+              "marks": [
+                "link"
+              ],
+              "target": "https://example.com"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,24 @@
+{
+  "name": "outboard-workspace",
+  "private": true,
+  "version": "0.0.0",
+  "description": "Outboard: feedback-first editing over the live site. Git is the backend.",
+  "license": "MIT",
+  "engines": {
+    "node": ">=20"
+  },
+  "packageManager": "pnpm@10.33.0",
+  "pnpm": {
+    "onlyBuiltDependencies": [
+      "sharp"
+    ]
+  },
+  "scripts": {
+    "dev": "pnpm --filter outboard-astro-starter run dev",
+    "build": "pnpm -r run build",
+    "test": "pnpm -r run test",
+    "typecheck": "pnpm -r run typecheck",
+    "clean": "pnpm -r run clean",
+    "validate": "pnpm build && node packages/data/validator/dist/cli.js validate fixtures/corpus"
+  }
+}

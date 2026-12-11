@@ -1,0 +1,141 @@
+{
+  "name": "@nocodesupplyco/outboard",
+  "version": "0.1.0",
+  "description": "Outboard: feedback-first editing over the live site — threads pinned to elements, passkey sign-in, releases as branches, and an MCP endpoint for agents. Git is the backend.",
+  "license": "MIT",
+  "author": "No-Code Supply Co.",
+  "keywords": [
+    "cms",
+    "collaboration",
+    "comments",
+    "feedback",
+    "git",
+    "mcp",
+    "astro",
+    "nextjs",
+    "visual-editing"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/nocodesupplyco/outboard.git",
+    "directory": "packages/outboard"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "type": "module",
+  "main": "./dist/server/index.js",
+  "types": "./dist/server/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/server/index.d.ts",
+      "import": "./dist/server/index.js"
+    },
+    "./server": {
+      "types": "./dist/server/index.d.ts",
+      "import": "./dist/server/index.js"
+    },
+    "./mods": {
+      "types": "./dist/mods/index.d.ts",
+      "import": "./dist/mods/index.js"
+    },
+    "./astro": {
+      "types": "./dist/astro/index.d.ts",
+      "import": "./dist/astro/index.js"
+    },
+    "./node": {
+      "types": "./dist/node/index.d.ts",
+      "import": "./dist/node/index.js"
+    },
+    "./next": {
+      "types": "./dist/next/index.d.ts",
+      "import": "./dist/next/index.js"
+    },
+    "./next/gate": {
+      "types": "./dist/next/gate.d.ts",
+      "import": "./dist/next/gate.js"
+    },
+    "./cloudflare": {
+      "types": "./dist/cloudflare/index.d.ts",
+      "import": "./dist/cloudflare/index.js"
+    },
+    "./cloudflare/agent": {
+      "types": "./dist/cloudflare/agent.d.ts",
+      "import": "./dist/cloudflare/agent.js"
+    },
+    "./astro/instance": {
+      "types": "./dist/astro/instance.d.ts",
+      "import": "./dist/astro/instance.js"
+    },
+    "./loader.js": "./dist/loader.js",
+    "./overlay.js": "./dist/overlay.js",
+    "./capture.js": "./dist/capture.js",
+    "./live.js": "./dist/live.js",
+    "./package.json": "./package.json"
+  },
+  "bin": {
+    "outboard": "./bin/outboard.js"
+  },
+  "files": [
+    "dist",
+    "bin",
+    "assets",
+    "THEMES.md",
+    "THIRD-PARTY-NOTICES.md"
+  ],
+  "scripts": {
+    "build": "node build.mjs",
+    "test": "vitest run",
+    "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p tsconfig.web.json --noEmit",
+    "pack:npm": "node scripts/pack.mjs",
+    "clean": "rm -rf dist .pack *.tsbuildinfo"
+  },
+  "dependencies": {
+    "@nocodesupplyco/outboard-data": "workspace:*",
+    "@nocodesupplyco/outboard-models": "workspace:*",
+    "@nocodesupplyco/outboard-validator": "workspace:*",
+    "yaml": "^2.9.0"
+  },
+  "peerDependencies": {
+    "astro": ">=7",
+    "next": ">=16",
+    "playwright-core": ">=1.50",
+    "esbuild": ">=0.20"
+  },
+  "peerDependenciesMeta": {
+    "astro": {
+      "optional": true
+    },
+    "playwright-core": {
+      "optional": true
+    },
+    "next": {
+      "optional": true
+    },
+    "esbuild": {
+      "optional": true
+    }
+  },
+  "devDependencies": {
+    "@babel/parser": "7.29.8",
+    "@modelcontextprotocol/sdk": "^1.32.0",
+    "@types/jsdom": "^30.0.0",
+    "@types/node": "^26.2.0",
+    "@types/react": "^19.2.0",
+    "@types/react-dom": "^19.2.0",
+    "astro": "^7.2.6",
+    "esbuild": "^0.28.0",
+    "jsdom": "29.1.1",
+    "modern-screenshot": "^4.7.0",
+    "playwright-core": "~1.56.1",
+    "react": "^19.2.0",
+    "react-dom": "^19.2.0",
+    "typescript": "^7.0.2",
+    "vitest": "^4.1.10"
+  },
+  "homepage": "https://github.com/nocodesupplyco/outboard#readme",
+  "bugs": "https://github.com/nocodesupplyco/outboard/issues"
+}

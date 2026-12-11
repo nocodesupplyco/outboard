@@ -1,0 +1,16 @@
+{
+  "name": "outboard-astro-starter",
+  "version": "0.0.0",
+  "private": true,
+  "description": "A one-page Astro site with Outboard on it: the page says how to get started, and is the first thing to edit",
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "dev": "astro dev --port 4420",
+    "build": "astro build"
+  },
+  "dependencies": {
+    "@nocodesupplyco/outboard": "workspace:*",
+    "astro": "^7.2.6"
+  }
+}

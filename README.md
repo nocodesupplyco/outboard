@@ -1,0 +1,117 @@
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="./.github/outboard-logotype-dark.svg">
+  <img src="./.github/outboard-logotype.svg" alt="Outboard" width="220">
+</picture>
+
+# Outboard
+
+Edit your own site from your phone, through your own repository.
+
+Outboard bolts onto a site you already have. Your team signs in on the
+live site, pins a comment to the thing they mean, edits words in place, or
+mentions an agent that makes the change and replies with a screenshot.
+Changes gather in a release, which has its own preview and publishes when
+you say so. It is built for a phone first and works the same on a desktop.
+Everything it keeps (comments, people, settings, releases) is a file in an
+`outboard/` folder in your repository, and every change is a commit, so
+there is no database and no outside service to run. It is open source
+under the MIT licence, and a site can extend it with its own mods and
+themes.
+
+> Outboard is at 0.1.0, an early release. While it is 0.x, things may still
+> change between minor versions. See the [changelog](CHANGELOG.md).
+
+## Quick start
+
+In your site's git repository, with Node 20 or later:
+
+```sh
+npm i @nocodesupplyco/outboard
+npx @nocodesupplyco/outboard init --email you@example.com
+```
+
+Then one of:
+
+| Your site | What to add |
+| --- | --- |
+| Plain HTML | nothing; run `npx @nocodesupplyco/outboard serve` |
+| Astro | `integrations: [outboard()]` from `@nocodesupplyco/outboard/astro` |
+| Next.js 16 or later | the route handler and `withOutboard(nextConfig)` from `@nocodesupplyco/outboard/next`, `proxy.ts`, and the loader's script tag in the layout |
+| Anything else | `npx @nocodesupplyco/outboard serve --proxy http://localhost:3000` |
+
+Open `/outboard` on your site and sign in with that email. On your own
+machine the sign-in link shows on the page.
+
+What runs on your machine keeps its changes in the local checkout, which
+is for development and staging. A live site for a team keeps them in its
+GitHub repository instead: see hosting, below.
+
+## Where to go next
+
+- [The package README](packages/outboard/README.md): each binding in
+  full, how it works day to day, agents and MCP, hosting for a team, and
+  every setting, variable and command.
+- [Deploying on Cloudflare Workers](docs/outboard/deploy-cloudflare.md).
+- [Themes](packages/outboard/THEMES.md), and mods in `outboard/mods/`.
+- [Contributing](CONTRIBUTING.md), and [the rules a change is held
+  to](AGENTS.md).
+- [Security](SECURITY.md): how to report a problem privately.
+- [Changelog](CHANGELOG.md).
+
+## Try the starters
+
+```sh
+git clone https://github.com/nocodesupplyco/outboard
+cd outboard
+pnpm install
+pnpm build
+pnpm dev          # the Astro starter, on http://localhost:4420
+```
+
+`pnpm --filter outboard-next-starter dev` and `pnpm --filter
+outboard-html-starter dev` run the Next.js and plain HTML ones (on ports
+4600 and 4410). All three are the same welcome page.
+
+Open the address it prints, go to `/outboard`, and sign in as
+`cobie@example.com`. The sign-in link shows on the page.
+
+## Make it yours
+
+Outboard is meant to be changed. In order of effort:
+
+1. **Settings**, in the app or in `outboard/outboard.json`: tabs, how the
+   Content panel is organised, the theme, roles, agents and their
+   instructions.
+2. **Mods**, in `outboard/mods/`: a tab, a Settings page, a command, a
+   block type or a theme, written against `@nocodesupplyco/outboard/mods`.
+   This repository's [`outboard/mods/index.tsx`](outboard/mods/index.tsx)
+   is an example.
+3. **Eject a piece**: `npx @nocodesupplyco/outboard eject content` copies one
+   of Outboard's own panels into your repository to edit.
+4. **Fork it.**
+
+## What's here
+
+| Folder | What it is |
+| --- | --- |
+| `packages/outboard` | Outboard: the server, the overlay people see, the command |
+| `packages/models` | The one place a model provider is set up |
+| `packages/data` | How Outboard reads and writes structured content, for sites that keep it as files |
+| `examples` | Starters: the same welcome page on Astro, Next.js and plain HTML |
+| `fixtures` | Sample content the tests run on |
+| `docs` | The contracts Outboard is built to, its design brief, and the Cloudflare guide |
+
+## Working on Outboard
+
+```sh
+pnpm build       # every package
+pnpm test        # every package's tests
+pnpm typecheck
+```
+
+Node 20 or later, and pnpm. [`CONTRIBUTING.md`](CONTRIBUTING.md) says how
+to send a change.
+
+## Licence
+
+MIT, © No-Code Supply Co.

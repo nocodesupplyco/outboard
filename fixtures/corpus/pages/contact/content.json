@@ -1,0 +1,36 @@
+{
+  "$schema": "corpus/content/v0.1",
+  "id": "page.contact",
+  "meta": {
+    "title": "Talk to sales",
+    "description": "Reach the Meridian sales team.",
+    "intent": "navigation",
+    "canonicalUrl": "/contact"
+  },
+  "blocks": [
+    {
+      "id": "b.contact-hero",
+      "type": "section",
+      "role": "hero",
+      "title": "Talk to sales",
+      "blocks": [
+        {
+          "id": "b.contact-copy",
+          "type": "text",
+          "content": [
+            {
+              "t": "Tell us about your team and we'll get back within one business day."
+            }
+          ]
+        },
+        {
+          "id": "b.contact-action",
+          "type": "action",
+          "intent": "contact",
+          "label": "Email sales",
+          "target": "route.mailto.sales"
+        }
+      ]
+    }
+  ]
+}

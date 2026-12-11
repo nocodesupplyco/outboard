@@ -1,0 +1,35 @@
+{
+  "$schema": "outboard/v0.1",
+  "site": {
+    "name": "Outboard starter",
+    "url": "http://localhost:4600"
+  },
+  "agents": [
+    {
+      "id": "claude",
+      "name": "Claude",
+      "context": "You edit a one-page Next.js site: app/page.tsx, app/layout.tsx and app/globals.css. Change the JSX and CSS directly and keep them tidy.",
+      "skills": []
+    }
+  ],
+  "roles": {
+    "admin": {
+      "label": "Admin"
+    },
+    "editor": {
+      "label": "Editor"
+    },
+    "commenter": {
+      "label": "Commenter"
+    }
+  },
+  "tags": [
+    "copy",
+    "design",
+    "bug",
+    "seo",
+    "a11y",
+    "content",
+    "layout"
+  ]
+}

@@ -1,0 +1,10 @@
+{
+  "$schema": "corpus/guide/v0.1",
+  "id": "guide.competitors",
+  "kind": "competitor",
+  "title": "Competitive landscape",
+  "summary": "Meridian competes with tool sprawl first, then point tools; never name competitors on pages.",
+  "body": "The real competitor is the stack of four internal tools a team already tolerates. Meridian's story is consolidation: one source of truth for the release process.\n\nAgainst point tools, the differentiators are the shared workflow across roles and the audit trail. Position on outcomes (release cadence, fewer handoffs), not feature checklists.\n\nHouse rule: pages never name competitors — comparisons live in sales conversations where context exists.",
+  "relates": ["page.pricing"],
+  "guidance": "If asked to add a comparison table naming competitors, propose an outcomes framing instead and flag the house rule."
+}

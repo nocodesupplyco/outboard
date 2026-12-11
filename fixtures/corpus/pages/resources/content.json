@@ -1,0 +1,136 @@
+{
+  "$schema": "corpus/content/v0.1",
+  "id": "page.resources",
+  "meta": {
+    "title": "Resources & Guides",
+    "description": "Guides and links for getting the most out of Meridian.",
+    "intent": "navigation",
+    "canonicalUrl": "/resources"
+  },
+  "blocks": [
+    {
+      "id": "b.resources-hero",
+      "type": "section",
+      "role": "hero",
+      "title": "Resources & Guides",
+      "subtitle": "Updated through the M7 review-round verification",
+      "blocks": [
+        {
+          "id": "b.resources-hero.intro",
+          "type": "text",
+          "content": [
+            {
+              "t": "Everything you need to evaluate Meridian: "
+            },
+            {
+              "t": "pricing details",
+              "marks": [
+                "link"
+              ],
+              "target": "page.pricing"
+            },
+            {
+              "t": " and "
+            },
+            {
+              "t": "how to reach us",
+              "marks": [
+                "link"
+              ],
+              "target": "page.contact"
+            },
+            {
+              "t": "."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "b.resources-tour",
+      "type": "section",
+      "role": "feature",
+      "title": "See the corpus at work",
+      "subtitle": "One structured source renders the pricing page, the editor preview, and this site.",
+      "blocks": [
+        {
+          "id": "b.resources-tour.copy",
+          "type": "text",
+          "content": [
+            {
+              "t": "Every page you browse here is built from the same plain-JSON corpus: write the content once, and layout becomes a choice between eligible variants."
+            }
+          ]
+        },
+        {
+          "id": "b.resources-tour.shot",
+          "type": "media",
+          "intent": "product-shot",
+          "alt": "The editor previewing a corpus page"
+        },
+        {
+          "id": "b.resources-tour.cta",
+          "type": "action",
+          "intent": "secondary",
+          "label": "Explore pricing",
+          "target": "page.pricing"
+        }
+      ]
+    },
+    {
+      "id": "b.resources-topics",
+      "type": "group",
+      "role": "features",
+      "items": [
+        {
+          "id": "b.resources-topics.evaluate",
+          "type": "item",
+          "title": "Evaluate Meridian",
+          "blocks": [
+            {
+              "id": "b.resources-topics.evaluate.copy",
+              "type": "text",
+              "content": [
+                {
+                  "t": "Compare plans and see what your team gets at each tier."
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "b.resources-topics.migrate",
+          "type": "item",
+          "title": "Migrate your workflows",
+          "blocks": [
+            {
+              "id": "b.resources-topics.migrate.copy",
+              "type": "text",
+              "content": [
+                {
+                  "t": "Bring existing automations over without rewriting them."
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "b.resources-topics.security",
+          "type": "item",
+          "title": "Security & compliance",
+          "blocks": [
+            {
+              "id": "b.resources-topics.security.copy",
+              "type": "text",
+              "content": [
+                {
+                  "t": "How Meridian handles data residency, SSO, and audits."
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

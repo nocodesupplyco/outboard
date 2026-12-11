@@ -1,0 +1,122 @@
+{
+  "$schema": "corpus/content/v0.1",
+  "id": "page.blog.release-checklists-explained",
+  "meta": {
+    "title": "Release checklists, explained",
+    "description": "What a good release checklist contains, who owns each line, and why we made it a thread instead of a form.",
+    "intent": "education",
+    "canonicalUrl": "/blog/release-checklists-explained",
+    "properties": {
+      "date": "2026-07-01",
+      "author": "Lena Ostrowski",
+      "category": "page.category.product",
+      "tags": [
+        "checklists",
+        "release-process"
+      ],
+      "readTime": 5
+    }
+  },
+  "blocks": [
+    {
+      "id": "b.hero",
+      "type": "section",
+      "role": "hero",
+      "title": "Release checklists, explained",
+      "subtitle": "What a good release checklist contains, who owns each line, and why we made it a thread instead of a form.",
+      "blocks": []
+    },
+    {
+      "id": "b.what",
+      "type": "section",
+      "title": "What goes on the list",
+      "blocks": [
+        {
+          "id": "b.what-copy",
+          "type": "text",
+          "content": [
+            {
+              "t": "A release checklist is every step between the last merged change and the customer seeing it. Ours has nine lines. Each names an owner, not a team, and each is checked by the person who did it, not by the person running the release."
+            }
+          ]
+        },
+        {
+          "id": "b.what-list",
+          "type": "list",
+          "ordered": false,
+          "items": [
+            [
+              {
+                "t": "Migrations applied and verified on staging"
+              }
+            ],
+            [
+              {
+                "t": "Release note drafted from the shipped tasks"
+              }
+            ],
+            [
+              {
+                "t": "Support briefed on what changes for customers"
+              }
+            ],
+            [
+              {
+                "t": "Rollback rehearsed once"
+              }
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "b.thread",
+      "type": "section",
+      "title": "Why a thread, not a form",
+      "blocks": [
+        {
+          "id": "b.thread-copy-1",
+          "type": "text",
+          "content": [
+            {
+              "t": "A form asks the same questions every time and learns nothing. A thread keeps the discussion next to the box that was checked: why a step was skipped, who decided, what broke last time."
+            }
+          ]
+        },
+        {
+          "id": "b.thread-copy-2",
+          "type": "text",
+          "content": [
+            {
+              "t": "The checklist is generated from the shipped tasks, so a release note is the list of what was on it. Nobody writes the note from memory a week later."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "b.closing",
+      "type": "section",
+      "role": "closing",
+      "title": "See a checklist in Meridian",
+      "blocks": [
+        {
+          "id": "b.closing-copy",
+          "type": "text",
+          "content": [
+            {
+              "t": "Every plan includes release checklists. Import one project and run a release through it."
+            }
+          ]
+        },
+        {
+          "id": "b.closing-action",
+          "type": "action",
+          "intent": "learn",
+          "label": "See how it works",
+          "target": "page.product"
+        }
+      ]
+    }
+  ]
+}

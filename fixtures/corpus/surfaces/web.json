@@ -1,0 +1,16 @@
+{
+  "$schema": "corpus/surface/v0.2",
+  "id": "surface.web",
+  "kind": "website",
+  "constraints": { "form": "long-form", "evergreen": true, "seoCanonical": true },
+  "grid": {
+    "columns": 12,
+    "breakpoints": {
+      "base": { "maxColumns": 1 },
+      "md": { "maxColumns": 6 },
+      "lg": { "maxColumns": 12 }
+    }
+  },
+  "voiceDefault": "voice.web.baseline",
+  "adapter": "renderer.web"
+}

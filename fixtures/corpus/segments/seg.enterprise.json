@@ -1,0 +1,24 @@
+{
+  "$schema": "corpus/segment/v0.1",
+  "id": "seg.enterprise",
+  "label": "Enterprise buyer",
+  "baseline": false,
+  "assignment": {
+    "declared": {
+      "personaKeys": ["enterprise", "it-leader"]
+    },
+    "campaign": {
+      "utm": [{ "param": "audience", "equals": "ent" }],
+      "referrers": ["linkedin.com"]
+    },
+    "inferred": {
+      "signals": [
+        { "event": "dwell", "match": "b.plan-enterprise", "minMs": 8000, "weight": 0.4 },
+        { "event": "interact", "match": "b.hero-cta-sales", "weight": 0.6 },
+        { "event": "dwell", "match": "b.faq-security", "minMs": 5000, "weight": 0.3 }
+      ],
+      "threshold": 0.7,
+      "decay": { "halfLifeHours": 72 }
+    }
+  }
+}

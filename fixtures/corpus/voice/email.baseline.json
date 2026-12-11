@@ -1,0 +1,8 @@
+{
+  "$schema": "corpus/voice/v0.1",
+  "id": "voice.email.baseline",
+  "register": "warm-direct",
+  "readingLevel": { "target": "grade-7" },
+  "banned": ["revolutionary", "game-changing", "synergy"],
+  "sentenceLength": { "maxAvg": 15 }
+}

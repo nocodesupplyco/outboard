@@ -1,0 +1,31 @@
+{
+  "$schema": "corpus/content/v0.1",
+  "id": "page.category.practice",
+  "meta": {
+    "title": "Practice",
+    "description": "How teams plan, review, and ship — with or without Meridian.",
+    "intent": "navigation",
+    "canonicalUrl": "/blog/practice",
+    "properties": {
+      "color": "#d14424"
+    }
+  },
+  "blocks": [
+    {
+      "id": "b.about",
+      "type": "section",
+      "title": "Practice",
+      "blocks": [
+        {
+          "id": "b.about-copy",
+          "type": "text",
+          "content": [
+            {
+              "t": "How teams plan, review, and ship — with or without Meridian."
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

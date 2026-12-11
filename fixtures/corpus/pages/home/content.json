@@ -1,0 +1,956 @@
+{
+  "$schema": "corpus/content/v0.1",
+  "id": "page.home",
+  "meta": {
+    "title": "Meridian",
+    "description": "Meridian is one workspace where teams plan, build, and ship work without copying it between tools.",
+    "intent": "conversion",
+    "canonicalUrl": "/"
+  },
+  "blocks": [
+    {
+      "id": "b.hero",
+      "type": "section",
+      "role": "hero",
+      "title": "Plan, build, and ship in one workspace",
+      "subtitle": "Meridian keeps the plan, the work, and the release in one place, so nothing gets copied between tools.",
+      "blocks": [
+        {
+          "id": "b.hero-copy",
+          "type": "text",
+          "content": [
+            {
+              "t": "More than 12,000 teams",
+              "marks": [
+                "strong"
+              ],
+              "claimRef": "claim.teams-12k"
+            },
+            {
+              "t": " run their work on Meridian. One board holds milestones, tasks, and sign-offs, so the answer to \"where are we\" is the same for everyone."
+            }
+          ]
+        },
+        {
+          "id": "b.hero-cta-start",
+          "type": "action",
+          "intent": "primary-convert",
+          "label": "Start free",
+          "target": "page.signup"
+        },
+        {
+          "id": "b.hero-cta-product",
+          "type": "action",
+          "intent": "learn",
+          "label": "See how it works",
+          "target": "page.product"
+        },
+        {
+          "id": "b.hero-shot",
+          "type": "media",
+          "intent": "product-shot",
+          "assetRef": "asset.home.hero",
+          "alt": "The Meridian workspace with a milestone board, an open task, and a release checklist side by side"
+        }
+      ]
+    },
+    {
+      "id": "b.logos",
+      "type": "section",
+      "title": "Trusted by teams who ship",
+      "blocks": [
+        {
+          "id": "b.logos-group",
+          "type": "group",
+          "role": "logos",
+          "items": [
+            {
+              "id": "b.logos-arcadia",
+              "type": "item",
+              "title": "Arcadia Labs",
+              "blocks": [
+                {
+                  "id": "b.logos-arcadia-img",
+                  "type": "media",
+                  "intent": "illustration",
+                  "assetRef": "asset.logos.arcadia",
+                  "alt": "Arcadia Labs logo"
+                }
+              ]
+            },
+            {
+              "id": "b.logos-polaris",
+              "type": "item",
+              "title": "Polaris Health",
+              "blocks": [
+                {
+                  "id": "b.logos-polaris-img",
+                  "type": "media",
+                  "intent": "illustration",
+                  "assetRef": "asset.logos.polaris",
+                  "alt": "Polaris Health logo"
+                }
+              ]
+            },
+            {
+              "id": "b.logos-vector",
+              "type": "item",
+              "title": "Vector & Co",
+              "blocks": [
+                {
+                  "id": "b.logos-vector-img",
+                  "type": "media",
+                  "intent": "illustration",
+                  "assetRef": "asset.logos.vector",
+                  "alt": "Vector & Co logo"
+                }
+              ]
+            },
+            {
+              "id": "b.logos-bluewater",
+              "type": "item",
+              "title": "Bluewater",
+              "blocks": [
+                {
+                  "id": "b.logos-bluewater-img",
+                  "type": "media",
+                  "intent": "illustration",
+                  "assetRef": "asset.logos.bluewater",
+                  "alt": "Bluewater logo"
+                }
+              ]
+            },
+            {
+              "id": "b.logos-northwind",
+              "type": "item",
+              "title": "Northwind Freight",
+              "blocks": [
+                {
+                  "id": "b.logos-northwind-img",
+                  "type": "media",
+                  "intent": "illustration",
+                  "assetRef": "asset.logos.northwind",
+                  "alt": "Northwind Freight logo"
+                }
+              ]
+            },
+            {
+              "id": "b.logos-halcyon",
+              "type": "item",
+              "title": "Halcyon Studio",
+              "blocks": [
+                {
+                  "id": "b.logos-halcyon-img",
+                  "type": "media",
+                  "intent": "illustration",
+                  "assetRef": "asset.logos.halcyon",
+                  "alt": "Halcyon Studio logo"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "b.features",
+      "type": "section",
+      "title": "Everything work needs, nothing it doesn't",
+      "subtitle": "Six things teams use every day, built on one shared data model.",
+      "blocks": [
+        {
+          "id": "b.features-group",
+          "type": "group",
+          "role": "features",
+          "items": [
+            {
+              "id": "b.features-boards",
+              "type": "item",
+              "title": "Boards",
+              "blocks": [
+                {
+                  "id": "b.features-boards-copy",
+                  "type": "text",
+                  "content": [
+                    {
+                      "t": "Group work by milestone, owner, or stage. Every view reads from the same tasks, so a change in one place shows up everywhere."
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "b.features-automations",
+              "type": "item",
+              "title": "Automations",
+              "blocks": [
+                {
+                  "id": "b.features-automations-copy",
+                  "type": "text",
+                  "content": [
+                    {
+                      "t": "Write a rule once and let it move tasks, assign reviewers, and post updates. No scripts to maintain."
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "b.features-approvals",
+              "type": "item",
+              "title": "Approvals",
+              "blocks": [
+                {
+                  "id": "b.features-approvals-copy",
+                  "type": "text",
+                  "content": [
+                    {
+                      "t": "Ask for sign-off inside the task. The decision, the reviewer, and the date stay attached to the work."
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "b.features-releases",
+              "type": "item",
+              "title": "Release checklists",
+              "blocks": [
+                {
+                  "id": "b.features-releases-copy",
+                  "type": "text",
+                  "content": [
+                    {
+                      "t": "Collect every pre-release step in one thread. Shipping becomes a decision you can see, not a scramble in chat."
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "b.features-reports",
+              "type": "item",
+              "title": "Reports",
+              "blocks": [
+                {
+                  "id": "b.features-reports-copy",
+                  "type": "text",
+                  "content": [
+                    {
+                      "t": "Capacity, cycle time, and what shipped last week, updated as the work changes. No spreadsheet exports."
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "b.features-share",
+              "type": "item",
+              "title": "Share links",
+              "blocks": [
+                {
+                  "id": "b.features-share-copy",
+                  "type": "text",
+                  "content": [
+                    {
+                      "t": "Send a client or a stakeholder a live view of one project. They see progress without an account or a login."
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "b.workflow",
+      "type": "section",
+      "title": "How work moves",
+      "subtitle": "Three stages, one workspace. Nothing gets copied between tools.",
+      "blocks": [
+        {
+          "id": "b.workflow-group",
+          "type": "group",
+          "role": "steps",
+          "items": [
+            {
+              "id": "b.workflow-plan",
+              "type": "item",
+              "title": "Plan",
+              "blocks": [
+                {
+                  "id": "b.workflow-plan-copy",
+                  "type": "text",
+                  "content": [
+                    {
+                      "t": "Break the work into milestones, assign owners, and check capacity before you commit to a date."
+                    }
+                  ]
+                },
+                {
+                  "id": "b.workflow-plan-shot",
+                  "type": "media",
+                  "intent": "product-shot",
+                  "assetRef": "asset.home.plan",
+                  "alt": "A milestone board with owners and a capacity bar for the next two weeks"
+                }
+              ]
+            },
+            {
+              "id": "b.workflow-build",
+              "type": "item",
+              "title": "Build",
+              "blocks": [
+                {
+                  "id": "b.workflow-build-copy",
+                  "type": "text",
+                  "content": [
+                    {
+                      "t": "Automations move tasks between stages and request reviews the moment work is ready. People stay on the work, not the process."
+                    }
+                  ]
+                },
+                {
+                  "id": "b.workflow-build-shot",
+                  "type": "media",
+                  "intent": "product-shot",
+                  "assetRef": "asset.home.build",
+                  "alt": "An automation rule sending a finished task to a reviewer"
+                }
+              ]
+            },
+            {
+              "id": "b.workflow-ship",
+              "type": "item",
+              "title": "Ship",
+              "blocks": [
+                {
+                  "id": "b.workflow-ship-copy",
+                  "type": "text",
+                  "content": [
+                    {
+                      "t": "A release checklist gathers every sign-off in one thread. When the last box is checked, the release goes out."
+                    }
+                  ]
+                },
+                {
+                  "id": "b.workflow-ship-shot",
+                  "type": "media",
+                  "intent": "product-shot",
+                  "assetRef": "asset.home.ship",
+                  "alt": "A release checklist with all sign-offs completed and a ship button enabled"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "b.proof",
+      "type": "section",
+      "role": "proof",
+      "title": "Proof, not promises",
+      "blocks": [
+        {
+          "id": "b.proof-stats",
+          "type": "group",
+          "role": "stats",
+          "items": [
+            {
+              "id": "b.proof-teams",
+              "type": "item",
+              "title": "teams building on Meridian",
+              "attrs": {
+                "value": {
+                  "claimRef": "claim.teams-12k"
+                }
+              },
+              "blocks": []
+            },
+            {
+              "id": "b.proof-ship",
+              "type": "item",
+              "title": "faster release cadence on average",
+              "attrs": {
+                "value": {
+                  "claimRef": "claim.ship-2x"
+                }
+              },
+              "blocks": []
+            },
+            {
+              "id": "b.proof-uptime",
+              "type": "item",
+              "title": "uptime SLA on Enterprise",
+              "attrs": {
+                "value": {
+                  "claimRef": "claim.uptime-9999"
+                }
+              },
+              "blocks": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "b.testimonials",
+      "type": "section",
+      "title": "What teams say",
+      "blocks": [
+        {
+          "id": "b.testimonials-group",
+          "type": "group",
+          "role": "testimonials",
+          "items": [
+            {
+              "id": "b.testimonials-arcadia",
+              "type": "item",
+              "title": "Arcadia Labs",
+              "blocks": [
+                {
+                  "id": "b.testimonials-arcadia-quote",
+                  "type": "quote",
+                  "content": [
+                    {
+                      "t": "Meridian replaced four internal tools in a quarter. Our release process finally has one source of truth."
+                    }
+                  ],
+                  "attribution": {
+                    "name": "Dana Whitfield",
+                    "role": "VP of Engineering",
+                    "org": "Arcadia Labs"
+                  }
+                }
+              ]
+            },
+            {
+              "id": "b.testimonials-polaris",
+              "type": "item",
+              "title": "Polaris Health",
+              "blocks": [
+                {
+                  "id": "b.testimonials-polaris-quote",
+                  "type": "quote",
+                  "content": [
+                    {
+                      "t": "Approvals used to live in email. Now the sign-off sits on the task, with a name and a date, and audit asks stopped taking a week."
+                    }
+                  ],
+                  "attribution": {
+                    "name": "Marcus Oyelaran",
+                    "role": "Head of Product Operations",
+                    "org": "Polaris Health"
+                  }
+                }
+              ]
+            },
+            {
+              "id": "b.testimonials-bluewater",
+              "type": "item",
+              "title": "Bluewater",
+              "blocks": [
+                {
+                  "id": "b.testimonials-bluewater-quote",
+                  "type": "quote",
+                  "content": [
+                    {
+                      "t": "I run six client projects alone. Share links mean my clients see progress without me writing a status email every Friday."
+                    }
+                  ],
+                  "attribution": {
+                    "name": "Priya Raman",
+                    "role": "Founder",
+                    "org": "Bluewater"
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "b.integrations",
+      "type": "section",
+      "title": "Works with what you already use",
+      "blocks": [
+        {
+          "id": "b.integrations-copy",
+          "type": "text",
+          "content": [
+            {
+              "t": "Meridian connects to the tools your team already runs. Code, chat, design, and files stay where they are; the work item in Meridian points at them."
+            }
+          ]
+        },
+        {
+          "id": "b.integrations-group",
+          "type": "group",
+          "items": [
+            {
+              "id": "b.integrations-github",
+              "type": "item",
+              "title": "GitHub",
+              "attrs": {
+                "category": "Code"
+              },
+              "blocks": [
+                {
+                  "id": "b.integrations-github-copy",
+                  "type": "text",
+                  "content": [
+                    {
+                      "t": "Link pull requests to tasks. A merged PR moves the task to review."
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "b.integrations-gitlab",
+              "type": "item",
+              "title": "GitLab",
+              "attrs": {
+                "category": "Code"
+              },
+              "blocks": [
+                {
+                  "id": "b.integrations-gitlab-copy",
+                  "type": "text",
+                  "content": [
+                    {
+                      "t": "Same as GitHub: merge requests and pipelines show up on the task."
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "b.integrations-slack",
+              "type": "item",
+              "title": "Slack",
+              "attrs": {
+                "category": "Chat"
+              },
+              "blocks": [
+                {
+                  "id": "b.integrations-slack-copy",
+                  "type": "text",
+                  "content": [
+                    {
+                      "t": "Approve, comment, and get release updates from a channel."
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "b.integrations-figma",
+              "type": "item",
+              "title": "Figma",
+              "attrs": {
+                "category": "Design"
+              },
+              "blocks": [
+                {
+                  "id": "b.integrations-figma-copy",
+                  "type": "text",
+                  "content": [
+                    {
+                      "t": "Attach a frame to a task and see the current version, not a screenshot."
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "b.integrations-drive",
+              "type": "item",
+              "title": "Google Drive",
+              "attrs": {
+                "category": "Files"
+              },
+              "blocks": [
+                {
+                  "id": "b.integrations-drive-copy",
+                  "type": "text",
+                  "content": [
+                    {
+                      "t": "Reference docs and sheets from any task with permissions intact."
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "b.integrations-jira",
+              "type": "item",
+              "title": "Jira",
+              "attrs": {
+                "category": "Import"
+              },
+              "blocks": [
+                {
+                  "id": "b.integrations-jira-copy",
+                  "type": "text",
+                  "content": [
+                    {
+                      "t": "Import projects with history, then keep both in sync while you move."
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "b.integrations-zapier",
+              "type": "item",
+              "title": "Zapier",
+              "attrs": {
+                "category": "Automation"
+              },
+              "blocks": [
+                {
+                  "id": "b.integrations-zapier-copy",
+                  "type": "text",
+                  "content": [
+                    {
+                      "t": "Reach a few thousand other apps when a task changes stage."
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "b.integrations-okta",
+              "type": "item",
+              "title": "Okta",
+              "attrs": {
+                "category": "Identity"
+              },
+              "blocks": [
+                {
+                  "id": "b.integrations-okta-copy",
+                  "type": "text",
+                  "content": [
+                    {
+                      "t": "SSO and SCIM provisioning on Enterprise plans."
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "b.plans-teaser",
+      "type": "section",
+      "title": "Plans for every size of team",
+      "subtitle": "Same workspace on every plan. Pick the guardrails your team needs.",
+      "blocks": [
+        {
+          "id": "b.plans-teaser-group",
+          "type": "group",
+          "role": "plans",
+          "items": [
+            {
+              "id": "b.plans-teaser-freelancer",
+              "type": "item",
+              "title": "Freelancer",
+              "attrs": {
+                "plan": "freelancer",
+                "price": {
+                  "claimRef": "claim.price-freelancer"
+                },
+                "period": "per month"
+              },
+              "blocks": [
+                {
+                  "id": "b.plans-teaser-freelancer-copy",
+                  "type": "text",
+                  "content": [
+                    {
+                      "t": "Everything one person needs to run client work end to end."
+                    }
+                  ]
+                },
+                {
+                  "id": "b.plans-teaser-freelancer-list",
+                  "type": "list",
+                  "ordered": false,
+                  "items": [
+                    [
+                      {
+                        "t": "Unlimited projects"
+                      }
+                    ],
+                    [
+                      {
+                        "t": "Client-ready share links"
+                      }
+                    ],
+                    [
+                      {
+                        "t": "Invoicing and proposals"
+                      }
+                    ]
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "b.plans-teaser-team",
+              "type": "item",
+              "title": "Team",
+              "attrs": {
+                "plan": "team",
+                "price": {
+                  "claimRef": "claim.price-team"
+                },
+                "period": "per user / month",
+                "badge": "Most popular"
+              },
+              "blocks": [
+                {
+                  "id": "b.plans-teaser-team-copy",
+                  "type": "text",
+                  "content": [
+                    {
+                      "t": "Shared workflows, reviews, and reporting for growing teams."
+                    }
+                  ]
+                },
+                {
+                  "id": "b.plans-teaser-team-list",
+                  "type": "list",
+                  "ordered": false,
+                  "items": [
+                    [
+                      {
+                        "t": "Unlimited collaborators"
+                      }
+                    ],
+                    [
+                      {
+                        "t": "Approval workflows"
+                      }
+                    ],
+                    [
+                      {
+                        "t": "Analytics dashboard"
+                      }
+                    ]
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "b.plans-teaser-enterprise",
+              "type": "item",
+              "title": "Enterprise",
+              "attrs": {
+                "plan": "enterprise",
+                "price": {
+                  "claimRef": "claim.price-enterprise"
+                }
+              },
+              "blocks": [
+                {
+                  "id": "b.plans-teaser-enterprise-copy",
+                  "type": "text",
+                  "content": [
+                    {
+                      "t": "Governance, security, and support for organizations at scale."
+                    }
+                  ]
+                },
+                {
+                  "id": "b.plans-teaser-enterprise-list",
+                  "type": "list",
+                  "ordered": false,
+                  "items": [
+                    [
+                      {
+                        "t": "SSO and SCIM provisioning"
+                      }
+                    ],
+                    [
+                      {
+                        "t": "Audit logs and data residency"
+                      }
+                    ],
+                    [
+                      {
+                        "t": "99.99% uptime SLA",
+                        "claimRef": "claim.uptime-9999"
+                      }
+                    ]
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "b.plans-teaser-trial",
+          "type": "text",
+          "content": [
+            {
+              "t": "All plans start with a "
+            },
+            {
+              "t": "14-day free trial — no credit card required",
+              "claimRef": "claim.no-card-trial"
+            },
+            {
+              "t": ". Upgrade when your work does; downgrades apply at the next billing cycle."
+            }
+          ]
+        },
+        {
+          "id": "b.plans-teaser-compare",
+          "type": "action",
+          "intent": "learn",
+          "label": "Compare plans",
+          "target": "page.pricing"
+        }
+      ]
+    },
+    {
+      "id": "b.from-the-blog",
+      "type": "section",
+      "title": "From the blog",
+      "subtitle": "Short, practical notes from the teams who build and use Meridian.",
+      "blocks": [
+        {
+          "id": "b.from-the-blog-posts",
+          "type": "group",
+          "binding": {
+            "source": "pages",
+            "archetype": "archetype.article",
+            "order": "-date",
+            "limit": 3,
+            "fields": [
+              "title",
+              "description",
+              "date",
+              "category",
+              "link"
+            ]
+          },
+          "items": [
+            {
+              "id": "b.from-the-blog-posts.blog.one-source-of-truth",
+              "type": "item",
+              "title": "One source of truth",
+              "attrs": {
+                "date": "2026-08-12",
+                "category": "Customers"
+              },
+              "blocks": [
+                {
+                  "id": "b.from-the-blog-posts.blog.one-source-of-truth.summary",
+                  "type": "text",
+                  "content": [
+                    {
+                      "t": "How Arcadia Labs replaced four tools with one workspace, and what changed in their release process."
+                    }
+                  ]
+                },
+                {
+                  "id": "b.from-the-blog-posts.blog.one-source-of-truth.link",
+                  "type": "action",
+                  "intent": "learn",
+                  "label": "Read more",
+                  "target": "page.blog.one-source-of-truth"
+                }
+              ]
+            },
+            {
+              "id": "b.from-the-blog-posts.blog.approvals-without-the-meeting",
+              "type": "item",
+              "title": "Approvals without the meeting",
+              "attrs": {
+                "date": "2026-07-29",
+                "category": "Product"
+              },
+              "blocks": [
+                {
+                  "id": "b.from-the-blog-posts.blog.approvals-without-the-meeting.summary",
+                  "type": "text",
+                  "content": [
+                    {
+                      "t": "Why sign-off belongs on the task, not in a calendar invite, and how to set it up in ten minutes."
+                    }
+                  ]
+                },
+                {
+                  "id": "b.from-the-blog-posts.blog.approvals-without-the-meeting.link",
+                  "type": "action",
+                  "intent": "learn",
+                  "label": "Read more",
+                  "target": "page.blog.approvals-without-the-meeting"
+                }
+              ]
+            },
+            {
+              "id": "b.from-the-blog-posts.blog.release-checklists-explained",
+              "type": "item",
+              "title": "Release checklists, explained",
+              "attrs": {
+                "date": "2026-07-01",
+                "category": "Product"
+              },
+              "blocks": [
+                {
+                  "id": "b.from-the-blog-posts.blog.release-checklists-explained.summary",
+                  "type": "text",
+                  "content": [
+                    {
+                      "t": "What a good release checklist contains, who owns each line, and why we made it a thread instead of a form."
+                    }
+                  ]
+                },
+                {
+                  "id": "b.from-the-blog-posts.blog.release-checklists-explained.link",
+                  "type": "action",
+                  "intent": "learn",
+                  "label": "Read more",
+                  "target": "page.blog.release-checklists-explained"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "b.closing",
+      "type": "section",
+      "role": "closing",
+      "title": "Ready to ship faster?",
+      "blocks": [
+        {
+          "id": "b.closing-copy",
+          "type": "text",
+          "content": [
+            {
+              "t": "Set up a workspace in a few minutes, import what you have, and see your next release on one board."
+            }
+          ]
+        },
+        {
+          "id": "b.closing-action",
+          "type": "action",
+          "intent": "primary-convert",
+          "label": "Start free",
+          "target": "page.signup"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,14 @@
+{
+  "$schema": "corpus/collection/v0.1",
+  "label": "Posts",
+  "description": "The blog.",
+  "fields": {
+    "title": { "type": "string", "required": true },
+    "date": { "type": "date", "required": true },
+    "summary": { "type": "string" },
+    "cover": { "type": "asset" },
+    "tags": { "type": "list", "options": ["pricing", "product", "review"], "description": "Shown under the title and on the blog's tag pages." },
+    "featured": { "type": "boolean", "label": "Featured on the home page" },
+    "related": { "type": "list", "of": "entry", "collection": "posts", "label": "Related posts" }
+  }
+}

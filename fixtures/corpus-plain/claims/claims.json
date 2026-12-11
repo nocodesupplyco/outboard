@@ -1,0 +1,38 @@
+{
+  "$schema": "corpus/claims/v0.1",
+  "claims": [
+    {
+      "id": "claim.teams-4k",
+      "statement": "More than 4,000 teams write in Fieldnote",
+      "kind": "market",
+      "value": "4,000+",
+      "evidence": "internal://research/2026-q3-adoption.pdf",
+      "approvedBy": "comms",
+      "approvedAt": "2026-09-01",
+      "expires": "2099-09-01",
+      "surfaces": "*",
+      "segments": "*"
+    },
+    {
+      "id": "claim.price-team",
+      "statement": "The Team plan costs $12 per seat per month",
+      "kind": "pricing",
+      "value": "$12",
+      "evidence": "internal://pricing/2026-price-book.pdf",
+      "approvedBy": "finance",
+      "approvedAt": "2026-09-01",
+      "surfaces": "*",
+      "segments": "*"
+    },
+    {
+      "id": "claim.review-faster",
+      "statement": "Teams on Fieldnote finish reviews in half the time",
+      "kind": "product",
+      "evidence": "internal://research/2026-review-study.pdf",
+      "approvedBy": "comms",
+      "approvedAt": "2026-08-15",
+      "surfaces": "*",
+      "segments": "*"
+    }
+  ]
+}

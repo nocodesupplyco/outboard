@@ -1,0 +1,23 @@
+{
+  "$schema": "corpus/segment/v0.1",
+  "id": "seg.freelancer",
+  "label": "Freelancer / agency",
+  "baseline": false,
+  "assignment": {
+    "declared": {
+      "personaKeys": ["freelancer", "solo", "agency"]
+    },
+    "campaign": {
+      "utm": [{ "param": "audience", "equals": "solo" }],
+      "referrers": ["x.com", "dribbble.com"]
+    },
+    "inferred": {
+      "signals": [
+        { "event": "dwell", "match": "b.plan-freelancer", "minMs": 5000, "weight": 0.5 },
+        { "event": "interact", "match": "b.freelancer-cta-action", "weight": 0.5 }
+      ],
+      "threshold": 0.6,
+      "decay": { "halfLifeHours": 48 }
+    }
+  }
+}

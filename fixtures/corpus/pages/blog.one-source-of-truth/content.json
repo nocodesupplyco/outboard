@@ -1,0 +1,321 @@
+{
+  "$schema": "corpus/content/v0.1",
+  "id": "page.blog.one-source-of-truth",
+  "meta": {
+    "title": "One source of truth",
+    "description": "How Arcadia Labs replaced four tools with one workspace, and what changed in their release process.",
+    "intent": "education",
+    "canonicalUrl": "/blog/one-source-of-truth",
+    "properties": {
+      "date": "2026-08-12",
+      "author": "Dana Whitfield",
+      "category": "page.category.customers",
+      "tags": [
+        "release-process",
+        "approvals"
+      ],
+      "readTime": 6
+    }
+  },
+  "blocks": [
+    {
+      "id": "b.hero",
+      "type": "section",
+      "role": "hero",
+      "title": "One source of truth",
+      "subtitle": "How Arcadia Labs replaced four tools with one workspace, and what changed in their release process.",
+      "blocks": []
+    },
+    {
+      "id": "b.problem",
+      "type": "section",
+      "title": "The problem with four tools",
+      "blocks": [
+        {
+          "id": "b.problem-copy-1",
+          "type": "text",
+          "content": [
+            {
+              "t": "A year ago our roadmap lived in a slide deck, our tasks in a tracker, our approvals in email threads, and our release notes in a wiki. Each one was correct on the day it was written. None of them agreed by Friday."
+            }
+          ]
+        },
+        {
+          "id": "b.problem-copy-2",
+          "type": "text",
+          "content": [
+            {
+              "t": "The cost was not the tools. It was the hour every engineer spent each week working out which version was true, and the releases we held because nobody could say for certain that legal had signed off."
+            }
+          ]
+        },
+        {
+          "id": "b.problem-list",
+          "type": "list",
+          "ordered": true,
+          "items": [
+            [
+              {
+                "t": "The plan drifted from the work: the deck said Q3, the tracker said next sprint."
+              }
+            ],
+            {
+              "content": [
+                {
+                  "t": "Approvals had no home: a yes in email was a yes nobody could find later."
+                }
+              ],
+              "ordered": false,
+              "items": [
+                [
+                  {
+                    "t": "Slack threads scrolled past the decision"
+                  }
+                ],
+                [
+                  {
+                    "t": "Calendar invites carried the yes but not the why"
+                  }
+                ]
+              ]
+            },
+            [
+              {
+                "t": "Release notes were written from memory, a week after the release."
+              }
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "b.pull",
+      "type": "section",
+      "title": "What changed",
+      "blocks": [
+        {
+          "id": "b.pull-quote",
+          "type": "quote",
+          "content": [
+            {
+              "t": "We stopped asking people to keep four things in sync. The task is the plan, the approval is on the task, and the release note is generated from what actually shipped."
+            }
+          ],
+          "attribution": {
+            "name": "Dana Whitfield",
+            "role": "VP of Engineering",
+            "org": "Arcadia Labs"
+          }
+        },
+        {
+          "id": "b.pull-copy",
+          "type": "text",
+          "content": [
+            {
+              "t": "We moved in three steps over one quarter: tasks first, then approvals, then the release checklist. The deck and the wiki were the last to go, and nobody asked for them back."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "b.how",
+      "type": "section",
+      "title": "How it works in practice",
+      "blocks": [
+        {
+          "id": "b.how-copy-1",
+          "type": "text",
+          "content": [
+            {
+              "t": "Every piece of work is one record in Meridian. The milestone board is a view of those records grouped by date. The review queue is a view of the same records filtered by stage. Neither is a copy."
+            }
+          ]
+        },
+        {
+          "id": "b.how-diagram",
+          "type": "media",
+          "intent": "diagram",
+          "assetRef": "asset.blog.flow",
+          "alt": "Diagram: a single work record feeding the milestone board, the review queue, and the release checklist, with approvals attached to the record"
+        },
+        {
+          "id": "b.how-copy-2",
+          "type": "text",
+          "content": [
+            {
+              "t": "When a pull request merges, an automation moves the task to review and asks the named approver. When the last approval lands, the task joins the open release checklist. The release note is the list of tasks that were on the checklist when we shipped."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "b.results",
+      "type": "section",
+      "role": "proof",
+      "title": "What we measured",
+      "blocks": [
+        {
+          "id": "b.results-stats",
+          "type": "group",
+          "role": "stats",
+          "items": [
+            {
+              "id": "b.results-ship",
+              "type": "item",
+              "title": "faster release cadence on average across Meridian teams",
+              "attrs": {
+                "value": {
+                  "claimRef": "claim.ship-2x"
+                }
+              },
+              "blocks": []
+            },
+            {
+              "id": "b.results-uptime",
+              "type": "item",
+              "title": "uptime SLA on the Enterprise plan we run",
+              "attrs": {
+                "value": {
+                  "claimRef": "claim.uptime-9999"
+                }
+              },
+              "blocks": []
+            },
+            {
+              "id": "b.results-teams",
+              "type": "item",
+              "title": "teams building on Meridian",
+              "attrs": {
+                "value": {
+                  "claimRef": "claim.teams-12k"
+                }
+              },
+              "blocks": []
+            }
+          ]
+        },
+        {
+          "id": "b.results-copy",
+          "type": "text",
+          "content": [
+            {
+              "t": "The cadence figure is Meridian's published average, not ours alone, but our own number landed close to it. The change we felt most was not speed. It was that the Friday question, \"are we sure this is signed off,\" stopped being asked."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "b.related",
+      "type": "section",
+      "title": "Keep reading",
+      "blocks": [
+        {
+          "id": "b.related-group",
+          "type": "group",
+          "binding": {
+            "source": "pages",
+            "archetype": "archetype.article",
+            "pick": [
+              "page.blog.approvals-without-the-meeting",
+              "page.blog.release-checklists-explained"
+            ],
+            "fields": [
+              "title",
+              "description",
+              "date",
+              "link"
+            ]
+          },
+          "items": [
+            {
+              "id": "b.related-group.blog.approvals-without-the-meeting",
+              "type": "item",
+              "title": "Approvals without the meeting",
+              "attrs": {
+                "date": "2026-07-29"
+              },
+              "blocks": [
+                {
+                  "id": "b.related-group.blog.approvals-without-the-meeting.summary",
+                  "type": "text",
+                  "content": [
+                    {
+                      "t": "Why sign-off belongs on the task, not in a calendar invite, and how to set it up in ten minutes."
+                    }
+                  ]
+                },
+                {
+                  "id": "b.related-group.blog.approvals-without-the-meeting.link",
+                  "type": "action",
+                  "intent": "learn",
+                  "label": "Read more",
+                  "target": "page.blog.approvals-without-the-meeting"
+                }
+              ]
+            },
+            {
+              "id": "b.related-group.blog.release-checklists-explained",
+              "type": "item",
+              "title": "Release checklists, explained",
+              "attrs": {
+                "date": "2026-07-01"
+              },
+              "blocks": [
+                {
+                  "id": "b.related-group.blog.release-checklists-explained.summary",
+                  "type": "text",
+                  "content": [
+                    {
+                      "t": "What a good release checklist contains, who owns each line, and why we made it a thread instead of a form."
+                    }
+                  ]
+                },
+                {
+                  "id": "b.related-group.blog.release-checklists-explained.link",
+                  "type": "action",
+                  "intent": "learn",
+                  "label": "Read more",
+                  "target": "page.blog.release-checklists-explained"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "b.closing",
+      "type": "section",
+      "role": "closing",
+      "title": "Try it on your own work",
+      "blocks": [
+        {
+          "id": "b.closing-copy",
+          "type": "text",
+          "content": [
+            {
+              "t": "Import one project and run a release through it. Every plan starts with a "
+            },
+            {
+              "t": "14-day free trial — no credit card required",
+              "claimRef": "claim.no-card-trial"
+            },
+            {
+              "t": "."
+            }
+          ]
+        },
+        {
+          "id": "b.closing-action",
+          "type": "action",
+          "intent": "primary-convert",
+          "label": "Start free",
+          "target": "page.signup"
+        }
+      ]
+    }
+  ]
+}

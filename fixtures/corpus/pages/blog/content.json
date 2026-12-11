@@ -1,0 +1,272 @@
+{
+  "$schema": "corpus/content/v0.1",
+  "id": "page.blog",
+  "meta": {
+    "title": "Blog",
+    "description": "Notes on how teams plan, build, and ship, from the people building Meridian and the teams using it.",
+    "intent": "navigation",
+    "canonicalUrl": "/blog"
+  },
+  "blocks": [
+    {
+      "id": "b.hero",
+      "type": "section",
+      "role": "hero",
+      "title": "Notes from the workspace",
+      "subtitle": "How teams plan, build, and ship, written by the people doing it.",
+      "blocks": [
+        {
+          "id": "b.hero-copy",
+          "type": "text",
+          "content": [
+            {
+              "t": "Short posts, mostly practical. We write about release process, approvals, capacity, and the small habits that make a team's work visible. Customer teams write here too."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "b.featured",
+      "type": "section",
+      "title": "Featured",
+      "blocks": [
+        {
+          "id": "b.featured-image",
+          "type": "media",
+          "intent": "illustration",
+          "assetRef": "asset.blog.featured",
+          "alt": "Four scattered tool icons converging into a single board"
+        },
+        {
+          "id": "b.featured-teaser",
+          "type": "text",
+          "content": [
+            {
+              "t": "Arcadia Labs ran planning, tracking, approvals, and release notes in four tools. Dana Whitfield explains what broke, what they moved, and what their release process looks like a year later."
+            }
+          ]
+        },
+        {
+          "id": "b.featured-read",
+          "type": "action",
+          "intent": "learn",
+          "label": "Read the post",
+          "target": "page.blog.one-source-of-truth"
+        }
+      ]
+    },
+    {
+      "id": "b.recent",
+      "type": "section",
+      "title": "Recent posts",
+      "blocks": [
+        {
+          "id": "b.recent-group",
+          "type": "group",
+          "items": [
+            {
+              "id": "b.recent-one-source",
+              "type": "item",
+              "title": "One source of truth",
+              "attrs": {
+                "date": "2026-08-12",
+                "category": "Customers",
+                "readTime": "6 min"
+              },
+              "blocks": [
+                {
+                  "id": "b.recent-one-source-image",
+                  "type": "media",
+                  "intent": "illustration",
+                  "assetRef": "asset.blog.one-source-of-truth",
+                  "alt": "A single record with four arrows pointing into it"
+                },
+                {
+                  "id": "b.recent-one-source-teaser",
+                  "type": "text",
+                  "content": [
+                    {
+                      "t": "How Arcadia Labs replaced four tools with one workspace, and what changed in their release process."
+                    }
+                  ]
+                },
+                {
+                  "id": "b.recent-one-source-read",
+                  "type": "action",
+                  "intent": "learn",
+                  "label": "Read",
+                  "target": "page.blog.one-source-of-truth"
+                }
+              ]
+            },
+            {
+              "id": "b.recent-approvals",
+              "type": "item",
+              "title": "Approvals without the meeting",
+              "attrs": {
+                "date": "2026-07-29",
+                "category": "Product",
+                "readTime": "4 min"
+              },
+              "blocks": [
+                {
+                  "id": "b.recent-approvals-image",
+                  "type": "media",
+                  "intent": "illustration",
+                  "assetRef": "asset.blog.approvals",
+                  "alt": "A task card with a signed approval stamp"
+                },
+                {
+                  "id": "b.recent-approvals-teaser",
+                  "type": "text",
+                  "content": [
+                    {
+                      "t": "Why sign-off belongs on the task, not in a calendar invite, and how to set it up in ten minutes."
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "b.recent-capacity",
+              "type": "item",
+              "title": "Capacity planning people actually use",
+              "attrs": {
+                "date": "2026-07-15",
+                "category": "Practice",
+                "readTime": "5 min"
+              },
+              "blocks": [
+                {
+                  "id": "b.recent-capacity-image",
+                  "type": "media",
+                  "intent": "illustration",
+                  "assetRef": "asset.blog.capacity",
+                  "alt": "A two-week capacity bar with three names on it"
+                },
+                {
+                  "id": "b.recent-capacity-teaser",
+                  "type": "text",
+                  "content": [
+                    {
+                      "t": "Most capacity plans die in a spreadsheet. Here is the one-number version that survives contact with a real sprint."
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "b.recent-checklists",
+              "type": "item",
+              "title": "Release checklists, explained",
+              "attrs": {
+                "date": "2026-07-01",
+                "category": "Product",
+                "readTime": "5 min"
+              },
+              "blocks": [
+                {
+                  "id": "b.recent-checklists-image",
+                  "type": "media",
+                  "intent": "illustration",
+                  "assetRef": "asset.blog.checklists",
+                  "alt": "A checklist with every box ticked"
+                },
+                {
+                  "id": "b.recent-checklists-teaser",
+                  "type": "text",
+                  "content": [
+                    {
+                      "t": "What a good release checklist contains, who owns each line, and why we made it a thread instead of a form."
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "b.recent-four-tools",
+              "type": "item",
+              "title": "Moving from four tools to one",
+              "attrs": {
+                "date": "2026-06-17",
+                "category": "Practice",
+                "readTime": "7 min"
+              },
+              "blocks": [
+                {
+                  "id": "b.recent-four-tools-image",
+                  "type": "media",
+                  "intent": "illustration",
+                  "assetRef": "asset.blog.four-tools",
+                  "alt": "Four boxes labelled plan, track, approve, and release merging into one"
+                },
+                {
+                  "id": "b.recent-four-tools-teaser",
+                  "type": "text",
+                  "content": [
+                    {
+                      "t": "A migration order that keeps the team shipping while you move: what to bring first, what to leave, and what to import last."
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "b.recent-dogfood",
+              "type": "item",
+              "title": "How we run Meridian on Meridian",
+              "attrs": {
+                "date": "2026-06-03",
+                "category": "Inside",
+                "readTime": "5 min"
+              },
+              "blocks": [
+                {
+                  "id": "b.recent-dogfood-image",
+                  "type": "media",
+                  "intent": "illustration",
+                  "assetRef": "asset.blog.dogfood",
+                  "alt": "The Meridian product board showing the current release milestone"
+                },
+                {
+                  "id": "b.recent-dogfood-teaser",
+                  "type": "text",
+                  "content": [
+                    {
+                      "t": "Our own board, our own checklist, and the two automations that run every release we ship."
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "b.newsletter",
+      "type": "section",
+      "role": "closing",
+      "title": "Get the next one by email",
+      "blocks": [
+        {
+          "id": "b.newsletter-copy",
+          "type": "text",
+          "content": [
+            {
+              "t": "One email when a new post goes up, usually every two weeks. No product announcements, no digests."
+            }
+          ]
+        },
+        {
+          "id": "b.newsletter-action",
+          "type": "action",
+          "intent": "secondary",
+          "label": "Subscribe",
+          "target": "route.newsletter.subscribe"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,6 @@
+{
+  "$schema": "corpus/segment/v0.1",
+  "id": "seg.baseline",
+  "label": "Baseline",
+  "baseline": true
+}

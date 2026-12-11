@@ -1,0 +1,25 @@
+{
+  "$schema": "corpus/nav/v0.1",
+  "id": "nav.blog",
+  "title": "Blog",
+  "scope": [
+    "blog"
+  ],
+  "entries": [
+    "home",
+    {
+      "page": "blog",
+      "children": [
+        "blog.one-source-of-truth",
+        "blog.approvals-without-the-meeting",
+        "blog.release-checklists-explained"
+      ]
+    },
+    "pricing",
+    "contact"
+  ],
+  "cta": {
+    "label": "Talk to sales",
+    "target": "page.contact"
+  }
+}

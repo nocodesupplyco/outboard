@@ -1,0 +1,25 @@
+# Changelog
+
+What changed in `@nocodesupplyco/outboard`, newest first. While Outboard
+is 0.x, a minor version (0.1 to 0.2) may change a file format, an option
+or a route; this file says so when one does.
+
+## 0.1.0 (2026-12-10, unreleased until tagged)
+
+The first public release.
+
+- Comments pinned to elements or selected words on the live site, with
+  screenshots, mentions, tags and an inbox.
+- Edit mode for words in place, and a content editor for sites that keep
+  structured content as files.
+- Releases as drafts with their own previews, a view of what changed in
+  plain words, a content check and Publish.
+- Roles: who edits, what an agent may change for them, who publishes.
+- Agents by @mention: a built-in agent (needs `@anthropic-ai/sdk` and a
+  key) or any MCP client, at `/outboard/mcp`.
+- Sign-in with passkeys, links an admin copies, or emailed links.
+- Bindings for Astro 7, Next.js 16, plain HTML or any server through
+  `serve`, and Cloudflare Workers.
+- Storage in the local git checkout for development, or in the site's
+  GitHub repository for a hosted site.
+- Six themes, ten base values, and mods in `outboard/mods/`.

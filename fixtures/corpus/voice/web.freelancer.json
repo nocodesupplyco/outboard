@@ -1,0 +1,11 @@
+{
+  "$schema": "corpus/voice/v0.1",
+  "id": "voice.web.freelancer",
+  "register": "warm-direct",
+  "readingLevel": { "target": "grade-7" },
+  "terminology": {
+    "prefer": { "organizations": "your business", "members": "you" }
+  },
+  "banned": ["revolutionary", "game-changing", "synergy", "enterprise-grade"],
+  "sentenceLength": { "maxAvg": 16 }
+}

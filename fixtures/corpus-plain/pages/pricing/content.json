@@ -1,0 +1,37 @@
+{
+  "$schema": "corpus/content/v0.1",
+  "id": "page.pricing",
+  "meta": {
+    "title": "Pricing",
+    "description": "One plan for teams, priced per seat.",
+    "intent": "conversion",
+    "canonicalUrl": "/pricing"
+  },
+  "blocks": [
+    {
+      "id": "b.plans",
+      "type": "section",
+      "title": "Plans",
+      "blocks": [
+        {
+          "id": "b.plans-group",
+          "type": "group",
+          "items": [
+            {
+              "id": "b.plan-team",
+              "type": "item",
+              "title": "Team",
+              "attrs": {
+                "price": {
+                  "claimRef": "claim.price-team"
+                },
+                "per": "seat / month"
+              },
+              "blocks": []
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

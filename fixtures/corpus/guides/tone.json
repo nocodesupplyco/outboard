@@ -1,0 +1,10 @@
+{
+  "$schema": "corpus/guide/v0.1",
+  "id": "guide.tone",
+  "kind": "tone",
+  "title": "How Meridian sounds",
+  "summary": "Plainspoken and confident: claims with numbers, sentences that end, no theater.",
+  "body": "Meridian talks like a competent colleague, not a keynote. Short declarative sentences. Numbers over adjectives. When something is limited or unfinished, say so — honesty is the brand's proof mechanism.\n\nThe lintable rules live in the voice docs (banned terms, reading level, terminology). This guide carries the judgment those rules cannot: prefer the concrete noun, cut the second adjective, and never let a sentence perform enthusiasm the product should demonstrate.",
+  "relates": [],
+  "guidance": "When editing copy, prefer cutting to adding; if a sentence has two adjectives, one is wrong."
+}

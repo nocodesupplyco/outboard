@@ -1,0 +1,4 @@
+{
+  "$schema": "outboard-users/v0.1",
+  "users": [{ "email": "cobie@example.com", "name": "Cobie Moss", "handle": "cobie", "role": "admin" }]
+}

@@ -1,0 +1,489 @@
+{
+  "$schema": "corpus/content/v0.1",
+  "id": "page.about",
+  "meta": {
+    "title": "About Meridian",
+    "description": "Why Meridian exists, what the team believes, and how it got here.",
+    "intent": "education",
+    "canonicalUrl": "/about"
+  },
+  "blocks": [
+    {
+      "id": "b.hero",
+      "type": "section",
+      "role": "hero",
+      "title": "One workspace, no copies",
+      "subtitle": "Meridian exists so a team's plan, work, and release live in one place.",
+      "blocks": [
+        {
+          "id": "b.hero-copy",
+          "type": "text",
+          "content": [
+            {
+              "t": "We started Meridian because every team we worked on kept the same list in four tools and trusted none of them. This page is about who we are and why we think one shared record is worth building a company around."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "b.story",
+      "type": "section",
+      "title": "Why we built it",
+      "blocks": [
+        {
+          "id": "b.story-photo",
+          "type": "media",
+          "intent": "ambient",
+          "assetRef": "asset.about.office",
+          "alt": "The Meridian team working at a shared table in the Portland office"
+        },
+        {
+          "id": "b.story-copy-1",
+          "type": "text",
+          "content": [
+            {
+              "t": "In 2021 three of us were running product at a logistics company. The roadmap lived in a slide deck, the tasks in a tracker, the approvals in email, and the release notes in a wiki. Every Monday someone spent the morning making the four agree."
+            }
+          ]
+        },
+        {
+          "id": "b.story-copy-2",
+          "type": "text",
+          "content": [
+            {
+              "t": "We built an internal tool that stored the plan, the work, and the sign-offs as one record. The Monday meeting went away. Meridian is that tool, rebuilt so any team can use it."
+            }
+          ]
+        },
+        {
+          "id": "b.story-list",
+          "type": "list",
+          "ordered": false,
+          "items": [
+            {
+              "content": [
+                {
+                  "t": "One record per piece of work, from the plan to the release note"
+                }
+              ],
+              "items": [
+                [
+                  {
+                    "t": "The plan is the record's schedule"
+                  }
+                ],
+                [
+                  {
+                    "t": "The release note is the record's history"
+                  }
+                ]
+              ]
+            },
+            [
+              {
+                "t": "Every view reads from that record; none of them is a copy"
+              }
+            ],
+            [
+              {
+                "t": "A change in one place is the change everywhere, with a name and a time on it"
+              }
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "b.values",
+      "type": "section",
+      "title": "What we believe",
+      "subtitle": "Four things we hold to when we build and when we write.",
+      "blocks": [
+        {
+          "id": "b.values-group",
+          "type": "group",
+          "items": [
+            {
+              "id": "b.values-numbers",
+              "type": "item",
+              "title": "Say the number",
+              "blocks": [
+                {
+                  "id": "b.values-numbers-copy",
+                  "type": "text",
+                  "content": [
+                    {
+                      "t": "A claim without a figure is an adjective. We publish what we measure and we say when something is not measured yet."
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "b.values-cut",
+              "type": "item",
+              "title": "Cut before you add",
+              "blocks": [
+                {
+                  "id": "b.values-cut-copy",
+                  "type": "text",
+                  "content": [
+                    {
+                      "t": "Most tools grow by adding. We ship a feature when removing one made room for it, and we remove things teams stopped using."
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "b.values-truth",
+              "type": "item",
+              "title": "One source of truth",
+              "blocks": [
+                {
+                  "id": "b.values-truth-copy",
+                  "type": "text",
+                  "content": [
+                    {
+                      "t": "A copy is a future disagreement. If two views can drift, we have not finished the design."
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "b.values-limits",
+              "type": "item",
+              "title": "Honest about limits",
+              "blocks": [
+                {
+                  "id": "b.values-limits-copy",
+                  "type": "text",
+                  "content": [
+                    {
+                      "t": "Our docs list what Meridian does not do. Teams trust the product more when the boundaries are written down."
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "b.timeline",
+      "type": "section",
+      "title": "How we got here",
+      "blocks": [
+        {
+          "id": "b.timeline-group",
+          "type": "group",
+          "items": [
+            {
+              "id": "b.timeline-internal",
+              "type": "item",
+              "title": "An internal tool",
+              "attrs": {
+                "year": 2021
+              },
+              "blocks": [
+                {
+                  "id": "b.timeline-internal-copy",
+                  "type": "text",
+                  "content": [
+                    {
+                      "t": "Three product managers write a small app to keep one plan in sync with one task list. The weekly reconciliation meeting is cancelled."
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "b.timeline-company",
+              "type": "item",
+              "title": "Meridian becomes a company",
+              "attrs": {
+                "year": 2022
+              },
+              "blocks": [
+                {
+                  "id": "b.timeline-company-copy",
+                  "type": "text",
+                  "content": [
+                    {
+                      "t": "Twelve teams from the founders' networks run their work on an early build. Approvals and release checklists ship that autumn."
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "b.timeline-launch",
+              "type": "item",
+              "title": "Public launch",
+              "attrs": {
+                "year": 2023
+              },
+              "blocks": [
+                {
+                  "id": "b.timeline-launch-copy",
+                  "type": "text",
+                  "content": [
+                    {
+                      "t": "Freelancer and Team plans open to anyone. Share links arrive so clients can watch progress without an account."
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "b.timeline-enterprise",
+              "type": "item",
+              "title": "Enterprise and compliance",
+              "attrs": {
+                "year": 2025
+              },
+              "blocks": [
+                {
+                  "id": "b.timeline-enterprise-copy",
+                  "type": "text",
+                  "content": [
+                    {
+                      "t": "SSO, SCIM, audit logs, and data residency land. Meridian completes its "
+                    },
+                    {
+                      "t": "SOC 2 Type II",
+                      "claimRef": "claim.soc2"
+                    },
+                    {
+                      "t": " audit."
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "b.timeline-today",
+              "type": "item",
+              "title": "Today",
+              "attrs": {
+                "year": 2026
+              },
+              "blocks": [
+                {
+                  "id": "b.timeline-today-copy",
+                  "type": "text",
+                  "content": [
+                    {
+                      "t": "More than 12,000 teams",
+                      "claimRef": "claim.teams-12k"
+                    },
+                    {
+                      "t": " plan, build, and ship on Meridian. The team is 64 people across four time zones."
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "b.team",
+      "type": "section",
+      "title": "The people",
+      "subtitle": "A few of the people who build Meridian and answer your support tickets.",
+      "blocks": [
+        {
+          "id": "b.team-group",
+          "type": "group",
+          "items": [
+            {
+              "id": "b.team-lena",
+              "type": "item",
+              "title": "Lena Ostrowski",
+              "attrs": {
+                "role": "Co-founder and CEO",
+                "location": "Portland"
+              },
+              "blocks": [
+                {
+                  "id": "b.team-lena-photo",
+                  "type": "media",
+                  "intent": "illustration",
+                  "assetRef": "asset.team.lena-ostrowski",
+                  "alt": "Portrait of Lena Ostrowski"
+                }
+              ]
+            },
+            {
+              "id": "b.team-tomas",
+              "type": "item",
+              "title": "Tomas Reyes",
+              "attrs": {
+                "role": "Co-founder and CTO",
+                "location": "Portland"
+              },
+              "blocks": [
+                {
+                  "id": "b.team-tomas-photo",
+                  "type": "media",
+                  "intent": "illustration",
+                  "assetRef": "asset.team.tomas-reyes",
+                  "alt": "Portrait of Tomas Reyes"
+                }
+              ]
+            },
+            {
+              "id": "b.team-amara",
+              "type": "item",
+              "title": "Amara Nwosu",
+              "attrs": {
+                "role": "Co-founder and Head of Product",
+                "location": "Toronto"
+              },
+              "blocks": [
+                {
+                  "id": "b.team-amara-photo",
+                  "type": "media",
+                  "intent": "illustration",
+                  "assetRef": "asset.team.amara-nwosu",
+                  "alt": "Portrait of Amara Nwosu"
+                }
+              ]
+            },
+            {
+              "id": "b.team-jonas",
+              "type": "item",
+              "title": "Jonas Lindqvist",
+              "attrs": {
+                "role": "Engineering Lead, Automations",
+                "location": "Stockholm"
+              },
+              "blocks": [
+                {
+                  "id": "b.team-jonas-photo",
+                  "type": "media",
+                  "intent": "illustration",
+                  "assetRef": "asset.team.jonas-lindqvist",
+                  "alt": "Portrait of Jonas Lindqvist"
+                }
+              ]
+            },
+            {
+              "id": "b.team-mei",
+              "type": "item",
+              "title": "Mei Tanaka",
+              "attrs": {
+                "role": "Design Lead",
+                "location": "Tokyo"
+              },
+              "blocks": [
+                {
+                  "id": "b.team-mei-photo",
+                  "type": "media",
+                  "intent": "illustration",
+                  "assetRef": "asset.team.mei-tanaka",
+                  "alt": "Portrait of Mei Tanaka"
+                }
+              ]
+            },
+            {
+              "id": "b.team-sam",
+              "type": "item",
+              "title": "Sam Okafor",
+              "attrs": {
+                "role": "Head of Support",
+                "location": "Dublin"
+              },
+              "blocks": [
+                {
+                  "id": "b.team-sam-photo",
+                  "type": "media",
+                  "intent": "illustration",
+                  "assetRef": "asset.team.sam-okafor",
+                  "alt": "Portrait of Sam Okafor"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "b.proof",
+      "type": "section",
+      "role": "proof",
+      "title": "Proof, not promises",
+      "blocks": [
+        {
+          "id": "b.proof-stats",
+          "type": "group",
+          "role": "stats",
+          "items": [
+            {
+              "id": "b.proof-teams",
+              "type": "item",
+              "title": "teams building on Meridian",
+              "attrs": {
+                "value": {
+                  "claimRef": "claim.teams-12k"
+                }
+              },
+              "blocks": []
+            },
+            {
+              "id": "b.proof-ship",
+              "type": "item",
+              "title": "faster release cadence on average",
+              "attrs": {
+                "value": {
+                  "claimRef": "claim.ship-2x"
+                }
+              },
+              "blocks": []
+            },
+            {
+              "id": "b.proof-uptime",
+              "type": "item",
+              "title": "uptime SLA on Enterprise",
+              "attrs": {
+                "value": {
+                  "claimRef": "claim.uptime-9999"
+                }
+              },
+              "blocks": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "b.careers",
+      "type": "section",
+      "role": "closing",
+      "title": "Come build with us",
+      "blocks": [
+        {
+          "id": "b.careers-copy",
+          "type": "text",
+          "content": [
+            {
+              "t": "We hire slowly and mostly remote. If you like small teams, plain writing, and shipping on a schedule you can see, we would like to hear from you."
+            }
+          ]
+        },
+        {
+          "id": "b.careers-action",
+          "type": "action",
+          "intent": "contact",
+          "label": "See open roles",
+          "target": "page.contact"
+        }
+      ]
+    }
+  ]
+}

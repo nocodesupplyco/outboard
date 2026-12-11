@@ -1,0 +1,20 @@
+{
+  "$schema": "corpus/nav/v0.1",
+  "id": "nav.main",
+  "title": "Main",
+  "scope": [
+    "*"
+  ],
+  "entries": [
+    "home",
+    "product",
+    "pricing",
+    "about",
+    "blog",
+    "resources"
+  ],
+  "cta": {
+    "label": "Start free",
+    "target": "route.app.signup"
+  }
+}

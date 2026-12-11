@@ -1,0 +1,6 @@
+{
+  "$schema": "corpus/config/v0.1",
+  "name": "Fieldnote (plain fixture)",
+  "trafficTier": "low",
+  "sourceLocale": "en"
+}

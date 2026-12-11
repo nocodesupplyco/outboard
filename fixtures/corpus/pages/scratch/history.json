@@ -1,0 +1,13 @@
+{
+  "$schema": "corpus/history/v0.1",
+  "entries": [
+    {
+      "at": "2026-09-14T20:48:51.691Z",
+      "by": {
+        "id": "67328ac9",
+        "name": "Someone"
+      },
+      "summary": "Changed the summary · Added ‘This will be a section about’ · Edited ‘This will be a section about’ (1 block)"
+    }
+  ]
+}

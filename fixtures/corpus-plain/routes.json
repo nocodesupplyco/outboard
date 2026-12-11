@@ -1,0 +1,9 @@
+{
+  "$schema": "corpus/routes/v0.1",
+  "routes": [
+    { "path": "/", "entries": ["pages/home", "customers/harbor", "customers/northwind", "globals/footer"] },
+    { "path": "/pricing", "entries": ["pages/pricing", "globals/footer"] },
+    { "path": "/blog/review-in-place", "entries": ["posts/review-in-place", "globals/footer"] },
+    { "path": "/blog/one-plan", "entries": ["posts/one-plan", "globals/footer"] }
+  ]
+}
