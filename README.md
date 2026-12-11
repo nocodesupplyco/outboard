@@ -3,9 +3,11 @@
   <img src="./.github/outboard-logotype.svg" alt="Outboard" width="220">
 </picture>
 
-Edit your own site from your phone, through your own repository.
+# Ship from anywhere
 
-Outboard bolts onto a site you already have. Your team signs in on the
+Every CMS asks you to leave your site to manage it. Outboard is a small toolbar that bolts onto the site itself.
+
+Your team signs in on the
 live site, pins a comment to the thing they mean, edits words in place, or
 mentions an agent that makes the change and replies with a screenshot.
 Changes gather in a release, which has its own preview and publishes when
