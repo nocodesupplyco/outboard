@@ -4,7 +4,12 @@ What changed in `@nocodesupplyco/outboard`, newest first. While Outboard
 is 0.x, a minor version (0.1 to 0.2) may change a file format, an option
 or a route; this file says so when one does.
 
-## 0.1.0 (2026-12-10, unreleased until tagged)
+## 0.1.1 (2026-12-11)
+
+No changes to Outboard itself. The first release published by this
+repository's own workflow, through npm's trusted publishing.
+
+## 0.1.0 (2026-12-11)
 
 The first public release.
 
