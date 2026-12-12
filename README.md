@@ -23,21 +23,26 @@ themes.
 
 ## Quick start
 
-In your site's git repository, with Node 20 or later:
+In your site's folder, with Node 20 or later:
 
 ```sh
-npm i @nocodesupplyco/outboard
-npx @nocodesupplyco/outboard init --email you@example.com
+npm create outboard
 ```
 
-Then one of:
+It asks for the email you will sign in with, installs
+`@nocodesupplyco/outboard`, sets it up with you as admin, and adds it to
+the site:
 
-| Your site | What to add |
+| Your site | What it does |
 | --- | --- |
-| Plain HTML | nothing; run `npx @nocodesupplyco/outboard serve` |
-| Astro | `integrations: [outboard()]` from `@nocodesupplyco/outboard/astro` |
-| Next.js 16 or later | the route handler and `withOutboard(nextConfig)` from `@nocodesupplyco/outboard/next`, `proxy.ts`, and the loader's script tag in the layout |
-| Anything else | `npx @nocodesupplyco/outboard serve --proxy http://localhost:3000` |
+| Plain HTML | nothing more; run `npx @nocodesupplyco/outboard serve` |
+| Astro | adds `outboard()` to `integrations` in your Astro config |
+| Next.js 16 or later | adds the route handler and `proxy.ts`, wraps your config in `withOutboard`, and puts the loader's script tag in the layout |
+| Anything else | nothing more; run `npx @nocodesupplyco/outboard serve --proxy http://localhost:3000` in front of your own server |
+
+What it changes in your own files is left uncommitted for you to read. To
+do each step by hand instead, see [the package
+README](packages/outboard/README.md#by-hand).
 
 Open `/outboard` on your site and sign in with that email. On your own
 machine the sign-in link shows on the page.

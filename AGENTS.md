@@ -15,6 +15,9 @@ or agent who made it. A release is a branch, `outboard/<slug>`.
   `src/next`, `src/node` and `src/cloudflare` adapt it; `src/overlay` is
   the app people see (React, in one shadow root); `src/loader` is the small
   script on every page.
+- `packages/create-outboard`: `npm create outboard`, the one-step setup.
+  It installs the package, runs its `init` and adds the binding to the
+  site's own config. No dependencies; published under Outboard's version.
 - `packages/models`: the model the built-in agent writes with, set up
   once. Nothing else reads a provider's key.
 - `packages/data/*`: reading and writing structured content kept as files.

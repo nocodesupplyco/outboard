@@ -16,7 +16,21 @@ commit. There is no database and no outside service to run.
 
 ## Try it
 
-In your site's git repository, with Node 20 or later:
+In your site's folder, with Node 20 or later:
+
+```sh
+npm create outboard
+```
+
+It asks for the email you will sign in with, installs this package, runs
+`init`, and adds Outboard to an Astro or Next.js site's own files (left
+uncommitted, for you to read). It ends by saying how to start the site and
+where to sign in. To answer ahead of time: `npm create outboard -- --email
+you@example.com`.
+
+### By hand
+
+The same steps, one at a time, in your site's git repository:
 
 ```sh
 npm i @nocodesupplyco/outboard

@@ -1,0 +1,45 @@
+{
+  "name": "create-outboard",
+  "version": "0.0.0",
+  "description": "Set Outboard up on a site in one step: npm create outboard",
+  "license": "MIT",
+  "author": "No-Code Supply Co.",
+  "keywords": [
+    "outboard",
+    "cms",
+    "create",
+    "astro",
+    "nextjs"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/nocodesupplyco/outboard.git",
+    "directory": "packages/create-outboard"
+  },
+  "homepage": "https://github.com/nocodesupplyco/outboard#readme",
+  "bugs": "https://github.com/nocodesupplyco/outboard/issues",
+  "engines": {
+    "node": ">=20"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "type": "module",
+  "bin": {
+    "create-outboard": "./dist/cli.js"
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "test": "vitest run",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "clean": "rm -rf dist *.tsbuildinfo"
+  },
+  "devDependencies": {
+    "@types/node": "^26.2.0",
+    "typescript": "^7.0.2",
+    "vitest": "^4.1.10"
+  }
+}
