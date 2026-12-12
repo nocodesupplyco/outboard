@@ -485,6 +485,13 @@ async function followRelease(refresh: boolean): Promise<void> {
   showIn(store.get().scope, pagePath());
 }
 
+/** A publish just went live: from the draft's preview, straight back to
+ *  the live site that now has it, not at the next look. */
+export async function followPublished(): Promise<void> {
+  await refreshSession().catch(() => undefined);
+  await followRelease(false);
+}
+
 function originOf(url: string): string | null {
   try {
     return new URL(url).origin;

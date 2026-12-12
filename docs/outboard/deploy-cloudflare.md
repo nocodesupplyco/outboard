@@ -191,7 +191,9 @@ sets them from the file and removes dashboard-only ones.
 
 Commits go through the token's account, and Outboard names each person in
 them. A fine-grained token has no Checks permission and doesn't need one: a
-preview says itself which commit it serves, at `GET /outboard/api/build`.
+preview says itself which commit it serves, at `GET /outboard/api/build`. A
+publish's progress is then timed against the last publish, not read from
+the build.
 
 ## 6. The first admin
 
