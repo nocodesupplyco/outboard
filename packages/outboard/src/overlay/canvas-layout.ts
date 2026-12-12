@@ -151,6 +151,21 @@ export function chooseLive(tiles: Tile[], c: Camera, view: Size, opts: { cap: nu
 }
 
 /**
+ * On a phone one page runs at a time: a desktop page at its full length
+ * loads every picture on it, and two of those beside the site itself is more
+ * memory than a phone gives a tab — the browser closes it. So the page worked
+ * in keeps the frame only while it is the one being looked at: on screen, and
+ * no other readable page nearer the middle. Otherwise that page takes it,
+ * and this one loads again on the way back.
+ */
+export function holdOnPhone(tiles: Tile[], c: Camera, view: Size, active: string | null, legible = LEGIBLE_PHONE): string | null {
+  const t = active ? tiles.find((x) => x.id === active) : undefined;
+  if (!t || !showing(t, c, view)) return null;
+  const [nearest] = chooseLive(tiles, c, view, { cap: 1, warm: 0, legible, active: null, fresh: () => true, previous: [] });
+  return !nearest || nearest === t.id ? t.id : null;
+}
+
+/**
  * Which pages stay live while the camera moves: every page already
  * running that is still on screen, and the page worked in. Nothing starts
  * loading mid-gesture, and nothing on screen is let go of either —

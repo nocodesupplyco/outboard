@@ -9,7 +9,7 @@
 // row ends in Add a page, and a page added by hand can be taken out again.
 //
 // Performance is the budget, not the layout: at most a handful of frames
-// run at once (fewer on a phone), chosen by canvas-layout.ts › chooseLive.
+// run at once (one on a phone), chosen by canvas-layout.ts › chooseLive.
 // Everything is drawn at the size it shows: tiles are laid out in
 // screen pixels at each zoom and the world is only ever moved, never scaled,
 // so the browser never holds a picture of the whole row at desktop size —
@@ -24,7 +24,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { activateTile, apiBase, closeCanvas, openThread } from "./actions.js";
 import { recall, remember, type Tone } from "./canvas-cache.js";
 import { captureDoc } from "./capture.js";
-import { CANVAS_MAX_ZOOM, CANVAS_MAX_ZOOM_PHONE, chooseLive, clampZoom, fitWidth, holdLive, layoutCanvas, LEGIBLE, LEGIBLE_PHONE, onScreen, showing, TILE_WIDTH, VIEWPORT, visiblePart, type CanvasPage, type Tile } from "./canvas-layout.js";
+import { CANVAS_MAX_ZOOM, CANVAS_MAX_ZOOM_PHONE, chooseLive, clampZoom, fitWidth, holdLive, holdOnPhone, layoutCanvas, LEGIBLE, LEGIBLE_PHONE, onScreen, showing, TILE_WIDTH, VIEWPORT, visiblePart, type CanvasPage, type Tile } from "./canvas-layout.js";
 import { pageTitle, useIndex } from "./content.js";
 import type { Camera, Size } from "./device.js";
 import { freezeViewport, measurePage } from "./fullpage.js";
@@ -196,14 +196,16 @@ export function Canvas({ stage, bottom }: { stage: Stage; bottom: number }) {
     if (!f.thread) flyTo(toTile(t));
   }, [canvas.focus?.nonce]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  /** The page worked in, while it holds a frame: always on a desktop; on a phone, while it's the one looked at. */
+  const holding = !active ? null : coarse ? holdOnPhone(layout.tiles, cam, view, active.id, legible) : active.id;
   // Which tiles run live. At rest, those chooseLive picks; while the camera moves, those already
   // running that are still on screen: none starts, and none is let go of under the finger.
   useEffect(() => {
-    // On a phone the page worked in gives up its frame once it is off screen: two frames are all
-    // a phone's tab runs, and the pages being looked at need them (it loads again on the way back).
-    const holding = active && (!coarse || showing(active, cam, view)) ? active.id : null;
-    const chosen = chooseLive(layout.tiles, cam, view, { cap: coarse ? 2 : 4, warm: coarse ? 1 : 2, legible, active: holding, fresh: (id) => fresh.has(key(id.slice(id.indexOf(":") + 1))), previous: live });
-    const next = still ? chosen : holdLive(layout.tiles, cam, view, live, active?.id ?? null);
+    // A phone runs one page at a time (canvas-layout.ts › holdOnPhone): two full-length desktop
+    // pages beside the site itself is more memory than its tab is given. So there a page loads
+    // to be measured only when none is running: it never takes the frame from a page on screen.
+    const chosen = chooseLive(layout.tiles, cam, view, { cap: coarse ? 1 : 4, warm: coarse ? (live.length ? 0 : 1) : 2, legible, active: holding, fresh: (id) => fresh.has(key(id.slice(id.indexOf(":") + 1))), previous: live });
+    const next = still ? chosen : holdLive(layout.tiles, cam, view, live, holding);
     if (next.length !== live.length || next.some((id, i) => id !== live[i])) {
       setLive(next);
       setReady((r) => r.filter((id) => next.includes(id)));
@@ -494,7 +496,7 @@ export function Canvas({ stage, bottom }: { stage: Stage; bottom: number }) {
   /** A page on its way and on screen: the one tapped, or one big enough to read, still loading. */
   const waiting = (t: Tile) => {
     const isActive = active?.id === t.id;
-    const on = live.includes(t.id) ? !ready.includes(t.id) && (isActive || t.width * cam.z >= legible / 2) : isActive;
+    const on = live.includes(t.id) ? !ready.includes(t.id) && (isActive || t.width * cam.z >= legible / 2) : holding === t.id;
     return on && showing(t, cam, view);
   };
   const siteTone = (() => {
