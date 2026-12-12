@@ -96,7 +96,13 @@ jobs:
 
       - name: Publish
         working-directory: packages/outboard/.pack
-        run: npm publish --access public --tag "$TAG"
+        run: |
+          # A run started again after one package went out publishes only the other.
+          if npm view "@nocodesupplyco/outboard@$VERSION" version >/dev/null 2>&1; then
+            echo "::notice::@nocodesupplyco/outboard $VERSION is on npm already."
+          else
+            npm publish --access public --tag "$TAG"
+          fi
 
       # `npm create outboard`, under Outboard's own version.
       - name: Publish create-outboard
@@ -104,4 +110,8 @@ jobs:
         run: |
           npm version "$VERSION" --no-git-tag-version --allow-same-version
           npm pack --dry-run
-          npm publish --access public --tag "$TAG"
+          if npm view "create-outboard@$VERSION" version >/dev/null 2>&1; then
+            echo "::notice::create-outboard $VERSION is on npm already."
+          else
+            npm publish --access public --tag "$TAG"
+          fi

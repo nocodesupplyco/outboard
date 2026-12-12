@@ -1,6 +1,6 @@
 {
   "name": "@nocodesupplyco/outboard",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Outboard: feedback-first editing over the live site — threads pinned to elements, passkey sign-in, releases as branches, and an MCP endpoint for agents. Git is the backend.",
   "license": "MIT",
   "author": "No-Code Supply Co.",
