@@ -11,7 +11,8 @@ or a route; this file says so when one does.
   `OUTBOARD_ACCESS_TEAM_DOMAIN` and `OUTBOARD_ACCESS_AUD`. Outboard
   verifies the token Access signs and never trusts the plain email header.
   The person must still be in `users.json`; passkeys and sign-in links
-  keep working beside it.
+  keep working beside it. `OUTBOARD_ACCESS_LABEL` names the provider on
+  the button (`Google`: "Continue with Google").
 - New route `GET /outboard/sso` and option `sso`: the sign-in page's
   **Continue with single sign-on** button. It turns who `identity` names
   into Outboard's own session, so single sign-on also carries to the

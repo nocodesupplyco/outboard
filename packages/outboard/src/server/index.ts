@@ -119,8 +119,10 @@ export interface OutboardOptions {
    *  the one address the proxy has to stand in front of. There `identity`
    *  is asked, and the person it names gets a session of Outboard's own, which
    *  then works everywhere a proxy isn't: the site's pages, a release's
-   *  preview. Needs `identity`. A Worker's is `cloudflareOptions()`'s. */
-  sso?: boolean;
+   *  preview. Needs `identity`. A Worker's is `cloudflareOptions()`'s.
+   *  A string names the provider on the button: `"Google"` reads
+   *  "Continue with Google"; `true` reads "Continue with single sign-on". */
+  sso?: boolean | string;
   /** Default: OUTBOARD_SECRET, else generated into `<repoRoot>/.outboard/secret`. */
   secret?: string;
   /** The background auto-tagger. Default: the writer when it is set up, else none
@@ -1494,7 +1496,7 @@ export function createOutboard(options: OutboardOptions = {}): Outboard {
         error: error === "expired" || error === "unknown" || error === "sso" || error === "stranger" ? error : null,
         email: offersEmail(),
         // Only at the site's own address, where the proxy stands.
-        sso: !!options.sso && !!options.identity && !forwarded && (!siteUrl || originOf(siteUrl) === url.origin),
+        sso: !!options.sso && !!options.identity && !forwarded && (!siteUrl || originOf(siteUrl) === url.origin) ? options.sso : false,
       });
       return new Response(html, { status: 200, headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store", "X-Frame-Options": "DENY", ...SECURITY_HEADERS } });
     }

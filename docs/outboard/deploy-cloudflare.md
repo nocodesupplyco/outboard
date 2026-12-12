@@ -330,7 +330,8 @@ In `wrangler.jsonc`:
 ```jsonc
 "vars": {
   "OUTBOARD_ACCESS_TEAM_DOMAIN": "acme.cloudflareaccess.com",
-  "OUTBOARD_ACCESS_AUD": "4714c1358e65fe4b408ad6d432a5f878f08194bdb4752441fd56faefa9b2b6f2"
+  "OUTBOARD_ACCESS_AUD": "4714c1358e65fe4b408ad6d432a5f878f08194bdb4752441fd56faefa9b2b6f2",
+  "OUTBOARD_ACCESS_LABEL": "Google"
 }
 ```
 
@@ -339,7 +340,9 @@ In `wrangler.jsonc`:
 | `OUTBOARD_ACCESS_TEAM_DOMAIN` | Your Zero Trust team domain. The team name alone (`acme`) works too. Find it under **Zero Trust › Settings** (the team name and domain). |
 | `OUTBOARD_ACCESS_AUD` | The Access application's AUD tag, from step 2. It changes only if the application is deleted and made again. |
 
-Neither is a secret. Both must be set for single sign-on to be on. Set
+| `OUTBOARD_ACCESS_LABEL` | Optional. The provider's name on the button: `Google` makes it read **Continue with Google**. Unset, it reads **Continue with single sign-on**. Words only: Outboard ships no provider logos, which are trademarks and not openly licensed. |
+
+None is a secret. The first two must both be set for single sign-on to be on. Set
 `site.url` in `outboard.json` to the live address: the button shows only
 there. Deploy, open `/outboard` on the live site, and choose **Continue
 with single sign-on**.

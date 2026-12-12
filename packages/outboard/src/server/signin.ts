@@ -20,8 +20,9 @@ export interface SignInPageInput {
   /** A link that expired or no longer signs in; single sign-on that named
    *  nobody (`sso`) or someone who isn't one of the site's people (`stranger`). */
   error?: "expired" | "unknown" | "sso" | "stranger" | null;
-  /** Single sign-on is set up: its button, to `<base>/sso`. */
-  sso?: boolean;
+  /** Single sign-on is set up: its button, to `<base>/sso`. A string is
+   *  the provider's name, for the button's words. */
+  sso?: boolean | string;
   /** Outboard can't sign anyone in right now, and why. */
   problem?: string | null;
   /** Whether an emailed link is offered: a mailer is set up, or the request
@@ -351,8 +352,10 @@ export function signInPage(input: SignInPageInput): string {
             ? "Single sign-on couldn’t tell who you are. Try again, or sign in another way."
             : (input.problem ?? "");
   const ssoError = input.error === "sso" || input.error === "stranger";
+  // The provider's name is the site's own setting: one line of plain words.
+  const provider = typeof input.sso === "string" ? input.sso.replace(/\s+/g, " ").trim().slice(0, 40) : "";
   const sso = input.sso
-    ? `<a class="button" id="sso" href="${e(base)}/sso?next=${encodeURIComponent(input.next)}">Continue with single sign-on</a>
+    ? `<a class="button" id="sso" href="${e(base)}/sso?next=${encodeURIComponent(input.next)}">Continue with ${provider ? e(provider) : "single sign-on"}</a>
         <p class="error" id="sso-error" role="alert">${ssoError ? e(errorText) : ""}</p>
         <div class="or">or</div>`
     : "";

@@ -67,6 +67,8 @@ export interface OutboardEnv {
   OUTBOARD_ACCESS_TEAM_DOMAIN?: string;
   /** …and the Access application's AUD tag. Both set, it is on. */
   OUTBOARD_ACCESS_AUD?: string;
+  /** The provider's name on the sign-in button: `Google` reads "Continue with Google". */
+  OUTBOARD_ACCESS_LABEL?: string;
 }
 
 /** The part of `@cloudflare/puppeteer` Outboard drives. */
@@ -114,7 +116,7 @@ function remember(env: unknown, origin?: string, options: WorkerOptions = {}): v
 }
 
 /** A setting from the Worker's bindings, else its process environment. */
-function setting(name: "OUTBOARD_ACCESS_TEAM_DOMAIN" | "OUTBOARD_ACCESS_AUD"): string {
+function setting(name: "OUTBOARD_ACCESS_TEAM_DOMAIN" | "OUTBOARD_ACCESS_AUD" | "OUTBOARD_ACCESS_LABEL"): string {
   const bound = seen()?.env[name];
   const value = typeof bound === "string" ? bound : typeof process !== "undefined" ? process.env?.[name] : undefined;
   return (value ?? "").trim();
@@ -209,14 +211,15 @@ const workerObjects: NonNullable<OutboardOptions["objects"]> = (() => {
  *  Workflow, the site's own pages from its static assets, its cache for
  *  what never changes in the repository, and single sign-on — the
  *  `identity` handed to `withOutboard`, else Cloudflare Access when
- *  OUTBOARD_ACCESS_TEAM_DOMAIN and OUTBOARD_ACCESS_AUD are set. Empty
+ *  OUTBOARD_ACCESS_TEAM_DOMAIN and OUTBOARD_ACCESS_AUD are set, its
+ *  button named by OUTBOARD_ACCESS_LABEL. Empty
  *  anywhere else. */
 export function cloudflareOptions(): Pick<OutboardOptions, "agentDispatch" | "siteFetch" | "capturer" | "objects" | "identity" | "sso"> {
   if (!seen()) return {};
   const sso = !!(seen()?.identity ?? accessIdentity());
   return {
     // Asked per request: the Worker's options win over its environment.
-    ...(sso ? { sso: true, identity: (req: Request) => (seen()?.identity ?? accessIdentity())?.(req) ?? null } : {}),
+    ...(sso ? { sso: setting("OUTBOARD_ACCESS_LABEL") || true, identity: (req: Request) => (seen()?.identity ?? accessIdentity())?.(req) ?? null } : {}),
     objects: workerObjects,
     capturer: browserCapturer,
     agentDispatch: async (job) => {

@@ -675,6 +675,7 @@ deploy puts a shared store behind `PresenceBoard`.
   in front of. The person `identity` names gets a session and a 303 to
   `next`; anyone else a 303 to the sign-in page with `error=stranger`
   (not in users.json) or `error=sso` (nobody named). The `sso` option
+  (true, or the provider's name for the button's words; OUTBOARD_ACCESS_LABEL on a Worker)
   puts its button on the sign-in page, at the site's own address only.
 
 ### A site's own pages behind Outboard's sign-in

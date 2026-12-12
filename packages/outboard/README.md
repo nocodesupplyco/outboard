@@ -484,7 +484,7 @@ createOutboard({ identity: (req) => req.headers.get("x-auth-request-email") });
 ```
 
 With `sso: true` beside it, the sign-in page offers **Continue with single
-sign-on**, which opens `/outboard/sso`: the one address the proxy has to
+sign-on** (`sso: "Google"` reads **Continue with Google**), which opens `/outboard/sso`: the one address the proxy has to
 stand in front of. There the person `identity` names gets a session of
 Outboard's own, which then works where the proxy isn't: the site's pages,
 a release's preview.
@@ -498,7 +498,8 @@ say, as its sign-in method), then set two variables:
 ```jsonc
 "vars": {
   "OUTBOARD_ACCESS_TEAM_DOMAIN": "acme.cloudflareaccess.com",
-  "OUTBOARD_ACCESS_AUD": "<the application's AUD tag>"
+  "OUTBOARD_ACCESS_AUD": "<the application's AUD tag>",
+  "OUTBOARD_ACCESS_LABEL": "Google" // optional: "Continue with Google"
 }
 ```
 
@@ -636,7 +637,7 @@ Most of it is edited in Settings. The file is optional: defaults apply.
 | `OUTBOARD_ROOT` | Outboard's folder, relative to the working directory (default `<repo>/outboard`). |
 | `OUTBOARD_CORPUS_ROOT` | The structured content folder (default `<repo>/outboard/content` when it holds a `corpus.config.json`). On the GitHub store, its path in the repository. |
 | `RESEND_API_KEY` + `OUTBOARD_MAIL_FROM` | Optional: email sign-in links through Resend. |
-| `OUTBOARD_ACCESS_TEAM_DOMAIN` + `OUTBOARD_ACCESS_AUD` | Optional, on a Cloudflare Worker: single sign-on through Cloudflare Access (see [Signing in](#single-sign-on-with-cloudflare-access)). |
+| `OUTBOARD_ACCESS_TEAM_DOMAIN` + `OUTBOARD_ACCESS_AUD` | Optional, on a Cloudflare Worker: single sign-on through Cloudflare Access (see [Signing in](#single-sign-on-with-cloudflare-access)). `OUTBOARD_ACCESS_LABEL` names the provider on its button (`Google`). |
 | `ANTHROPIC_API_KEY` | Optional: the built-in agent, auto-tagging, QA's proofreading and suggested rewrites. Needs `@anthropic-ai/sdk` installed. |
 | `OUTBOARD_WRITER` | The model those use (default `claude-sonnet-5-5`). An agent's `"model"` overrides it for that agent. |
 | `SLACK_BOT_TOKEN` + `SLACK_SIGNING_SECRET` | Optional: the site's Slack app (see [From Slack](#from-slack)). |

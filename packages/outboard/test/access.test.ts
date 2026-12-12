@@ -170,6 +170,15 @@ describe("Access on a Worker", () => {
     expect(await options.identity!(asked(undefined, { "cf-access-authenticated-user-email": "ana@example.com" }))).toBeNull();
   });
 
+  it("names the provider on the button when the environment does", async () => {
+    await withOutboard(site, () => none).fetch(new Request("https://acme.com/"), { OUTBOARD_ACCESS_TEAM_DOMAIN: "acme", OUTBOARD_ACCESS_AUD: AUD, OUTBOARD_ACCESS_LABEL: " Google " }, {});
+    expect(cloudflareOptions().sso).toBe("Google");
+    // A label alone turns nothing on.
+    delete (globalThis as Record<symbol, unknown>)[KEY];
+    await withOutboard(site, () => none).fetch(new Request("https://acme.com/"), { OUTBOARD_ACCESS_LABEL: "Google" }, {});
+    expect(cloudflareOptions().sso).toBeUndefined();
+  });
+
   it("lets the Worker's own identity win over the environment", async () => {
     globalThis.fetch = certs(() => [key]).fetcher;
     const own = (req: Request) => req.headers.get("x-own-sso");
@@ -236,6 +245,9 @@ describe("/outboard/sso", () => {
     expect(on).toContain('href="/outboard/sso?next=%2Fpricing"');
     expect(on).toContain("Continue with single sign-on");
     expect(on).toContain('id="passkey"');
+    const named = await page({ ...sso, sso: "Google" });
+    expect(named).toContain(">Continue with Google</a>");
+    expect(await page({ ...sso, sso: "<b>Okta</b>" })).toContain(">Continue with &lt;b&gt;Okta&lt;/b&gt;</a>");
     expect(await page({})).not.toContain("/outboard/sso");
     expect(await page({ identity: sso.identity })).not.toContain("/outboard/sso");
   });
