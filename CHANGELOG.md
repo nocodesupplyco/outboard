@@ -4,6 +4,14 @@ What changed in `@nocodesupplyco/outboard`, newest first. While Outboard
 is 0.x, a minor version (0.1 to 0.2) may change a file format, an option
 or a route; this file says so when one does.
 
+## Unreleased
+
+- Fixed: a publish's progress sat at "Waiting for the site to start
+  building… 32%" for the whole build when the GitHub token can't read the
+  host's checks (a fine-grained token can't). It now moves on to "Building
+  the live site", timed against the last publish, until the live site
+  serves the change.
+
 ## 0.1.1 (2026-12-12)
 
 The first release published by this repository's own workflow, through

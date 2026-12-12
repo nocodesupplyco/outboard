@@ -26,6 +26,8 @@ export interface Publishing {
   hosted: boolean;
   /** The live branch's commit the build is of, once merged. */
   commit?: string;
+  /** When the changes reached the live branch (ms): what its build starts from. */
+  merged?: number;
   /** When the host started the build (ms), and how long the last one took. */
   startedAt?: number;
   typicalMs?: number;
@@ -38,7 +40,30 @@ const ASK_EVERY = 3000;
 const GIVE_UP = 15 * 60_000;
 /** A build with nothing to measure against: about a minute (the measure of a Workers Build). */
 const TYPICAL = 60_000;
+/** A host that says nothing of its builds (a token that can't read its
+ *  checks): after this long waiting, the build the merge set off is taken
+ *  as under way, so the bar keeps moving until the live site serves it. */
+const UNREPORTED = 9000;
 const KEY = "outboard-publishing";
+/** How long this site's last publish took to go live, kept by the browser:
+ *  what the next is measured against when the host gives no measure. */
+const TOOK_KEY = "outboard-publish-took";
+
+function lastTook(): number | undefined {
+  try {
+    const ms = Number(localStorage.getItem(TOOK_KEY));
+    return ms >= 5000 && ms <= GIVE_UP ? ms : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/** A publish still waiting on a host that reports no build: the build it
+ *  is taken to be in, from the merge and against the last publish. */
+export function unreportedBuild(p: Publishing, now: number, took: number | undefined = lastTook()): Pick<Publishing, "startedAt" | "typicalMs"> | null {
+  if (p.phase !== "waiting" || now - p.since < UNREPORTED) return null;
+  return { startedAt: p.merged ?? p.since, ...(took ? { typicalMs: took } : {}) };
+}
 
 const LABEL: Record<PublishPhase, string> = {
   check: "Checking the content",
@@ -115,7 +140,7 @@ export async function publishRelease(slug: string, name: string): Promise<void> 
   await refreshSession().catch(() => undefined);
   void poll();
   if (!session?.hosted || !commit) return done(name, false);
-  to("waiting", { commit });
+  to("waiting", { commit, merged: Date.now() });
   void follow(Date.now());
 }
 
@@ -145,7 +170,7 @@ async function follow(began: number): Promise<void> {
       // Signed out, or the commit unknown: nothing more to follow.
       if (e instanceof ApiError && e.status >= 400 && e.status < 500) return done(p.name, false);
     }
-    if (answer?.state === "live") return done(p.name, true);
+    if (answer?.state === "live") return done(p.name, true, p.merged);
     if (answer?.state === "failed") {
       set(null);
       store.set({ notice: `“${p.name}” published, but the live site’s build failed, so it still shows the version before. The host’s build log says why.` });
@@ -155,6 +180,9 @@ async function follow(began: number): Promise<void> {
       const startedAt = answer.startedAt ? Date.parse(answer.startedAt) : undefined;
       to("building", { ...(startedAt ? { startedAt } : {}), ...(answer.typicalMs ? { typicalMs: answer.typicalMs } : {}) });
     }
+    // No word of a build, and the live site will say when it serves it: building.
+    const assumed = answer?.state === "waiting" ? unreportedBuild(p, Date.now()) : null;
+    if (assumed) to("building", assumed);
     // Built, the live site not serving it yet: the last step.
     if (answer?.state === "built") to("going-live");
     if (Date.now() - began > GIVE_UP) {
@@ -166,8 +194,15 @@ async function follow(began: number): Promise<void> {
   }
 }
 
-function done(name: string, built: boolean): void {
+function done(name: string, built: boolean, merged?: number): void {
   set(null);
+  if (built && merged) {
+    try {
+      localStorage.setItem(TOOK_KEY, String(Date.now() - merged));
+    } catch {
+      /* storage refused: the next is measured against a minute */
+    }
+  }
   flash(built ? `Published “${name}”. It’s live.` : `Published “${name}”`);
   announce(`${name} is published.`);
   // On the live site itself: its page reloads into the new build.
