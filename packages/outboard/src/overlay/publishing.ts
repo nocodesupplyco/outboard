@@ -9,7 +9,7 @@
 
 import type { PublishedBuild, PublishStep } from "../server/types.js";
 import { ApiError } from "./api.js";
-import { announce, awaitBuild, flash, getApi, poll, refreshSession } from "./actions.js";
+import { announce, awaitBuild, flash, followPublished, getApi, poll, refreshSession } from "./actions.js";
 import { GENERAL_NAME } from "./format.js";
 import { store } from "./store.js";
 
@@ -206,5 +206,8 @@ function done(name: string, built: boolean, merged?: number): void {
   flash(built ? `Published “${name}”. It’s live.` : `Published “${name}”`);
   announce(`${name} is published.`);
   // On the live site itself: its page reloads into the new build.
-  if (built) awaitBuild();
+  if (built) {
+    awaitBuild();
+    void followPublished();
+  }
 }

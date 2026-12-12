@@ -11,6 +11,8 @@ or a route; this file says so when one does.
   host's checks (a fine-grained token can't). It now moves on to "Building
   the live site", timed against the last publish, until the live site
   serves the change.
+- A publish made from a draft's preview takes you back to the live site as
+  soon as it is live, without waiting for the next look.
 
 ## 0.1.1 (2026-12-12)
 
