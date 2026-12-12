@@ -115,6 +115,12 @@ export interface OutboardOptions {
    *  or null; Outboard's own session is asked first. Trust only what your proxy
    *  sets and strips from what a browser sends. */
   identity?: (req: Request) => Promise<string | null> | string | null;
+  /** Offer single sign-on on the sign-in page: a button to `<base>/sso`,
+   *  the one address the proxy has to stand in front of. There `identity`
+   *  is asked, and the person it names gets a session of Outboard's own, which
+   *  then works everywhere a proxy isn't: the site's pages, a release's
+   *  preview. Needs `identity`. A Worker's is `cloudflareOptions()`'s. */
+  sso?: boolean;
   /** Default: OUTBOARD_SECRET, else generated into `<repoRoot>/.outboard/secret`. */
   secret?: string;
   /** The background auto-tagger. Default: the writer when it is set up, else none
@@ -1485,8 +1491,10 @@ export function createOutboard(options: OutboardOptions = {}): Outboard {
         theme: settings.config.theme,
         next,
         signedInAs: user?.name ?? null,
-        error: error === "expired" || error === "unknown" ? error : null,
+        error: error === "expired" || error === "unknown" || error === "sso" || error === "stranger" ? error : null,
         email: offersEmail(),
+        // Only at the site's own address, where the proxy stands.
+        sso: !!options.sso && !!options.identity && !forwarded && (!siteUrl || originOf(siteUrl) === url.origin),
       });
       return new Response(html, { status: 200, headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store", "X-Frame-Options": "DENY", ...SECURITY_HEADERS } });
     }
@@ -1500,6 +1508,20 @@ export function createOutboard(options: OutboardOptions = {}): Outboard {
       const pass = await r.signer.verify(parseCookies(req.headers.get("cookie"))[PASS_COOKIE], "pass");
       const ok = (pass && pass.aud === at) || (await sessionUser(req, r, settings));
       return new Response(null, { status: ok ? 204 : 401, headers: { "Cache-Control": "no-store", ...SECURITY_HEADERS } });
+    }
+
+    // Single sign-on: the address a proxy (Cloudflare Access) stands in
+    // front of. Whoever `identity` says this is, when they are one of the
+    // site's people, gets a session of Outboard's own and goes on; anyone else
+    // goes back to the sign-in page, which says why.
+    if (sub === "/sso" && method === "GET" && options.identity) {
+      const next = safeNext(url.searchParams.get("next"));
+      const email = await options.identity(req);
+      const person = typeof email === "string" ? settings.users.find((u) => u.email === email.trim().toLowerCase()) : undefined;
+      if (!person) return new Response(null, { status: 303, headers: { Location: `${basePath || "/"}?error=${typeof email === "string" ? "stranger" : "sso"}&next=${encodeURIComponent(next)}`, "Cache-Control": "no-store" } });
+      const headers = new Headers({ Location: next, "Cache-Control": "no-store" });
+      await startSession(req, r, person, headers);
+      return new Response(null, { status: 303, headers });
     }
 
     if (sub === "/auth/callback" && method === "GET") {

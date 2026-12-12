@@ -32,10 +32,18 @@
 //
 //   import puppeteer from "@cloudflare/puppeteer";
 //   export default withOutboard(astro, outboard, { browser: puppeteer });
+//
+// Single sign-on: with OUTBOARD_ACCESS_TEAM_DOMAIN and OUTBOARD_ACCESS_AUD
+// set, someone Cloudflare Access let through `/outboard/sso` is signed in
+// as the person in users.json with their email (`./access.ts`). A provider
+// of your own goes in the options: `{ identity: (request) => email | null }`.
 
 import { assetVersion, CHUNK, outboardFile, IMMUTABLE } from "../server/assets.js";
 import { CaptureUnavailable, clamp, inspectScript, pageUrl, runScript, type Capturer, type ColorScheme, type Inspection } from "../server/capture.js";
 import type { Outboard, OutboardOptions } from "../server/index.js";
+import { cloudflareAccess } from "./access.js";
+
+export { cloudflareAccess, type CloudflareAccessOptions } from "./access.js";
 
 interface Fetcher {
   fetch(input: Request | string | URL, init?: RequestInit): Promise<Response>;
@@ -55,6 +63,10 @@ export interface OutboardEnv {
   OUTBOARD_AGENT_WORKFLOW?: Workflow;
   /** Browser Rendering, for the agent's screenshots. */
   OUTBOARD_BROWSER?: unknown;
+  /** Single sign-on with Cloudflare Access: the Zero Trust team's domain… */
+  OUTBOARD_ACCESS_TEAM_DOMAIN?: string;
+  /** …and the Access application's AUD tag. Both set, it is on. */
+  OUTBOARD_ACCESS_AUD?: string;
 }
 
 /** The part of `@cloudflare/puppeteer` Outboard drives. */
@@ -77,21 +89,47 @@ export interface BrowserDriver {
 export interface WorkerOptions {
   /** The Browser Rendering driver (`@cloudflare/puppeteer`), for screenshots. */
   browser?: BrowserDriver;
+  /** Single sign-on from a provider of your own: who a request is, as
+   *  `createOutboard`'s `identity`. It wins over Cloudflare Access set up
+   *  from the environment. */
+  identity?: Identity;
 }
+
+type Identity = NonNullable<OutboardOptions["identity"]>;
 
 interface Seen {
   env: OutboardEnv;
   /** This Worker's own origin, from the last request it answered. */
   origin: string | null;
   browser?: BrowserDriver;
+  identity?: Identity;
 }
 
 const KEY = Symbol.for("outboard.cloudflare");
 const seen = (): Seen | undefined => (globalThis as Record<symbol, Seen | undefined>)[KEY];
 
-function remember(env: unknown, origin?: string, browser?: BrowserDriver): void {
+function remember(env: unknown, origin?: string, options: WorkerOptions = {}): void {
   const now = seen();
-  (globalThis as Record<symbol, Seen>)[KEY] = { env: (env ?? {}) as OutboardEnv, origin: origin ?? now?.origin ?? null, ...(browser ? { browser } : {}) };
+  (globalThis as Record<symbol, Seen>)[KEY] = { env: (env ?? {}) as OutboardEnv, origin: origin ?? now?.origin ?? null, ...(options.browser ? { browser: options.browser } : {}), ...(options.identity ? { identity: options.identity } : {}) };
+}
+
+/** A setting from the Worker's bindings, else its process environment. */
+function setting(name: "OUTBOARD_ACCESS_TEAM_DOMAIN" | "OUTBOARD_ACCESS_AUD"): string {
+  const bound = seen()?.env[name];
+  const value = typeof bound === "string" ? bound : typeof process !== "undefined" ? process.env?.[name] : undefined;
+  return (value ?? "").trim();
+}
+
+/** Cloudflare Access as the environment sets it up, one verifier (and its
+ *  keys) for as long as the two settings stay the same. */
+let access: { key: string; identity: Identity } | null = null;
+function accessIdentity(): Identity | null {
+  const teamDomain = setting("OUTBOARD_ACCESS_TEAM_DOMAIN");
+  const aud = setting("OUTBOARD_ACCESS_AUD");
+  if (!teamDomain || !aud) return null;
+  const key = `${teamDomain} ${aud}`;
+  if (access?.key !== key) access = { key, identity: cloudflareAccess({ teamDomain, aud }) };
+  return access.identity;
 }
 
 type DriverPage = Awaited<ReturnType<Awaited<ReturnType<BrowserDriver["launch"]>>["newPage"]>>;
@@ -168,11 +206,17 @@ const workerObjects: NonNullable<OutboardOptions["objects"]> = (() => {
 })();
 
 /** The options a Worker's bindings give Outboard: the agent's runs to its
- *  Workflow, the site's own pages from its static assets, and its cache for
- *  what never changes in the repository. Empty anywhere else. */
-export function cloudflareOptions(): Pick<OutboardOptions, "agentDispatch" | "siteFetch" | "capturer" | "objects"> {
+ *  Workflow, the site's own pages from its static assets, its cache for
+ *  what never changes in the repository, and single sign-on — the
+ *  `identity` handed to `withOutboard`, else Cloudflare Access when
+ *  OUTBOARD_ACCESS_TEAM_DOMAIN and OUTBOARD_ACCESS_AUD are set. Empty
+ *  anywhere else. */
+export function cloudflareOptions(): Pick<OutboardOptions, "agentDispatch" | "siteFetch" | "capturer" | "objects" | "identity" | "sso"> {
   if (!seen()) return {};
+  const sso = !!(seen()?.identity ?? accessIdentity());
   return {
+    // Asked per request: the Worker's options win over its environment.
+    ...(sso ? { sso: true, identity: (req: Request) => (seen()?.identity ?? accessIdentity())?.(req) ?? null } : {}),
     objects: workerObjects,
     capturer: browserCapturer,
     agentDispatch: async (job) => {
@@ -214,7 +258,7 @@ export function withOutboard<H extends { fetch(request: Request, env: never, ctx
     ...handler,
     async fetch(request: Request, env: unknown, ctx: unknown) {
       const url = new URL(request.url);
-      remember(env, url.origin, options.browser);
+      remember(env, url.origin, options);
       const instance = outboard();
       const base = instance.basePath;
       if (base && (url.pathname === base || url.pathname.startsWith(`${base}/`) || url.pathname.startsWith("/.well-known/oauth-"))) {
@@ -243,7 +287,7 @@ export function withOutboard<H extends { fetch(request: Request, env: never, ctx
     // the queue lets it go, and Cloudflare refuses a deploy with no handler:
     // a message still on it starts its run as a Workflow instance.
     async queue(batch: { messages: readonly { body: unknown; ack(): void; retry(): void }[] }, env: unknown) {
-      remember(env, undefined, options.browser);
+      remember(env, undefined, options);
       const workflow = (env as OutboardEnv | undefined)?.OUTBOARD_AGENT_WORKFLOW;
       for (const message of batch.messages) {
         const job = message.body as AgentJob | null;
@@ -255,7 +299,7 @@ export function withOutboard<H extends { fetch(request: Request, env: never, ctx
       }
     },
     async scheduled(controller: unknown, env: unknown, ctx: Context) {
-      remember(env, undefined, options.browser);
+      remember(env, undefined, options);
       const own = (handler as { scheduled?: (c: unknown, e: unknown, x: unknown) => unknown }).scheduled;
       const waitUntil = ctx.waitUntil.bind(ctx);
       const ticked = outboard().tick({ waitUntil }).catch((error) => console.error("[outboard] scheduled tasks:", error));
@@ -290,7 +334,7 @@ export async function workAgentJob(env: unknown, job: Readonly<AgentJob>): Promi
   const registered = (globalThis as Record<symbol, Registered | undefined>)[REGISTERED];
   if (!registered) throw new Error("OutboardAgent runs on the Worker withOutboard made: export it from the same module.");
   if (typeof job.thread !== "string" && !job.slack) return;
-  remember(env, undefined, registered.options.browser);
+  remember(env, undefined, registered.options);
   if (job.slack) return registered.outboard().slack(job.slack, typeof job.origin === "string" ? job.origin : undefined);
   if (typeof job.thread !== "string") return;
   await registered.outboard().work(job.thread, typeof job.origin === "string" ? job.origin : undefined, typeof job.sent === "number" ? job.sent : undefined, typeof job.picture === "string" ? job.picture : undefined);

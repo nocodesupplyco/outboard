@@ -17,7 +17,11 @@ export interface SignInPageInput {
   next: string;
   /** Signed in already: their name. */
   signedInAs?: string | null;
-  error?: "expired" | "unknown" | null;
+  /** A link that expired or no longer signs in; single sign-on that named
+   *  nobody (`sso`) or someone who isn't one of the site's people (`stranger`). */
+  error?: "expired" | "unknown" | "sso" | "stranger" | null;
+  /** Single sign-on is set up: its button, to `<base>/sso`. */
+  sso?: boolean;
   /** Outboard can't sign anyone in right now, and why. */
   problem?: string | null;
   /** Whether an emailed link is offered: a mailer is set up, or the request
@@ -336,13 +340,28 @@ export function signInPage(input: SignInPageInput): string {
       : `<div class="logo"><picture><source srcset="${e(input.logo.dark)}" media="(prefers-color-scheme: dark)"><img src="${e(input.logo.light)}" alt="${e(input.siteName)}"></picture></div>`;
   const email = input.email !== false;
   const again = email ? "Enter your email for a new one." : "Ask an admin for a new one.";
-  const errorText = input.error === "expired" ? `That sign-in link has expired. ${again}` : input.error === "unknown" ? `That sign-in link is no longer valid. ${again}` : (input.problem ?? "");
+  const errorText =
+    input.error === "expired"
+      ? `That sign-in link has expired. ${again}`
+      : input.error === "unknown"
+        ? `That sign-in link is no longer valid. ${again}`
+        : input.error === "stranger"
+          ? `Single sign-on worked, but your email isn’t one of ${input.siteName}’s people yet. Ask an admin to add you.`
+          : input.error === "sso"
+            ? "Single sign-on couldn’t tell who you are. Try again, or sign in another way."
+            : (input.problem ?? "");
+  const ssoError = input.error === "sso" || input.error === "stranger";
+  const sso = input.sso
+    ? `<a class="button" id="sso" href="${e(base)}/sso?next=${encodeURIComponent(input.next)}">Continue with single sign-on</a>
+        <p class="error" id="sso-error" role="alert">${ssoError ? e(errorText) : ""}</p>
+        <div class="or">or</div>`
+    : "";
   const emailForm = `<div class="or" id="or" hidden>or</div>
         <form id="form" novalidate>
         <label for="email">Email</label>
         <input id="email" name="email" type="email" autocomplete="email" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="send" inputmode="email" placeholder="name@example.com" aria-describedby="email-error" required>
-        <p class="error" id="email-error" role="alert">${e(errorText)}</p>
-        <button type="submit" id="submit">Email me a sign-in link</button>
+        <p class="error" id="email-error" role="alert">${sso && ssoError ? "" : e(errorText)}</p>
+        <button type="submit" id="submit"${input.sso ? ' class="secondary"' : ""}>Email me a sign-in link</button>
       </form>`;
   const body = input.consent
     ? `<h1>Connect ${e(input.consent.app)}</h1>
@@ -375,8 +394,9 @@ export function signInPage(input: SignInPageInput): string {
     : `<section id="start">
         <h1>${heading}</h1>
         <p>${going ? `${going} is for ${e(input.siteName)}’s team. Sign in to see it — no password.` : `Comment on ${e(input.siteName)} and work with your team — no password.`}</p>
-        <button type="button" id="passkey" hidden>Sign in with a passkey</button>
-        <p class="error" id="passkey-error" role="alert">${email ? "" : e(errorText)}</p>
+        ${sso}
+        <button type="button" id="passkey"${sso ? ' class="secondary"' : ""} hidden>Sign in with a passkey</button>
+        <p class="error" id="passkey-error" role="alert">${email || (sso && ssoError) ? "" : e(errorText)}</p>
         ${email ? emailForm : `<p class="help">New here, or on a new device? Ask an admin for a sign-in link.</p>`}
       </section>
       <section id="sent" hidden aria-live="polite">
