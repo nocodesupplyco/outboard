@@ -32,43 +32,53 @@
   "exports": {
     ".": {
       "types": "./dist/server/index.d.ts",
-      "import": "./dist/server/index.js"
+      "import": "./dist/server/index.js",
+      "default": "./dist/server/index.js"
     },
     "./server": {
       "types": "./dist/server/index.d.ts",
-      "import": "./dist/server/index.js"
+      "import": "./dist/server/index.js",
+      "default": "./dist/server/index.js"
     },
     "./mods": {
       "types": "./dist/mods/index.d.ts",
-      "import": "./dist/mods/index.js"
+      "import": "./dist/mods/index.js",
+      "default": "./dist/mods/index.js"
     },
     "./astro": {
       "types": "./dist/astro/index.d.ts",
-      "import": "./dist/astro/index.js"
+      "import": "./dist/astro/index.js",
+      "default": "./dist/astro/index.js"
     },
     "./node": {
       "types": "./dist/node/index.d.ts",
-      "import": "./dist/node/index.js"
+      "import": "./dist/node/index.js",
+      "default": "./dist/node/index.js"
     },
     "./next": {
       "types": "./dist/next/index.d.ts",
-      "import": "./dist/next/index.js"
+      "import": "./dist/next/index.js",
+      "default": "./dist/next/index.js"
     },
     "./next/gate": {
       "types": "./dist/next/gate.d.ts",
-      "import": "./dist/next/gate.js"
+      "import": "./dist/next/gate.js",
+      "default": "./dist/next/gate.js"
     },
     "./cloudflare": {
       "types": "./dist/cloudflare/index.d.ts",
-      "import": "./dist/cloudflare/index.js"
+      "import": "./dist/cloudflare/index.js",
+      "default": "./dist/cloudflare/index.js"
     },
     "./cloudflare/agent": {
       "types": "./dist/cloudflare/agent.d.ts",
-      "import": "./dist/cloudflare/agent.js"
+      "import": "./dist/cloudflare/agent.js",
+      "default": "./dist/cloudflare/agent.js"
     },
     "./astro/instance": {
       "types": "./dist/astro/instance.d.ts",
-      "import": "./dist/astro/instance.js"
+      "import": "./dist/astro/instance.js",
+      "default": "./dist/astro/instance.js"
     },
     "./loader.js": "./dist/loader.js",
     "./overlay.js": "./dist/overlay.js",

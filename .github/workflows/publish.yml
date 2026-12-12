@@ -1,16 +1,18 @@
 name: Publish
 
-# Publishes @nocodesupplyco/outboard to npm when a version tag is pushed.
+# Publishes @nocodesupplyco/outboard and create-outboard to npm when a
+# version tag is pushed.
 #
 # No token is stored: npm trusts this workflow by name (trusted publishing,
-# OIDC). On npmjs.com, the package's Settings › Trusted publisher names this
+# OIDC). On npmjs.com, each package's Settings › Trusted publisher names this
 # repository and this file, `publish.yml`, with "npm publish" allowed. Because
-# the repository and the package are public, npm attaches provenance itself.
+# the repository and the packages are public, npm attaches provenance itself.
 #
 # A release is: set the version in packages/outboard/package.json and
 # packages/outboard/src/server/version.ts, merge to main, then push the tag
 # `v<version>`. A version with a hyphen (0.2.0-beta.1) goes out under the
-# `next` dist-tag; any other becomes `latest`.
+# `next` dist-tag; any other becomes `latest`. create-outboard has no version
+# of its own to set: it goes out with the same number, given to it here.
 
 on:
   push:
@@ -81,7 +83,7 @@ jobs:
           '
           npm pack --dry-run
 
-      - name: Publish
+      - name: The dist-tag
         working-directory: packages/outboard/.pack
         run: |
           version=$(node -p "require('./package.json').version")
@@ -89,4 +91,17 @@ jobs:
             *-*) tag=next ;;
             *) tag=latest ;;
           esac
-          npm publish --access public --tag "$tag"
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+          echo "TAG=$tag" >> "$GITHUB_ENV"
+
+      - name: Publish
+        working-directory: packages/outboard/.pack
+        run: npm publish --access public --tag "$TAG"
+
+      # `npm create outboard`, under Outboard's own version.
+      - name: Publish create-outboard
+        working-directory: packages/create-outboard
+        run: |
+          npm version "$VERSION" --no-git-tag-version --allow-same-version
+          npm pack --dry-run
+          npm publish --access public --tag "$TAG"

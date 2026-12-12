@@ -4,6 +4,14 @@ What changed in `@nocodesupplyco/outboard`, newest first. While Outboard
 is 0.x, a minor version (0.1 to 0.2) may change a file format, an option
 or a route; this file says so when one does.
 
+## Unreleased
+
+- `npm create outboard` sets Outboard up in one step: it finds the kind of
+  site (Astro, Next.js, plain HTML or anything else), asks for your email,
+  installs the package, runs `init` and adds Outboard to the site's config.
+- Fixed: a Next.js site whose config is `next.config.ts` could not load
+  `@nocodesupplyco/outboard/next`.
+
 ## 0.1.0 (2026-12-10, unreleased until tagged)
 
 The first public release.

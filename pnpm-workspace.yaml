@@ -1,5 +1,6 @@
 packages:
   - "packages/models"
   - "packages/outboard"
+  - "packages/create-outboard"
   - "packages/data/*"
   - "examples/*"
