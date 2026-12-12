@@ -4,7 +4,7 @@ What changed in `@nocodesupplyco/outboard`, newest first. While Outboard
 is 0.x, a minor version (0.1 to 0.2) may change a file format, an option
 or a route; this file says so when one does.
 
-## Unreleased
+## 0.1.3 (2026-12-12)
 
 - Fixed: on a phone, adding a second page to the canvas could crash the
   tab. The canvas ran two full-length desktop pages at once there, each
