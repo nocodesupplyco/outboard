@@ -173,7 +173,11 @@ b, strong { font-weight: var(--wt); }
 .hint { font-size: var(--ts); font-weight: var(--wts); line-height: var(--lhs); color: var(--faint); }
 .empty { padding: calc(var(--u) * 6) calc(var(--ui) * 5); color: var(--muted); display: grid; gap: calc(var(--u) * 3); justify-items: start; }
 .empty p { max-width: 36ch; }
-.dot { width: 8px; height: 8px; border-radius: 50%; background: var(--rel); flex: none; display: inline-block; }
+/* The release's markers. The release you are in carries Outboard's mark, 9px tall with its cutout enlarged to read;
+   every other marker (the release menu, Move to, past releases, a note) is the mark's outer shape alone, a touch under the 8px a dot was. */
+.dot, .menu__dot { height: 7px; aspect-ratio: 101 / 82; flex: none; -webkit-mask: var(--mark-shape) center / 100% 100% no-repeat; mask: var(--mark-shape) center / 100% 100% no-repeat; }
+.dock__rel > .dot { height: 9px; -webkit-mask-image: var(--mark); mask-image: var(--mark); }
+.dot { background: var(--rel); display: inline-block; }
 
 /* ------------------------------------------------------------ the dock */
 /* One shell, in the release's colour, around the release row, an open panel and the pill. */
@@ -370,8 +374,7 @@ b, strong { font-weight: var(--wt); }
 .menu__item:focus-visible { box-shadow: inset 0 0 0 2px var(--accent); }
 .menu__item.is-destructive { color: var(--danger); }
 .menu__item.is-disabled { color: var(--faint); opacity: 0.7; }
-.menu__dot { width: 8px; height: 8px; border-radius: 50%; flex: none; }
-.menu__item.is-multi .menu__dot { margin-top: calc(var(--lh) / 2 - 4px); }
+.menu__item.is-multi .menu__dot { margin-top: calc(var(--lh) / 2 - 3.5px); }
 .menu__text { flex: 1; min-width: 0; display: grid; text-align: left; }
 .menu__text > span { overflow: hidden; text-overflow: ellipsis; }
 .menu__sub { font: 400 var(--tm)/var(--lhm) var(--font-mono); letter-spacing: 0.04em; text-transform: uppercase; color: var(--faint); }
@@ -944,7 +947,7 @@ b, strong { font-weight: var(--wt); }
 /* On a phone the sheet sits on the keyboard: the details open above it. */
 .composer--float .composer__info { top: auto; bottom: calc(100% + 6px); right: 0; width: min(300px, 100%); animation-name: pop-up; }
 .composer__info-lead { display: flex; align-items: flex-start; gap: calc(var(--u) * 1.5); font-size: var(--ts); font-weight: var(--wts); line-height: var(--lhs); color: var(--muted); }
-.composer__info-lead .dot { flex: none; width: 6px; height: 6px; margin-top: calc(var(--lhs) / 2 - 3px); }
+.composer__info-lead .dot { height: 5px; margin-top: calc(var(--lhs) / 2 - 2.5px); }
 .composer__info-lead b { color: var(--ink); font-weight: var(--wt); }
 /* The field lines up with the title's left edge and the ✕'s right, and sits as far from the foot as from the sides. Its
    ring is drawn 1px outside it, and the ✕'s stroke sits a little inside its glyph's box. */
