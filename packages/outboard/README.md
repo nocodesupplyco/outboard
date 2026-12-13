@@ -508,8 +508,8 @@ Outboard finds each preview from what the host reports to GitHub, or from
 reads the host's variable (see `OUTBOARD_DEPLOY_BRANCH` below).
 
 Vercel and Netlify can put previews on your own domain themselves. On
-Cloudflare Workers, a wildcard DNS record, one route and
-`OUTBOARD_RELEASE_URL` do it: the live Worker passes a release's address
+Cloudflare Workers, a wildcard DNS record, a small router Worker and
+`OUTBOARD_RELEASE_URL` do it: the site's Worker passes a release's address
 on to its build. The steps are in
 [Deploying on Cloudflare Workers](../../docs/outboard/deploy-cloudflare.md#releases-on-your-own-domain).
 
@@ -617,7 +617,7 @@ Most of it is edited in Settings. The file is optional: defaults apply.
 | `OUTBOARD_DEPLOY_COMMIT` | The commit this deployment serves, answered at `GET /outboard/api/build`. Default: the host's `WORKERS_CI_COMMIT_SHA`, `VERCEL_GIT_COMMIT_SHA` or `CF_PAGES_COMMIT_SHA`. |
 | `OUTBOARD_URL` | The live Outboard every deployment of the site uses: the live site's address, set on every deployment. A deployment at another address (a release's preview) forwards `/outboard` there. Unset, every deployment is its own Outboard. |
 | `OUTBOARD_PREVIEW_URL` | For a host that names a branch's build by address and does not report it to GitHub as a deployment (Cloudflare's Workers Builds): `https://{branch}-<worker>.<subdomain>.workers.dev`. It must be https with `{branch}` in the host; `{branch}` stands for the branch as a DNS label (`previewAlias(branch)` from `@nocodesupplyco/outboard/server`). |
-| `OUTBOARD_RELEASE_URL` | Cloudflare Workers only, with `OUTBOARD_PREVIEW_URL`: where people open a release on the site's own domain, `https://{branch}.example.com`. The live Worker passes that address on to the release's build. Needs a proxied wildcard DNS record and the route `*.example.com/*`. |
+| `OUTBOARD_RELEASE_URL` | Cloudflare Workers only, with `OUTBOARD_PREVIEW_URL`: where people open a release on the site's own domain, `https://{branch}.example.com`. Needs a proxied wildcard DNS record and the router Worker (`@nocodesupplyco/outboard/cloudflare/router`) on the route `*.example.com/*`, never the site's own Worker. |
 | `OUTBOARD_ROOT` | Outboard's folder, relative to the working directory (default `<repo>/outboard`). |
 | `OUTBOARD_CORPUS_ROOT` | The structured content folder (default `<repo>/outboard/content` when it holds a `corpus.config.json`). On the GitHub store, its path in the repository. |
 | `RESEND_API_KEY` + `OUTBOARD_MAIL_FROM` | Optional: email sign-in links through Resend. |
@@ -651,6 +651,7 @@ prints the usage and `--version` the version.
 | `@nocodesupplyco/outboard/server` | The framework-free core. `createOutboard(options).handle(request)` takes a Web `Request` and returns a `Response` for every route under `/outboard`, or `null` for anything else so the host falls through to its own pages. |
 | `@nocodesupplyco/outboard/astro` | The Astro integration: one on-demand route at `/outboard/[...path]` and the loader on every page. |
 | `@nocodesupplyco/outboard/next` | Route handlers (`outboard`) and `withOutboard(nextConfig)`. Also `whoIs`, `signInPath` and `siteSetting` for the site's own pages. |
+| `@nocodesupplyco/outboard/cloudflare/router` | The router Worker for releases on the site's own domain: its default export, on a wildcard route, with the site's Worker bound as `OUTBOARD_SITE`. |
 | `@nocodesupplyco/outboard/next/gate` | `proxy`, the lock on a release's preview, for `proxy.ts`; `outboardGate()` to call from a proxy of your own. |
 | `@nocodesupplyco/outboard/node` | `serve({ port, dir \| proxy, ...options })` on `node:http`. The command wraps it. |
 | `@nocodesupplyco/outboard/cloudflare` | `withOutboard` for a Worker entry. With `@nocodesupplyco/outboard/astro/instance` (the site's own Outboard) and `@nocodesupplyco/outboard/cloudflare/agent` (the `OutboardAgent` Workflow class). |

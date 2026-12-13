@@ -1,10 +1,12 @@
 // A release at an address on the site's own domain (Cloudflare Workers):
-// the live Worker passes a request at `outboard-q1.acme.com` to that
-// release's build on workers.dev, which answers as if asked there — its
-// lock, its sign-in and its cookies are the address's own.
+// a router Worker with no assets holds the wildcard route and hands a
+// request at `outboard-q1.acme.com` to the live Worker, which passes it to
+// that release's build on workers.dev, which answers as if asked there —
+// its lock, its sign-in and its cookies are the address's own.
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { releaseRoute, withOutboard } from "../src/cloudflare/index.js";
+import router, { releaseHost } from "../src/cloudflare/router.js";
 import { trustedOrigin } from "../src/server/forward.js";
 import { githubStoreFromEnv as hostedStore } from "../src/server/hosted.js";
 import { pagesOf, previewAddress, releaseAddresses } from "../src/server/preview.js";
@@ -48,7 +50,10 @@ function setup() {
   });
   const seen: string[] = [];
   const site = (name: string) => ({ fetch: async (req: Request) => (seen.push(`${name} ${req.url}`), new Response(`<h1>${name}</h1>`, { headers: { "Content-Type": "text/html" } })) });
-  const liveWorker = withOutboard(site("live"), () => live);
+  const liveCode = withOutboard(site("live"), () => live);
+  // The live Worker as Cloudflare runs it: its static files answer before
+  // its code, at any address, for every path but Outboard's own.
+  const liveWorker = { fetch: async (req: Request, env: unknown, ctx: unknown) => (new URL(req.url).pathname.startsWith("/outboard/") || new URL(req.url).pathname === "/outboard" ? liveCode.fetch(req, env, ctx) : (seen.push(`live file ${req.url}`), new Response("<h1>live file</h1>", { headers: { "Content-Type": "text/html" } }))) };
   const buildWorker = withOutboard(site("release"), () => preview);
   const internet: Request[] = [];
   vi.stubGlobal("fetch", async (input: string | URL | Request, init?: RequestInit) => {
@@ -56,13 +61,13 @@ function setup() {
     internet.push(req.clone());
     const origin = new URL(req.url).origin;
     if (origin === BUILD) return buildWorker.fetch(req, {}, {});
-    if (origin === "https://www.acme.com") return liveWorker.fetch(req, {}, {});
     return new Response("someone else's", { status: 200 });
   });
-  /** A browser asking the live Worker, as the wildcard route hands it over. */
+  /** A browser asking at an address under the domain: the wildcard route
+   *  runs the router, which has the live Worker bound. */
   const ask = (url: string, init: { cookie?: string; method?: string; headers?: Record<string, string> } = {}) =>
-    liveWorker.fetch(new Request(url, { method: init.method ?? "GET", headers: { accept: "text/html", ...(init.cookie ? { cookie: init.cookie } : {}), ...(init.headers ?? {}) }, redirect: "manual" }), {}, {});
-  return { live, ask, seen, toLive, internet, buildWorker };
+    router.fetch(new Request(url, { method: init.method ?? "GET", headers: { accept: "text/html", ...(init.cookie ? { cookie: init.cookie } : {}), ...(init.headers ?? {}) }, redirect: "manual" }), { OUTBOARD_SITE: { fetch: (req: Request) => liveWorker.fetch(req, {}, {}) } });
+  return { live, ask, seen, toLive, internet, buildWorker, liveWorker };
 }
 
 describe("a release's address on the site's own domain", () => {
@@ -76,9 +81,9 @@ describe("a release's address on the site's own domain", () => {
     expect(a.behind("https://www.acme.com")).toBeNull();
     expect(a.behind("https://outboard-q1.evil.com")).toBeNull();
     expect(a.behind("https://outboard-q1.acme.com.evil.com")).toBeNull();
-    expect(a.beside("https://www.acme.com")).toBe(true);
-    expect(a.beside(RELEASE)).toBe(false);
-    expect(a.beside("https://acme.com")).toBe(false);
+    expect(releaseHost("outboard-q1.acme.com")).toBe(true);
+    expect(releaseHost("www.acme.com")).toBe(false);
+    expect(releaseHost("outboard.acme.com")).toBe(false);
     // A name cut to fit workers.dev keeps the same alias here.
     const long = await previewAddress(PATTERN, `outboard/${"very-long-release-name-".repeat(4)}`);
     expect(a.behind(a.open(long)!)).toBe(long);
@@ -145,6 +150,7 @@ describe("a release's address on the site's own domain", () => {
     const page = await ask(`${RELEASE}/pricing`, { cookie: cookies.join("; ") });
     expect(page.status).toBe(200);
     expect(await page.text()).toBe("<h1>release</h1>");
+    // Never the live site's own file of the same name.
     expect(seen).toEqual([`release ${RELEASE}/pricing`]);
     // A token made for the release's address opens nothing at the build's own.
     const { buildWorker } = setup();
@@ -162,30 +168,54 @@ describe("a release's address on the site's own domain", () => {
     expect(await said(BUILD, "https://outboard-q2.acme.com")).toEqual({ url: `${BUILD}/pricing`, header: null });
     expect(await said(BUILD, "https://evil.test")).toEqual({ url: `${BUILD}/pricing`, header: null });
     expect(await said("https://acme-site.acme.workers.dev", RELEASE)).toEqual({ url: "https://acme-site.acme.workers.dev/pricing", header: null });
-    // Without the setting the header is dropped, and nothing is passed on.
+    // Without the setting the header is dropped.
     vi.stubEnv("OUTBOARD_RELEASE_URL", "");
     expect(await said(BUILD, RELEASE)).toEqual({ url: `${BUILD}/pricing`, header: null });
     expect(await releaseRoute(new Request(`${RELEASE}/pricing`))).toBeNull();
   });
 
-  it("leaves the live site alone, and hands the domain's other subdomains on once", async () => {
-    const { ask, seen, internet } = setup();
-    expect(await (await ask(`${ORIGIN}/pricing`)).text()).toBe("<h1>live</h1>");
+  it("passes on only what the router handed over at a release's address", async () => {
+    const { liveWorker, internet } = setup();
+    // The handing-over path at the live site's own address, or any that isn't a release's, reaches no build.
+    for (const origin of [ORIGIN, "https://www.acme.com", "https://outboard-q1.evil.com"]) {
+      const res = await liveWorker.fetch(new Request(`${origin}/outboard/~release/pricing`, { headers: { "x-outboard-release-origin": RELEASE } }), {}, {});
+      expect(res.status).toBe(404);
+    }
     expect(internet).toHaveLength(0);
-    // Another subdomain the wildcard route catches goes on to what answered it before.
-    expect(await (await ask("https://blog.acme.com/post")).text()).toBe("someone else's");
-    expect(internet.at(-1)!.url).toBe("https://blog.acme.com/post");
-    // One that comes back to this Worker (its own second domain) is answered as the site, not passed on again.
-    expect(await (await ask("https://www.acme.com/pricing")).text()).toBe("<h1>live</h1>");
-    expect(internet.filter((r) => r.url === "https://www.acme.com/pricing")).toHaveLength(1);
-    expect(seen).toEqual([`live ${ORIGIN}/pricing`, "live https://www.acme.com/pricing"]);
+    // Without the setting, a release's address reaches none either.
+    vi.stubEnv("OUTBOARD_RELEASE_URL", "");
+    expect((await liveWorker.fetch(new Request(`${RELEASE}/outboard/~release/pricing`), {}, {})).status).toBe(404);
+  });
+
+  it("leaves the live site and the domain's other subdomains as they were", async () => {
+    const { ask, seen, internet, liveWorker } = setup();
+    // The live site is never the router's: its files are served as ever.
+    expect(await (await liveWorker.fetch(new Request(`${ORIGIN}/pricing`), {}, {})).text()).toBe("<h1>live file</h1>");
+    expect(internet).toHaveLength(0);
+    // Another subdomain the wildcard route catches goes on to what answered it before, untouched.
+    const res = await ask("https://files.acme.com/report.pdf", { cookie: "a=1" });
+    expect(await res.text()).toBe("someone else's");
+    expect(internet).toHaveLength(1);
+    expect(internet[0]!.url).toBe("https://files.acme.com/report.pdf");
+    expect(internet[0]!.headers.get("x-outboard-release-origin")).toBeNull();
+    expect(seen).toEqual([`live file ${ORIGIN}/pricing`]);
+    // A router with nothing bound passes everything on.
+    expect(await (await router.fetch(new Request(`${RELEASE}/pricing`), {})).text()).toBe("someone else's");
+  });
+
+  it("carries a post through to the release's build", async () => {
+    const { liveWorker, toLive } = setup();
+    const res = await router.fetch(new Request(`${RELEASE}/outboard/api/auth/start`, { method: "POST", headers: { "Content-Type": "application/json", Origin: RELEASE }, body: JSON.stringify({ email: "cobie@example.com", next: "/pricing" }) }), { OUTBOARD_SITE: { fetch: (req: Request) => liveWorker.fetch(req, {}, {}) } });
+    expect(res.status).toBe(200);
+    expect(toLive.at(-1)!.headers.get("x-outboard-forwarded-origin")).toBe(RELEASE);
+    expect(await toLive.at(-1)!.json()).toMatchObject({ email: "cobie@example.com" });
   });
 
   it("says so when the release's build doesn't answer", async () => {
     vi.stubGlobal("fetch", async () => {
       throw new Error("down");
     });
-    const out = await releaseRoute(new Request(`${RELEASE}/pricing`));
+    const out = await releaseRoute(new Request(`${RELEASE}/outboard/~release/pricing`));
     expect((out as Response).status).toBe(502);
   });
 });

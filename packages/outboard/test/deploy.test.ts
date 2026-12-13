@@ -257,6 +257,20 @@ describe("checkHosting", () => {
     expect(JSON.stringify(findings)).not.toContain("github_pat_oops");
   });
 
+  it("flags a wildcard route on the site's Worker, and a release address with no router", async () => {
+    const dir = site();
+    await deployCloudflare({ cwd: dir, run: fake(dir).run, githubToken: "t" });
+    const file = join(dir, "wrangler.jsonc");
+    const name = readJsonc(readFileSync(file, "utf8"))!.name as string;
+    writeFileSync(file, withVar(readFileSync(file, "utf8"), "OUTBOARD_RELEASE_URL", "https://{branch}.okafor.example")!.replace(`"workers_dev"`, `"routes": [{ "pattern": "*.okafor.example/*", "zone_name": "okafor.example" }],\n  "workers_dev"`));
+    const bad = async () => (await checkHosting({ cwd: dir, fetch: live() })).filter((f) => !f.ok).map((f) => f.what);
+    expect(await bad()).toEqual(["the site's Worker has the wildcard route *.okafor.example/*", "the release router is set up"]);
+    // The route moved to a router Worker with no assets, bound to the site's.
+    writeFileSync(file, readFileSync(file, "utf8").replace(`"routes": [{ "pattern": "*.okafor.example/*", "zone_name": "okafor.example" }],\n  `, ""));
+    writeFileSync(join(dir, "wrangler.releases.jsonc"), JSON.stringify({ name: `${name}-releases`, main: "./src/release-router.ts", routes: [{ pattern: "*.okafor.example/*", zone_name: "okafor.example" }], services: [{ binding: "OUTBOARD_SITE", service: name }] }));
+    expect(await bad()).toEqual([]);
+  });
+
   it("checks a site on any host by its address", async () => {
     const dir = mkdtempSync(join(tmpdir(), "outboard-check-"));
     const findings = await checkHosting({ cwd: dir, url: "https://okafor.example/", fetch: live() });
