@@ -88,7 +88,7 @@ body {
 }
 .dock__head { display: flex; align-items: center; justify-content: space-between; gap: calc(var(--u) * 3); min-height: var(--row); padding-left: calc(var(--u) * 2); margin-bottom: var(--u); }
 .dock__name { display: inline-flex; align-items: center; gap: calc(var(--u) * 1.5); font-weight: var(--wt); color: color-mix(in oklab, var(--rel) 55%, var(--ink)); white-space: nowrap; }
-.dot { width: 8px; height: 8px; border-radius: 50%; background: var(--rel); flex: none; }
+.dot { height: 9px; aspect-ratio: 101 / 82; background: var(--rel); flex: none; -webkit-mask: var(--mark) center / 100% 100% no-repeat; mask: var(--mark) center / 100% 100% no-repeat; }
 /* The dock's status tag, holding the version. */
 .state {
   display: inline-flex; align-items: center; height: var(--row); padding: 0 calc(var(--u) * 2.25);

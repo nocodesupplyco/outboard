@@ -14,6 +14,9 @@ or a route; this file says so when one does.
 - `doctor` says when a wildcard route is still on the site's Worker in
   Cloudflare. Taking a route out of `wrangler.jsonc` and deploying doesn't
   delete it: delete it in the dashboard, under the domain's Workers Routes.
+- The dot before a release's name is now Outboard's mark. The release you
+  are in carries the mark, in the release's colour; the other releases in
+  the menu carry its outer shape alone.
 
 ## 0.1.6 (2026-12-13)
 

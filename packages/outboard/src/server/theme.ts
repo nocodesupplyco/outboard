@@ -159,6 +159,13 @@ const tint = (a: string, p: number) => mix(a, p, "transparent");
 /** Every literal length times the zoom (lengths of 0 stay as they are). */
 const zoomed = (css: string) => css.replace(/(?<![\w.-])(\d*\.?\d+)px\b/g, (m, n: string) => (Number(n) === 0 ? m : `calc(${n}px * var(--outboard-zoom))`));
 
+/** The release's markers, masks over the release's colour on the mark's 101 by 82 box. `SHAPE` is the outer form of Outboard's mark
+ *  (a superellipse of exponent 3.5); `MARK` adds the bar cutout, drawn 40 by 16 where the logo's is 32 by 12 so it still reads at 9px. */
+const OUTER = "M101 41L101 51L101 56L100 60L99 63L98 66L97 69L96 71L94 73L92 75L90 76L87 78L84 79L81 80L78 81L74 81L69 82L63 82L51 82L38 82L32 82L27 81L23 81L20 80L17 79L14 78L11 76L9 75L7 73L5 71L4 69L3 66L2 63L1 60L0 56L0 51L0 41L0 31L0 26L1 22L2 19L3 16L4 13L5 11L7 9L9 7L11 6L14 4L17 3L20 2L23 1L27 1L32 0L38 0L50 0L63 0L69 0L74 1L78 1L81 2L84 3L87 4L90 6L92 7L94 9L96 11L97 13L98 16L99 19L100 22L101 26L101 31Z";
+const mask = (d: string) => `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 101 82'%3E%3Cpath fill-rule='evenodd' d='${d}'/%3E%3C/svg%3E")`;
+const SHAPE = mask(OUTER);
+const MARK = mask(`${OUTER}M30.5 49H70.5V65H30.5Z`);
+
 /** The derived tokens on `sel`, light first; dark under the colour-scheme query. */
 export function themeSheet(sel: string): string {
   const base = Object.values(THEME_TOKENS)
@@ -230,6 +237,7 @@ export function themeSheet(sel: string): string {
   /* The release colours: the live site at the base hue, ten more turned round the wheel from it. */
   ${wheel(false)}
   --rel: var(--rel-green); --rel-ink: var(--rel-green-ink);
+  --mark: ${MARK}; --mark-shape: ${SHAPE};
   --rel-gray: oklch(0.493 0 0);
   --motion-micro: 120ms ease-out;
   --motion-overlay: 200ms ease-out;
