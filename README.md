@@ -49,14 +49,48 @@ machine the sign-in link shows on the page.
 
 What runs on your machine keeps its changes in the local checkout, which
 is for development and staging. A live site for a team keeps them in its
-GitHub repository instead: see hosting, below.
+GitHub repository instead: see the next section.
+
+## Put it online
+
+A live Outboard needs a host that runs code for `/outboard`, the site's
+repository on GitHub, and two secrets. On Cloudflare Workers with an Astro
+site, one command does the setup, using wrangler's own sign-in:
+
+```sh
+npx wrangler login                                      # once: opens your browser
+npx @nocodesupplyco/outboard deploy cloudflare          # the Worker's files, its secret, the deploy, your sign-in link
+git add -A && git commit -m "Host on Cloudflare" && git push
+npx @nocodesupplyco/outboard deploy cloudflare --builds # each push builds the site, each release gets a preview
+npx @nocodesupplyco/outboard doctor                     # checks it all, with a fix for each problem
+```
+
+It makes `OUTBOARD_SECRET` and sets it on the Worker without showing it,
+and gives you a filled-in link for the one GitHub token it needs. Add
+`--dry-run` to see what it would do first. It needs the Workers Paid plan
+and `@astrojs/cloudflare` 14.
+
+Or ask your coding agent (Claude Code, Codex, Cursor) to "put this site
+online": the package carries its instructions in
+`node_modules/@nocodesupplyco/outboard/skills/deploy/SKILL.md`, and the
+`AGENTS.md` that setup writes points to them. The sign-ins stay yours.
+
+- [Deploying on Cloudflare Workers](docs/outboard/deploy-cloudflare.md):
+  every step those commands take, for doing it by hand or changing it
+  after, and [releases on your own
+  domain](docs/outboard/deploy-cloudflare.md#releases-on-your-own-domain)
+  (`https://outboard-spring-pricing.example.com` in place of
+  `workers.dev`).
+- [Hosting it for a team](packages/outboard/README.md#hosting-it-for-a-team):
+  the same on any other host (Vercel, Netlify, a container), set up by
+  hand, and how signing in works. `doctor --url https://your-site.example`
+  checks a site on any host.
 
 ## Where to go next
 
 - [The package README](packages/outboard/README.md): each binding in
   full, how it works day to day, agents and MCP, hosting for a team, and
   every setting, variable and command.
-- [Deploying on Cloudflare Workers](docs/outboard/deploy-cloudflare.md).
 - [Themes](packages/outboard/THEMES.md), and mods in `outboard/mods/`.
 - [Contributing](CONTRIBUTING.md), and [the rules a change is held
   to](AGENTS.md).

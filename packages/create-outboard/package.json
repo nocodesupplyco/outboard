@@ -26,7 +26,7 @@
   },
   "type": "module",
   "bin": {
-    "create-outboard": "./dist/cli.js"
+    "create-outboard": "dist/cli.js"
   },
   "files": [
     "dist"

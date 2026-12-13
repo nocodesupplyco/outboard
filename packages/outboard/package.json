@@ -92,7 +92,7 @@
     "./package.json": "./package.json"
   },
   "bin": {
-    "outboard": "./bin/outboard.js"
+    "outboard": "bin/outboard.js"
   },
   "files": [
     "dist",

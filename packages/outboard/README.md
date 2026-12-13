@@ -642,7 +642,7 @@ prints the usage and `--version` the version.
 | `link <email> [--url <origin>]` | Prints a sign-in link for someone in `users.json`, good for 7 days. Signed with `OUTBOARD_SECRET`, else this checkout's secret. |
 | `token --agent <id> [--scope <release\|main\|*>] [--url <origin>]` | Prints an agent's key for the MCP queue and the command to connect. |
 | `eject <content\|inbox\|settings\|thread> [--force]` | Copies one of Outboard's panels into `outboard/mods/ejected/<piece>/` for you to change. |
-| `doctor [--merge] [--url <origin>]` | What needs attention, each with its fix. Hosting: the Worker's settings in this folder and what the live site answers (`--url` checks a site on any host). Ejected pieces: what changed in Outboard's copy since; `--merge` folds those changes into yours. Exits 1 while anything does. |
+| `doctor [--merge] [--url <origin>]` | What needs attention, each with its fix. Hosting: the Worker's settings in this folder, what the live site answers (`--url` checks a site on any host), and releases on your own domain when `OUTBOARD_RELEASE_URL` is set. Ejected pieces: what changed in Outboard's copy since; `--merge` folds those changes into yours. Exits 1 while anything does. |
 
 ### Bindings in detail
 
