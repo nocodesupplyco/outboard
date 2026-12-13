@@ -14,6 +14,7 @@ import { spawn } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, relative } from "node:path";
+import { releaseAddresses } from "../server/forward.js";
 import { gitToplevel } from "../server/store.js";
 
 const PACKAGE = "@nocodesupplyco/outboard";
@@ -333,13 +334,20 @@ export async function surveySite(cwd: string, run: Run, options: { name?: string
   const remote = (await run("git", ["remote", "get-url", "origin"])).stdout;
   const repo = githubRepo(remote);
   if (!repo) throw new Error("A live Outboard keeps everything in the site's GitHub repository, and this checkout has no GitHub remote named origin. Create the repository, push, then run this again.");
-  const head = (await run("git", ["symbolic-ref", "--short", "refs/remotes/origin/HEAD"])).stdout.trim().replace(/^origin\//, "");
-  const branch = options.branch ?? (head || (await run("git", ["branch", "--show-current"])).stdout.trim() || "main");
-  const site = (JSON.parse(readFileSync(join(outboardDir, "outboard.json"), "utf8")) as { site?: { name?: string } }).site?.name ?? "";
+  const astroConfig = ["astro.config.mjs", "astro.config.ts", "astro.config.js", "astro.config.mts"].find((f) => existsSync(join(cwd, f))) ?? null;
   const existing = readJsonc(read(join(cwd, "wrangler.jsonc")) ?? "");
+  // The live branch: what the site already says, before anything git can guess. A checkout
+  // often has no origin/HEAD, and the branch checked out is as likely a release as the live one.
+  const said = (existing?.vars as Record<string, unknown> | undefined)?.OUTBOARD_DEFAULT_BRANCH;
+  const named = astroConfig ? /\bdefaultBranch\s*:\s*["']([^"']+)["']/.exec(read(join(cwd, astroConfig)) ?? "")?.[1] : undefined;
+  let branch = options.branch ?? (typeof said === "string" && said ? said : named);
+  if (!branch) {
+    const head = await run("git", ["symbolic-ref", "--quiet", "--short", "refs/remotes/origin/HEAD"]);
+    branch = (head.code === 0 ? head.stdout.trim().replace(/^origin\//, "") : "") || (await run("git", ["branch", "--show-current"])).stdout.trim() || "main";
+  }
+  const site = (JSON.parse(readFileSync(join(outboardDir, "outboard.json"), "utf8")) as { site?: { name?: string } }).site?.name ?? "";
   const name = options.name ?? (typeof existing?.name === "string" ? existing.name : workerName(site || repo.split("/")[1]!));
   if (!/^[a-z0-9][a-z0-9-]{0,62}$/.test(name)) throw new Error(`Not a Worker's name: ${name}. Use lowercase letters, digits and dashes.`);
-  const astroConfig = ["astro.config.mjs", "astro.config.ts", "astro.config.js", "astro.config.mts"].find((f) => existsSync(join(cwd, f))) ?? null;
   return { repoRoot, outboardDir, repo, branch, name, manager: managerOf(cwd), rootDirectory: relative(repoRoot, cwd).split("\\").join("/"), astroConfig, deps, hasBuildScript: !!pkg.scripts?.build };
 }
 
@@ -369,8 +377,11 @@ export async function deployCloudflare(options: DeployOptions): Promise<DeployRe
   if (options.dryRun) {
     for (const [dep, dev] of missing) log(`  would install ${dep}${dev ? " (dev)" : ""}`);
     for (const f of ["src/worker.ts", "wrangler.jsonc", "scripts/upload-preview.mjs"]) if (!existsSync(join(cwd, f))) log(`  would write ${f}`);
-    if (site.astroConfig) log(`  would add Cloudflare's adapter and Outboard's branch to ${site.astroConfig}`);
-    log("  would build, deploy with wrangler, set OUTBOARD_SECRET on the Worker, and deploy again with its address");
+    const source = site.astroConfig ? readFileSync(join(cwd, site.astroConfig), "utf8") : null;
+    const out = source === null ? null : astroForWorker(source, site.branch);
+    if (source === null || out === null) log(`  would stop for you to set the Astro config up for a Worker by hand: ${GUIDE}`);
+    else if (out !== source) log(`  would add ${[...(source.includes("@astrojs/cloudflare") ? [] : ["Cloudflare's adapter"]), ...(/\bdrafts\s*:/.test(source) && /\bdefaultBranch\s*:/.test(source) ? [] : ["Outboard's live branch and on-request releases"])].join(" and ")} to ${site.astroConfig}`);
+    log("  would build and deploy with wrangler, then set what the Worker lacks: OUTBOARD_SECRET, its address in wrangler.jsonc (with one more deploy), the GitHub token");
     return result;
   }
   for (const dev of [false, true]) {
@@ -594,6 +605,7 @@ export async function checkHosting(options: { cwd: string; url?: string; fetch?:
   const config = source === null ? null : readJsonc(source);
   let url = options.url?.replace(/\/+$/, "");
   let branch: string | undefined;
+  let release = "";
   if (source !== null) {
     if (!config) return [{ ok: false, what: "wrangler.jsonc can't be read", fix: "It isn't valid JSON (comments and trailing commas are fine)." }];
     const list = (v: unknown): string[] => (Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : []);
@@ -617,6 +629,16 @@ export async function checkHosting(options: { cwd: string; url?: string; fetch?:
     say(!!str("OUTBOARD_DEFAULT_BRANCH"), "OUTBOARD_DEFAULT_BRANCH is set", "Set vars.OUTBOARD_DEFAULT_BRANCH to the branch the live site is built from.");
     say(/^https:\/\//.test(str("OUTBOARD_URL")), "OUTBOARD_URL is the live site's address", `Set vars.OUTBOARD_URL to the live site's https address (\`npx ${PACKAGE} deploy cloudflare\` fills it in).`);
     say(/^https:\/\/[^/]*\{branch\}/.test(str("OUTBOARD_PREVIEW_URL")), "OUTBOARD_PREVIEW_URL says where a release's preview answers", "Set vars.OUTBOARD_PREVIEW_URL to https://{branch}-<worker>.<subdomain>.workers.dev.");
+    release = str("OUTBOARD_RELEASE_URL");
+    if (release) {
+      // https://{branch}.example.com: the alias one level under the domain, which a wildcard route catches.
+      const domain = /^https:\/\/\{branch\}(\.[^/{}]+)\/?$/.exec(release)?.[1];
+      say(!!domain && !!releaseAddresses(str("OUTBOARD_PREVIEW_URL"), release), "OUTBOARD_RELEASE_URL says where a release opens", "Set vars.OUTBOARD_RELEASE_URL to https://{branch}.<your domain>, with no path, beside OUTBOARD_PREVIEW_URL.");
+      if (domain) {
+        const routes = (Array.isArray(config.routes) ? config.routes : config.route ? [config.route] : []).map((r) => (typeof r === "string" ? r : typeof (r as { pattern?: unknown })?.pattern === "string" ? (r as { pattern: string }).pattern : ""));
+        say(routes.includes(`*${domain}/*`), "the wildcard route sends release addresses to the Worker", `Add the route "*${domain}/*" to wrangler.jsonc's routes (with your zone), and a proxied wildcard DNS record for *${domain}.`);
+      }
+    }
     for (const key of Object.keys(vars)) if (/SECRET|TOKEN|PRIVATE_KEY|API_KEY/.test(key)) say(false, `${key} is in wrangler.jsonc`, `Take ${key} out of vars, where anyone with the repository reads it, and set it with \`npx wrangler secret put ${key}\`. If it was ever committed, make a new one.`);
     branch = str("OUTBOARD_DEFAULT_BRANCH") || undefined;
     const astro = ["astro.config.mjs", "astro.config.ts", "astro.config.js", "astro.config.mts"].map((f) => read(join(cwd, f))).find((s) => s !== null);
@@ -663,5 +685,15 @@ export async function checkHosting(options: { cwd: string; url?: string; fetch?:
   if (/OUTBOARD_GITHUB_TOKEN/.test(words)) say(false, "the Worker has no GitHub token", "Set it: `npx wrangler secret put OUTBOARD_GITHUB_TOKEN`.");
   else if (/OUTBOARD_SECRET/.test(words) && (page?.status ?? 0) >= 500) say(false, "the Worker has no OUTBOARD_SECRET, or a short one", "Set at least 32 random characters: `openssl rand -base64 32 | npx wrangler secret put OUTBOARD_SECRET`.");
   else say(!!page && page.status < 500, "the sign-in page opens", `GET ${url}/outboard gave ${page?.status ?? "no answer"}: ${words.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim().slice(0, 200)}`);
+  // A release's address on the site's own domain: does a name there reach anything over https?
+  //  No release is asked for by name, so whatever answers, answers; only no answer at all is a finding.
+  if (release.includes("{branch}")) {
+    const probe = release.replace("{branch}", "outboard-doctor").replace(/\/+$/, "");
+    const reached = await ask(`${probe}/outboard/api/build`, { redirect: "manual", headers: { "User-Agent": "outboard-doctor" } }).then(
+      () => true,
+      () => false,
+    );
+    say(reached, "a release's address on your domain resolves", `${probe} doesn't answer. Add a proxied wildcard DNS record for ${new URL(probe).hostname.replace(/^[^.]+/, "*")} (AAAA, 100::), and check its certificate covers one level under the domain.`);
+  }
   return findings;
 }

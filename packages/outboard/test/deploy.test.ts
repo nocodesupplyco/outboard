@@ -146,6 +146,36 @@ describe("deployCloudflare", () => {
     expect(calls.map((c) => c.line)).toEqual(["npx wrangler whoami", "npm run build", "npx wrangler deploy", "npx wrangler secret list"]);
   });
 
+  it("takes the live branch from the site's own settings, not the branch checked out", async () => {
+    const dir = site();
+    await deployCloudflare({ cwd: dir, run: fake(dir).run, githubToken: "t" });
+    execFileSync("git", ["checkout", "-q", "-b", "outboard/spring"], { cwd: dir });
+    const said: string[] = [];
+    const { run, calls } = fake(dir);
+    await deployCloudflare({ cwd: dir, run, dryRun: true, log: (l) => said.push(l) });
+    expect(said[0]).toBe("Worker “okafor-ceramics” for okafor/ceramics, live from main.");
+    // The Astro config has its adapter and Outboard's options: a dry run doesn't say it would add them.
+    expect(said.join("\n")).not.toContain("astro.config.mjs");
+    expect(calls).toEqual([]);
+    // A fresh site with no origin/HEAD falls back to the branch checked out, and git's complaint isn't asked for.
+    const fresh = site();
+    const git: string[] = [];
+    const freshSaid: string[] = [];
+    const real = fake(fresh).run;
+    await deployCloudflare({ cwd: fresh, run: (c, a, o) => (c === "git" && git.push(a.join(" ")), real(c, a, o)), dryRun: true, log: (l) => freshSaid.push(l) });
+    expect(git).toContain("symbolic-ref --quiet --short refs/remotes/origin/HEAD");
+    expect(freshSaid[0]).toContain("live from main");
+  });
+
+  it("a dry run on a config with its own adapter line names only what is missing", async () => {
+    const dir = site();
+    writeFileSync(join(dir, "astro.config.mjs"), `import { defineConfig } from "astro/config";\nimport cloudflare from "@astrojs/cloudflare";\nimport outboard from "@nocodesupplyco/outboard/astro";\nconst dev = process.argv.includes("dev");\nexport default defineConfig({\n  adapter: dev ? undefined : cloudflare({}),\n  integrations: [outboard()],\n});\n`);
+    const said: string[] = [];
+    await deployCloudflare({ cwd: dir, run: fake(dir).run, dryRun: true, log: (l) => said.push(l) });
+    const line = said.find((l) => l.includes("astro.config.mjs"))!;
+    expect(line).toBe("  would add Outboard's live branch and on-request releases to astro.config.mjs");
+  });
+
   it("with no token to give, says where the person makes one and how they set it", async () => {
     const dir = site();
     const result = await deployCloudflare({ cwd: dir, run: fake(dir).run });
@@ -255,6 +285,33 @@ describe("checkHosting", () => {
     expect(bad.every((f) => !!f.fix)).toBe(true);
     // A finding never repeats a secret it found.
     expect(JSON.stringify(findings)).not.toContain("github_pat_oops");
+  });
+
+  it("checks releases on the site's own domain: the route, and that a name there answers", async () => {
+    const dir = site();
+    await deployCloudflare({ cwd: dir, run: fake(dir).run, githubToken: "t" });
+    const file = join(dir, "wrangler.jsonc");
+    writeFileSync(file, withVar(readFileSync(file, "utf8"), "OUTBOARD_RELEASE_URL", "https://{branch}.okafor.example")!);
+    const asked: string[] = [];
+    const net = (down: boolean) =>
+      (async (input: RequestInfo | URL, init?: RequestInit) => {
+        asked.push(String(input));
+        if (new URL(String(input)).hostname === "outboard-doctor.okafor.example") {
+          if (down) throw new TypeError("fetch failed");
+          return new Response("no such release", { status: 502 });
+        }
+        return live()(input, init);
+      }) as typeof fetch;
+    const bad = (await checkHosting({ cwd: dir, fetch: net(true) })).filter((f) => !f.ok);
+    expect(bad.map((f) => f.what)).toEqual(["the wildcard route sends release addresses to the Worker", "a release's address on your domain resolves"]);
+    expect(bad[0]!.fix).toContain(`"*.okafor.example/*"`);
+    expect(bad[1]!.fix).toContain("*.okafor.example");
+    expect(asked).toContain("https://outboard-doctor.okafor.example/outboard/api/build");
+    writeFileSync(file, readFileSync(file, "utf8").replace(`"workers_dev": true,`, `"workers_dev": true,\n  "routes": [{ "pattern": "*.okafor.example/*", "zone_name": "okafor.example" }],`));
+    expect((await checkHosting({ cwd: dir, fetch: net(false) })).filter((f) => !f.ok)).toEqual([]);
+    // A pattern with a path, or more than one level, isn't a release's address.
+    writeFileSync(file, withVar(readFileSync(file, "utf8"), "OUTBOARD_RELEASE_URL", "https://{branch}.okafor.example/x")!);
+    expect((await checkHosting({ cwd: dir, fetch: net(false) })).filter((f) => !f.ok).map((f) => f.what)).toEqual(["OUTBOARD_RELEASE_URL says where a release opens"]);
   });
 
   it("checks a site on any host by its address", async () => {

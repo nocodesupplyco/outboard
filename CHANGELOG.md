@@ -4,6 +4,22 @@ What changed in `@nocodesupplyco/outboard`, newest first. While Outboard
 is 0.x, a minor version (0.1 to 0.2) may change a file format, an option
 or a route; this file says so when one does.
 
+## 0.1.6 (2026-12-13)
+
+- Fixed: `deploy cloudflare` on a site that is already set up took the
+  checked-out branch for the live one. It now reads the live branch from
+  the site's own `wrangler.jsonc` (`OUTBOARD_DEFAULT_BRANCH`) or Astro
+  config first, and no longer shows git's own error when a checkout has no
+  `origin/HEAD`.
+- Fixed: `deploy cloudflare --dry-run` said it would add Cloudflare's
+  adapter to an Astro config that already has it. It now says only what
+  would change.
+- `doctor` checks releases on your own domain when `OUTBOARD_RELEASE_URL`
+  is set: the address's shape, the wildcard route in `wrangler.jsonc`, and
+  that a name under the domain answers over https.
+- The packages' `bin` paths are written the way npm keeps them, so a
+  publish no longer warns that one "was invalid and removed".
+
 ## 0.1.5 (2026-12-13)
 
 - `npx @nocodesupplyco/outboard deploy cloudflare` puts an Astro site and
