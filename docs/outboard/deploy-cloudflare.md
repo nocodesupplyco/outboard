@@ -599,9 +599,10 @@ entry that builds its own.
   site whose `site` names a domain it hasn't moved to sent sign-in there.
 - **A release's address says "Not found".** The deployed `main` doesn't
   have `OUTBOARD_RELEASE_URL` yet, or it doesn't match the address.
-- **Signing in at a release's address goes round in a loop.** The
-  release's build is older than this setup. Bring `main` into its branch
-  so it builds again.
+- **A release's address says it was built before releases had their own
+  address** (before 0.1.7, signing in went round in a loop). The release's
+  build is older than this setup. Bring `main` into its branch so it
+  builds again.
 - **Error 522 or 523 at a release's address.** The router isn't deployed
   or has no route, so the request went to the placeholder record.
 - **A release has no preview.** Check Preview Builds are on, the Preview

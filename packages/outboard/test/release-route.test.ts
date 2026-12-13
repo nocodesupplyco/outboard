@@ -214,6 +214,23 @@ describe("a release's address on the site's own domain", () => {
     expect(new URL(res.headers.get("location")!).pathname).toBe("/outboard/handoff");
   });
 
+  it("says so, once, when a release's build is older than its address", async () => {
+    const { live } = setup();
+    const cobie = await signIn(live, "cobie@example.com");
+    await cobie.json("POST", "/outboard/api/releases", { name: "Q1" });
+    const go = await cobie.call("GET", "/outboard/handoff?scope=q1&path=%2Fpricing");
+    const callback = new URL(go.headers.get("location")!);
+    expect(callback.origin).toBe(RELEASE);
+    // An old build doesn't take the passed-on address: it asks the live Outboard as its workers.dev self.
+    const res = (await live.handle(new Request(`${ORIGIN}${callback.pathname}${callback.search}`, { headers: { accept: "text/html", "x-outboard-forwarded-origin": BUILD, "x-outboard-branch": "outboard/q1" } })))!;
+    expect(res.status).toBe(409);
+    expect(await res.text()).toContain("built before releases had their own address");
+    expect(res.headers.getSetCookie()).toEqual([]);
+    // A token for anywhere else is only refused, as before.
+    const other = (await live.handle(new Request(`${ORIGIN}${callback.pathname}${callback.search}`, { headers: { accept: "text/html", "x-outboard-forwarded-origin": "https://outboard-q2-acme-site.acme.workers.dev" } })))!;
+    expect(other.status).toBe(303);
+  });
+
   it("carries a post through to the release's build", async () => {
     const { liveWorker, toLive } = setup();
     const res = await router.fetch(new Request(`${RELEASE}/outboard/api/auth/start`, { method: "POST", headers: { "Content-Type": "application/json", Origin: RELEASE }, body: JSON.stringify({ email: "cobie@example.com", next: "/pricing" }) }), { OUTBOARD_SITE: { fetch: (req: Request) => liveWorker.fetch(req, {}, {}) } });
