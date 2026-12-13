@@ -35,7 +35,9 @@
 
 import { assetVersion, CHUNK, outboardFile, IMMUTABLE } from "../server/assets.js";
 import { CaptureUnavailable, clamp, inspectScript, pageUrl, runScript, type Capturer, type ColorScheme, type Inspection } from "../server/capture.js";
+import { relay } from "../server/forward.js";
 import type { Outboard, OutboardOptions } from "../server/index.js";
+import { RELEASE_ORIGIN, releaseAddresses } from "../server/preview.js";
 
 interface Fetcher {
   fetch(input: Request | string | URL, init?: RequestInit): Promise<Response>;
@@ -189,6 +191,65 @@ export function cloudflareOptions(): Pick<OutboardOptions, "agentDispatch" | "si
   };
 }
 
+/** Passed on once already: the request is this Worker's to answer. */
+const PASSED = "x-outboard-passed";
+
+/**
+ * A release at an address on the site's own domain. Cloudflare gives a
+ * branch's build an address on workers.dev only, so with
+ * `OUTBOARD_RELEASE_URL` (`https://{branch}.example.com`), a proxied wildcard
+ * DNS record and the route `*.example.com/*` on this Worker, the live
+ * deployment takes a request at a release's address and passes it to that
+ * release's build, which answers as if it had been asked there: its lock,
+ * its sign-in and its cookies are the address's own.
+ *
+ * Answers a Response when the request is passed on, a Request when a build
+ * takes one passed to it, null for any other.
+ */
+export async function releaseRoute(request: Request, env: Record<string, string | undefined> = (globalThis as { process?: { env?: Record<string, string | undefined> } }).process?.env ?? {}, doFetch: typeof fetch = fetch): Promise<Response | Request | null> {
+  const previewUrl = env.OUTBOARD_PREVIEW_URL?.trim();
+  const releaseUrl = env.OUTBOARD_RELEASE_URL?.trim();
+  const said = request.headers.get(RELEASE_ORIGIN);
+  const addresses = previewUrl && releaseUrl ? releaseAddresses(previewUrl, releaseUrl) : null;
+  const url = new URL(request.url);
+  const strip = (name: string): Request => {
+    const headers = new Headers(request.headers);
+    headers.delete(name);
+    return new Request(request, { headers });
+  };
+  if (!addresses) return said === null ? null : strip(RELEASE_ORIGIN);
+  const first = request;
+  // A build asked on a release's behalf: only its own release's address is
+  // believed, which anyone could have worked out, so the header opens nothing.
+  if (said !== null) {
+    request = strip(RELEASE_ORIGIN);
+    if (said === addresses.open(url.origin)) return new Request(`${said}${url.pathname}${url.search}`, request);
+  }
+  const build = addresses.behind(url.origin);
+  if (build) {
+    const res = await relay(request, `${build}${url.pathname}${url.search}`, { [RELEASE_ORIGIN]: url.origin }, doFetch, "this release's preview");
+    // Cloudflare marks a workers.dev preview noindex; here it is ours to say.
+    const headers = new Headers(res.headers);
+    headers.set("X-Robots-Tag", "noindex");
+    return new Response(res.body, { status: res.status, statusText: res.statusText, headers });
+  }
+  // The wildcard route also catches the domain's other subdomains: those go
+  // on to whatever answered them before, once.
+  let home: string | null = null;
+  try {
+    home = env.OUTBOARD_URL ? new URL(env.OUTBOARD_URL).origin : null;
+  } catch {
+    home = null;
+  }
+  if (addresses.beside(url.origin) && url.origin !== home) {
+    if (request.headers.has(PASSED)) return strip(PASSED);
+    const headers = new Headers(request.headers);
+    headers.set(PASSED, "1");
+    return doFetch(new Request(request, { headers }));
+  }
+  return request === first ? null : request;
+}
+
 /** A deployment's own copy of an Outboard file, kept for good when it is the version asked for. */
 async function byVersion(res: Response, url: URL, chunk = false): Promise<Response> {
   if (chunk && res.status === 200) {
@@ -213,6 +274,10 @@ export function withOutboard<H extends { fetch(request: Request, env: never, ctx
   return {
     ...handler,
     async fetch(request: Request, env: unknown, ctx: unknown) {
+      // A release at its own address on the site's domain.
+      const routed = await releaseRoute(request);
+      if (routed instanceof Response) return routed;
+      if (routed) request = routed;
       const url = new URL(request.url);
       remember(env, url.origin, options.browser);
       const instance = outboard();

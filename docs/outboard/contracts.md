@@ -1819,7 +1819,15 @@ the site's own pages from its `ASSETS` binding, and keeps the repository's
 unchanging objects in the Worker's cache (nothing to bind). A host that names a
 branch's build by address, not by a GitHub deployment, sets
 `OUTBOARD_PREVIEW_URL` (`https://{branch}-site.example.workers.dev`): the
-GitHub store's `previewUrl`. `{branch}` is `previewAlias(branch)` —
+GitHub store's `previewUrl`. With it, `OUTBOARD_RELEASE_URL`
+(`https://{branch}.example.com`, the store's `releaseUrl`) names where
+people open a release on the site's own domain: a `Preview`'s `url` is
+then that address and its `reads` the build's, which Outboard itself
+keeps reading. Only an alias starting `outboard-` has such an address.
+`withOutboard` on the live deployment passes a request at one on to the
+build with `X-Outboard-Release-Origin`, and the build answers as if asked
+there, believing the header only when it is the one address its own maps
+to; another subdomain the wildcard route catches is fetched on, once. `{branch}` is `previewAlias(branch)` —
 lowercase letters, digits and dashes, starting with a letter, fitted to
 its DNS label (a name too long is cut and told apart by four hex digits
 of its hash). The preview says which commit it serves at its own

@@ -12,7 +12,7 @@
 // and nothing is saved, exactly like the git store's compare-and-swap.
 
 import { changedSince, joinOrStart, serialised, StoreChangedError, StoreConflictError, type ChangedFile, type CommitBuild, type Preview, type Proposal, type RepoStore, type StoreAuthor, type StoreChange, type StoreLogEntry } from "./store.js";
-import { previewAddress } from "./preview.js";
+import { previewAddress, releaseAddresses } from "./preview.js";
 import { ownPath } from "./own.js";
 
 export interface GithubAppAuth {
@@ -56,6 +56,10 @@ export interface GithubStoreOptions {
    *  `{branch}` standing for its alias (`previewAlias`), e.g.
    *  `https://{branch}-site.example.workers.dev`. */
   previewUrl?: string;
+  /** Where people open a release's preview instead, on the site's own
+   *  domain: `https://{branch}.example.com`, which the site passes on to
+   *  the build at `previewUrl`. Outboard itself still reads the build. */
+  releaseUrl?: string;
   /** Which check runs are the host's builds, by name or app. Default: Cloudflare's. */
   previewCheck?: RegExp;
   /** How long the branches' heads are kept between round trips:
@@ -1283,10 +1287,16 @@ export function githubStore(options: GithubStoreOptions): GithubStore {
     return { state: own.state, startedAt: own.startedAt, ...(typicalMs ? { typicalMs } : {}) };
   }
 
+  const releases = options.previewUrl && options.releaseUrl ? releaseAddresses(options.previewUrl, options.releaseUrl) : null;
+  /** A preview as people are given it: at the release's own address. */
+  const named = (found: Preview | null): Preview | null => {
+    const open = found?.url && releases ? releases.open(new URL(found.url).origin) : null;
+    return found && open ? { ...found, url: open, reads: found.url! } : found;
+  };
   const preview = (branch: string): Promise<Preview | null> => {
     const kept = previews.get(branch);
     // Another request's look may never finish if it was cancelled.
-    return kept && Date.now() - kept.at < 10_000 ? joinOrStart(kept.value, () => look(branch)) : look(branch);
+    return (kept && Date.now() - kept.at < 10_000 ? joinOrStart(kept.value, () => look(branch)) : look(branch)).then(named);
   };
   const look = (branch: string): Promise<Preview | null> => {
     const now = Date.now();
