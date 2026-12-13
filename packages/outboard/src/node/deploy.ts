@@ -634,10 +634,6 @@ export async function checkHosting(options: { cwd: string; url?: string; fetch?:
       // https://{branch}.example.com: the alias one level under the domain, which a wildcard route catches.
       const domain = /^https:\/\/\{branch\}(\.[^/{}]+)\/?$/.exec(release)?.[1];
       say(!!domain && !!releaseAddresses(str("OUTBOARD_PREVIEW_URL"), release), "OUTBOARD_RELEASE_URL says where a release opens", "Set vars.OUTBOARD_RELEASE_URL to https://{branch}.<your domain>, with no path, beside OUTBOARD_PREVIEW_URL.");
-      if (domain) {
-        const routes = (Array.isArray(config.routes) ? config.routes : config.route ? [config.route] : []).map((r) => (typeof r === "string" ? r : typeof (r as { pattern?: unknown })?.pattern === "string" ? (r as { pattern: string }).pattern : ""));
-        say(routes.includes(`*${domain}/*`), "the wildcard route sends release addresses to the Worker", `Add the route "*${domain}/*" to wrangler.jsonc's routes (with your zone), and a proxied wildcard DNS record for *${domain}.`);
-      }
     }
     for (const key of Object.keys(vars)) if (/SECRET|TOKEN|PRIVATE_KEY|API_KEY/.test(key)) say(false, `${key} is in wrangler.jsonc`, `Take ${key} out of vars, where anyone with the repository reads it, and set it with \`npx wrangler secret put ${key}\`. If it was ever committed, make a new one.`);
     branch = str("OUTBOARD_DEFAULT_BRANCH") || undefined;

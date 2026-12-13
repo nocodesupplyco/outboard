@@ -287,7 +287,7 @@ describe("checkHosting", () => {
     expect(JSON.stringify(findings)).not.toContain("github_pat_oops");
   });
 
-  it("checks releases on the site's own domain: the route, and that a name there answers", async () => {
+  it("checks releases on the site's own domain: the address, and that a name there answers", async () => {
     const dir = site();
     await deployCloudflare({ cwd: dir, run: fake(dir).run, githubToken: "t" });
     const file = join(dir, "wrangler.jsonc");
@@ -303,13 +303,11 @@ describe("checkHosting", () => {
         return live()(input, init);
       }) as typeof fetch;
     const bad = (await checkHosting({ cwd: dir, fetch: net(true) })).filter((f) => !f.ok);
-    expect(bad.map((f) => f.what)).toEqual(["the wildcard route sends release addresses to the Worker", "a release's address on your domain resolves"]);
-    expect(bad[0]!.fix).toContain(`"*.okafor.example/*"`);
-    expect(bad[1]!.fix).toContain("*.okafor.example");
+    expect(bad.map((f) => f.what)).toEqual(["a release's address on your domain resolves"]);
+    expect(bad[0]!.fix).toContain("*.okafor.example");
     expect(asked).toContain("https://outboard-doctor.okafor.example/outboard/api/build");
-    writeFileSync(file, readFileSync(file, "utf8").replace(`"workers_dev": true,`, `"workers_dev": true,\n  "routes": [{ "pattern": "*.okafor.example/*", "zone_name": "okafor.example" }],`));
     expect((await checkHosting({ cwd: dir, fetch: net(false) })).filter((f) => !f.ok)).toEqual([]);
-    // A pattern with a path, or more than one level, isn't a release's address.
+    // A pattern with a path isn't a release's address.
     writeFileSync(file, withVar(readFileSync(file, "utf8"), "OUTBOARD_RELEASE_URL", "https://{branch}.okafor.example/x")!);
     expect((await checkHosting({ cwd: dir, fetch: net(false) })).filter((f) => !f.ok).map((f) => f.what)).toEqual(["OUTBOARD_RELEASE_URL says where a release opens"]);
   });

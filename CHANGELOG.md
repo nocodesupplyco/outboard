@@ -15,8 +15,8 @@ or a route; this file says so when one does.
   adapter to an Astro config that already has it. It now says only what
   would change.
 - `doctor` checks releases on your own domain when `OUTBOARD_RELEASE_URL`
-  is set: the address's shape, the wildcard route in `wrangler.jsonc`, and
-  that a name under the domain answers over https.
+  is set: the address's shape, and that a name under the domain answers
+  over https.
 - The repository's README has a "Put it online" section: the Cloudflare
   commands, the agent skill, releases on your own domain and where other
   hosts are covered.
