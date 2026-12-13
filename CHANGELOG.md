@@ -18,6 +18,21 @@ or a route; this file says so when one does.
   router: its pages stay static files.
 - `doctor` flags a wildcard route on the site's Worker, and
   `OUTBOARD_RELEASE_URL` set with no router.
+- Fixed: `deploy cloudflare` on a site that is already set up took the
+  checked-out branch for the live one. It now reads the live branch from
+  the site's own `wrangler.jsonc` (`OUTBOARD_DEFAULT_BRANCH`) or Astro
+  config first, and no longer shows git's own error when a checkout has no
+  `origin/HEAD`.
+- Fixed: `deploy cloudflare --dry-run` said it would add Cloudflare's
+  adapter to an Astro config that already has it. It now says only what
+  would change.
+- `doctor` also asks whether a name under your domain answers over https
+  when `OUTBOARD_RELEASE_URL` is set.
+- The repository's README has a "Put it online" section: the Cloudflare
+  commands, the agent skill, releases on your own domain and where other
+  hosts are covered.
+- The packages' `bin` paths are written the way npm keeps them, so a
+  publish no longer warns that one "was invalid and removed".
 - Single sign-on with Cloudflare Access (Google, or any provider Access
   offers) on Cloudflare Workers, from two variables and no code:
   `OUTBOARD_ACCESS_TEAM_DOMAIN` and `OUTBOARD_ACCESS_AUD`. Outboard

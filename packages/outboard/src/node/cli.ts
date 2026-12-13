@@ -228,7 +228,8 @@ async function main(): Promise<void> {
       ...common,
       screenshots: flags.screenshots === "true",
       dryRun: flags["dry-run"] === "true",
-      run: runIn(cwd, (text) => process.stderr.write(text)),
+      // The site's own commands are shown as they run; git's questions aren't, their answers are read.
+      run: (c, a, o) => (c === "git" ? runIn(cwd) : runIn(cwd, (text) => process.stderr.write(text)))(c, a, o),
       log: (line) => console.log(line),
       ...(envToken ? { githubToken: envToken } : {}),
       // Only a person at a terminal is asked. An agent running this is told what the person does instead.
