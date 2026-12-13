@@ -32,20 +32,25 @@ export type Run = (command: string, args: string[], options?: { input?: string; 
 export function runIn(cwd: string, echo?: (text: string) => void): Run {
   return (command, args, options = {}) =>
     new Promise((done, fail) => {
-      const child = spawn(command, args, { cwd, env: { ...process.env, ...options.env }, stdio: ["pipe", "pipe", "pipe"], shell: process.platform === "win32" });
+      // stdin is opened only when there is something to hand over, so a command that reads nothing isn't written to.
+      const child = spawn(command, args, { cwd, env: { ...process.env, ...options.env }, stdio: [options.input === undefined ? "ignore" : "pipe", "pipe", "pipe"], shell: process.platform === "win32" });
       let stdout = "";
       let stderr = "";
-      child.stdout.on("data", (d: Buffer) => {
+      child.stdout!.on("data", (d: Buffer) => {
         stdout += d;
         echo?.(d.toString());
       });
-      child.stderr.on("data", (d: Buffer) => {
+      child.stderr!.on("data", (d: Buffer) => {
         stderr += d;
         echo?.(d.toString());
       });
       child.on("error", fail);
       child.on("close", (code) => done({ code: code ?? 1, stdout, stderr }));
-      child.stdin.end(options.input ?? "");
+      if (child.stdin) {
+        // A command that exits before reading closes the pipe: its exit code says what happened.
+        child.stdin.on("error", () => {});
+        child.stdin.end(options.input);
+      }
     });
 }
 
