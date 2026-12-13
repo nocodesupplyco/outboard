@@ -4,6 +4,15 @@ What changed in `@nocodesupplyco/outboard`, newest first. While Outboard
 is 0.x, a minor version (0.1 to 0.2) may change a file format, an option
 or a route; this file says so when one does.
 
+## 0.1.4 (2026-12-13)
+
+- On Cloudflare Workers, a release can open on your own domain
+  (`https://outboard-spring-pricing.example.com`) instead of `workers.dev`:
+  a proxied wildcard DNS record, the route `*.example.com/*` and
+  `OUTBOARD_RELEASE_URL`. `withOutboard` on the live Worker passes the
+  address on to the release's build; the lock, sign-in and copied links
+  use it. Steps: `docs/outboard/deploy-cloudflare.md`.
+
 ## 0.1.3 (2026-12-12)
 
 - Fixed: on a phone, adding a second page to the canvas could crash the

@@ -735,6 +735,9 @@ export interface CorpusCheck {
 export interface Preview {
   /** Where the newest finished build answers; null when none has finished. */
   url: string | null;
+  /** Where Outboard itself reads that build, when `url` is an address on
+   *  the site's own domain that only passes people on to it. */
+  reads?: string;
   /** True when `url` shows the branch's head commit. */
   current: boolean;
   /** The head commit's build: finished, under way, failed, or not reported. */

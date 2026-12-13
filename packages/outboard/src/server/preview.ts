@@ -7,6 +7,8 @@
 
 import { type RepoStore, workingTreeIs } from "./store.js";
 
+export { RELEASE_ORIGIN, releaseAddresses, type ReleaseAddresses } from "./forward.js";
+
 export interface PageSource {
   /** The origin to read the branch's pages from. */
   origin: string;
@@ -36,7 +38,9 @@ export async function pagesOf(
   const deadline = Date.now() + (options.waitMs ?? 0);
   for (;;) {
     const preview = await store.preview(branch);
-    const origin = preview?.url ? originOf(preview.url) : null;
+    // Outboard reads where the build answers; `url` is where people go.
+    const at = preview?.reads ?? preview?.url;
+    const origin = at ? originOf(at) : null;
     if (preview && origin && preview.current) return { origin };
     // A build not reported yet ("none") is usually one the host is about to
     // start, right after a commit: keep waiting for it, as for one under way.
