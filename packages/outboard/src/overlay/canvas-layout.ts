@@ -116,8 +116,8 @@ export const LEGIBLE_PHONE = 280;
  * Which pages run live: the active one; then those on screen large enough
  * to read, nearest the middle first; then — at most `warm` at once, so
  * loading never crowds what's being read — those on screen still to be
- * loaded this visit (for their length and a fresh picture); at most `cap`
- * in all. Pages already live stay live while there's room and they're on
+ * loaded this visit (for their length and a fresh picture), those already
+ * loading first; at most `cap` in all. Pages already live stay live while there's room and they're on
  * screen at half a readable width or more, so panning back and forth close
  * in doesn't reload them — and from far out, nothing stays loaded for
  * nothing.
@@ -137,7 +137,17 @@ export function chooseLive(tiles: Tile[], c: Camera, view: Size, opts: { cap: nu
   };
   if (opts.active && tiles.some((t) => t.id === opts.active)) add(opts.active);
   for (const { t, r } of seen) if (r.width >= legible) add(t.id);
+  // A page loading to be measured stays until it has been, and counts as one of those loading:
+  // let go of part-way, it would only start again. (A phone asks for none while one runs, and
+  // without this that page was dropped on the next look and started again on the one after,
+  // without end: a new page load every frame, from far out, until the tab ran out of memory.)
   let warming = 0;
+  const shown = new Set(seen.map(({ t }) => t.id));
+  for (const id of opts.previous) {
+    if (want.length >= opts.cap || want.includes(id) || !shown.has(id) || opts.fresh(id)) continue;
+    add(id);
+    warming++;
+  }
   for (const { t } of seen) {
     if (warming >= (opts.warm ?? 2)) break;
     if (opts.fresh(t.id) || want.includes(t.id)) continue;

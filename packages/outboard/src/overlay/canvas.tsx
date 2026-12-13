@@ -48,6 +48,8 @@ const recalled = new Set<string>();
 /** One picture at a time: each rasterises a whole page. */
 let queue: Promise<unknown> = Promise.resolve();
 
+/** On a phone, how long after one page is let go of before another loads just to be measured. */
+const BREATHER = 600;
 /** Room the canvas keeps clear above (its bar and the pages' names). */
 const TOP = 72;
 /** The widest picture a tile keeps: a third of a desktop, sharp until the page goes live. */
@@ -116,6 +118,10 @@ export function Canvas({ stage, bottom }: { stage: Stage; bottom: number }) {
   };
   useEffect(() => () => clearTimeout(rest.current), []);
   const [live, setLive] = useState<string[]>([]);
+  /** When a phone last let go of a running page, and the timer that looks again after its breather. */
+  const letGo = useRef(-BREATHER);
+  const breather = useRef(0);
+  useEffect(() => () => clearTimeout(breather.current), []);
   const legible = coarse ? LEGIBLE_PHONE : LEGIBLE;
   const [ready, setReady] = useState<string[]>([]);
   const frames = useRef(new Map<string, HTMLIFrameElement>());
@@ -204,9 +210,18 @@ export function Canvas({ stage, bottom }: { stage: Stage; bottom: number }) {
     // A phone runs one page at a time (canvas-layout.ts › holdOnPhone): two full-length desktop
     // pages beside the site itself is more memory than its tab is given. So there a page loads
     // to be measured only when none is running: it never takes the frame from a page on screen.
-    const chosen = chooseLive(layout.tiles, cam, view, { cap: coarse ? 1 : 4, warm: coarse ? (live.length ? 0 : 1) : 2, legible, active: holding, fresh: (id) => fresh.has(key(id.slice(id.indexOf(":") + 1))), previous: live });
+    // And not straight after one was let go of: the browser gets a moment to give that page's
+    // memory back before the next one asks for its own.
+    const rested = performance.now() - letGo.current >= BREATHER;
+    const chosen = chooseLive(layout.tiles, cam, view, { cap: coarse ? 1 : 4, warm: coarse ? (live.length || !rested ? 0 : 1) : 2, legible, active: holding, fresh: (id) => fresh.has(key(id.slice(id.indexOf(":") + 1))), previous: live });
     const next = still ? chosen : holdLive(layout.tiles, cam, view, live, holding);
     if (next.length !== live.length || next.some((id, i) => id !== live[i])) {
+      if (coarse && live.some((id) => !next.includes(id))) {
+        letGo.current = performance.now();
+        // Look again once it has rested: nothing else may draw the canvas until then.
+        clearTimeout(breather.current);
+        breather.current = window.setTimeout(bump, BREATHER + 20);
+      }
       setLive(next);
       setReady((r) => r.filter((id) => next.includes(id)));
     }

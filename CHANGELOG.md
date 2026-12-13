@@ -6,6 +6,12 @@ or a route; this file says so when one does.
 
 ## 0.1.7 (2026-12-13)
 
+- Fixed: on a phone, zooming the canvas out until no page was big enough
+  to read could crash the tab. With a page on screen still to be measured,
+  the canvas started loading it, let go of it on the next frame and started
+  again, without end: hundreds of page loads a second. A page loading to be
+  measured now stays until it has loaded, and a phone waits a moment
+  between one such page and the next.
 - Fixed: signing in from a release went to the wrong domain on a site
   whose canonical address isn't where Outboard runs yet (an Astro `site`
   of `https://www.example.com` while the site is still on staging).
