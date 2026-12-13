@@ -299,13 +299,20 @@ Open Preview takes you there, signed in.
 name under the domain answers.
 
 Cloudflare gives a branch's build an address on `workers.dev`. To open a
-release at `https://outboard-spring-pricing.example.com` instead, the live
-Worker passes requests at that address on to the release's build. It
-takes one DNS record, one route and one variable. Nothing is added to the
-Worker's code: `withOutboard` already does it.
+release at `https://outboard-spring-pricing.example.com` instead, a second,
+very small Worker takes requests at those addresses and hands them to
+your site's Worker, which passes them on to the release's build. It takes
+one DNS record, two short files and one variable.
 
 It needs the site's domain on Cloudflare (a full setup, where Cloudflare
 is the domain's DNS) and the steps above already working on `workers.dev`.
+
+> **Don't add the wildcard route to the site's own Worker.** A Worker's
+> static files answer before its code, so the live site's pages would be
+> served, unlocked, at every subdomain the route catches: a release's
+> address and your other subdomains alike. The router below has no files
+> of its own, and the live site never runs through it.
+> `npx @nocodesupplyco/outboard doctor` checks for this.
 
 **1. A wildcard DNS record.** In the domain's DNS settings add:
 
@@ -313,32 +320,58 @@ is the domain's DNS) and the steps above already working on `workers.dev`.
 | --- | --- | --- | --- |
 | `AAAA` | `*` | `100::` | Proxied |
 
-`100::` is a placeholder: the Worker answers, so there is nothing behind
+`100::` is a placeholder: the router answers, so there is nothing behind
 it. A wildcard only applies to names with no record of their own, so your
 existing subdomains keep theirs.
 
-**2. A route and a variable**, in `wrangler.jsonc`:
+**2. The router Worker**, two files beside the site's:
+
+```ts
+// src/release-router.ts
+export { default } from "@nocodesupplyco/outboard/cloudflare/router";
+```
 
 ```jsonc
+// wrangler.releases.jsonc
 {
-  // Keep whatever is here already (your custom domain), and add:
-  "routes": [
-    { "pattern": "*.example.com/*", "zone_name": "example.com" }
-  ],
-  "vars": {
-    // Unchanged: where a branch's build really answers.
-    "OUTBOARD_PREVIEW_URL": "https://{branch}-my-site.my-subdomain.workers.dev",
-    // New: where people open it.
-    "OUTBOARD_RELEASE_URL": "https://{branch}.example.com"
-  }
+  "name": "my-site-releases",
+  "main": "./src/release-router.ts",
+  "compatibility_date": "2026-10-01",
+  "workers_dev": false,
+  "routes": [{ "pattern": "*.example.com/*", "zone_name": "example.com" }],
+  // The site's Worker, by its name in wrangler.jsonc.
+  "services": [{ "binding": "OUTBOARD_SITE", "service": "my-site" }]
 }
 ```
 
-**3. Deploy `main`.** Open preview, and every copied release link, now use
-the new address for releases started from here on. A release that was
-already open has a build from before the change, which can't sign anyone
-in at the new address: bring `main` into its branch so it builds again,
-or publish it first.
+It has no assets, no secrets and no variables, and nothing else goes in
+it. Leave `global_fetch_strictly_public` out of this one: without it, a
+request for one of your other subdomains goes on to whatever answered it
+before.
+
+**3. One variable on the site's Worker**, in `wrangler.jsonc`:
+
+```jsonc
+"vars": {
+  // Unchanged: where a branch's build really answers.
+  "OUTBOARD_PREVIEW_URL": "https://{branch}-my-site.my-subdomain.workers.dev",
+  // New: where people open it.
+  "OUTBOARD_RELEASE_URL": "https://{branch}.example.com"
+}
+```
+
+**4. Deploy both**: `main` as usual, and the router once, by hand:
+
+```sh
+npx wrangler deploy -c wrangler.releases.jsonc
+```
+
+The router only needs deploying again when Outboard's version changes
+how it works, which the changelog will say. Open preview, and every
+copied release link, now use the new address for releases started from
+here on. A release that was already open has a build from before the
+change, which can't sign anyone in at the new address: bring `main` into
+its branch so it builds again, or publish it first.
 
 How it behaves:
 
@@ -352,7 +385,7 @@ How it behaves:
   to the live site to sign in and comes back to the release's address.
   Cookies are set for that one address, never for the whole domain.
 - The `workers.dev` address still answers, behind the same lock. Outboard
-  itself keeps reading builds there (a Worker can't fetch its own route).
+  itself keeps reading builds there.
 - The address is one level under the domain (`outboard-….example.com`)
   because Cloudflare's free certificate covers one level. A deeper
   pattern such as `https://{branch}.preview.example.com` works if you add
@@ -362,13 +395,19 @@ How it behaves:
   other subdomains.
 - Responses at a release's address carry `X-Robots-Tag: noindex`.
 
-**Your other subdomains.** The route `*.example.com/*` runs this Worker
-for every proxied subdomain that has no more specific route. The Worker
-passes those requests straight on to what answered them before. To keep
-a subdomain away from the Worker altogether, add a route for it with no
-Worker (dashboard: the domain › Workers Routes › Add route,
-`blog.example.com/*`, Worker: None). A more specific route wins over the
-wildcard.
+**Your other subdomains.** The route `*.example.com/*` runs the router
+for every proxied subdomain that has no more specific route. For any name
+that doesn't start `outboard-` it does one thing: fetch the same request
+on, to whatever answered it before. To keep a subdomain away from it
+altogether, add a route for it with no Worker (dashboard: the domain ›
+Workers Routes › Add route, `blog.example.com/*`, Worker: None). A more
+specific route wins over the wildcard.
+
+**What it costs.** Nothing on the live site: its pages are still served
+as static files, with no Worker run. A page at a release's address takes
+two short hops more than on `workers.dev` (router, then the site's
+Worker), and each of your other proxied subdomains takes one (the
+router).
 
 Cloudflare's newer Worker Previews (`wrangler preview`) can serve previews
 on a custom domain themselves. Outboard isn't tested on them yet (see the
@@ -415,14 +454,16 @@ note in step 7), so this guide stays on aliased versions.
 - **A release's address on your own domain shows a certificate error.**
   The pattern is more than one level under the domain, or the wildcard
   record isn't proxied.
-- **A release's address shows the live site, not the release.** The
-  deployed `main` doesn't have `OUTBOARD_RELEASE_URL` yet, or the name
-  doesn't start `outboard-`.
+- **A release's address, or another subdomain, shows the live site.** The
+  wildcard route is on the site's own Worker, whose static files answer
+  first. Move it to the router Worker (`wrangler.releases.jsonc`).
+- **A release's address says "Not found".** The deployed `main` doesn't
+  have `OUTBOARD_RELEASE_URL` yet, or it doesn't match the address.
 - **Signing in at a release's address goes round in a loop.** The
   release's build is older than this setup. Bring `main` into its branch
   so it builds again.
-- **Error 522 or 523 at a release's address.** The route is missing, so
-  the request went to the placeholder record. Check `routes` and deploy.
+- **Error 522 or 523 at a release's address.** The router isn't deployed
+  or has no route, so the request went to the placeholder record.
 - **A release has no preview.** Check Preview Builds are on, the Preview
   command ran in the build's log, and the address it printed matches
   `OUTBOARD_PREVIEW_URL`.
@@ -444,12 +485,13 @@ The binding and option names in this guide are the ones the code reads
 `triggers.crons`), the plan limits, the `WORKERS_CI_BRANCH` and
 `WORKERS_CI_COMMIT_SHA` build variables and the `process.env` rule were
 read against Cloudflare's documentation in December 2026. Releases on
-your own domain are tested in this repository with the live Worker, a
-release's build and the hops between them stood in for
-(`packages/outboard/test/release-route.test.ts`); the wildcard record,
-route precedence and certificate coverage were read against Cloudflare's
-documentation, and the whole was not run on a live zone before 0.1.4
-shipped. Not verified:
+your own domain: the first shape (the route on the site's own Worker,
+0.1.4) was run on a live zone and failed there, because static files
+answer before the Worker. The router Worker replaced it in 0.1.6. On the
+live zone the relay to a release's build, the certificate and `noindex`
+were seen working; the router itself is tested in this repository with
+each Worker stood in for (`packages/outboard/test/release-route.test.ts`)
+and had not been run on a live zone when 0.1.6 shipped. Not verified:
 the Preview command on a newly connected Worker (see the note in step 7),
 the exact labels in the Builds settings page, and the Astro adapter
 options on versions other than `@astrojs/cloudflare` 14 with Astro 7.

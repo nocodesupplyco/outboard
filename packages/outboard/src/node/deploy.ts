@@ -14,7 +14,6 @@ import { spawn } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, relative } from "node:path";
-import { releaseAddresses } from "../server/forward.js";
 import { gitToplevel } from "../server/store.js";
 
 const PACKAGE = "@nocodesupplyco/outboard";
@@ -630,11 +629,6 @@ export async function checkHosting(options: { cwd: string; url?: string; fetch?:
     say(/^https:\/\//.test(str("OUTBOARD_URL")), "OUTBOARD_URL is the live site's address", `Set vars.OUTBOARD_URL to the live site's https address (\`npx ${PACKAGE} deploy cloudflare\` fills it in).`);
     say(/^https:\/\/[^/]*\{branch\}/.test(str("OUTBOARD_PREVIEW_URL")), "OUTBOARD_PREVIEW_URL says where a release's preview answers", "Set vars.OUTBOARD_PREVIEW_URL to https://{branch}-<worker>.<subdomain>.workers.dev.");
     release = str("OUTBOARD_RELEASE_URL");
-    if (release) {
-      // https://{branch}.example.com: the alias one level under the domain, which a wildcard route catches.
-      const domain = /^https:\/\/\{branch\}(\.[^/{}]+)\/?$/.exec(release)?.[1];
-      say(!!domain && !!releaseAddresses(str("OUTBOARD_PREVIEW_URL"), release), "OUTBOARD_RELEASE_URL says where a release opens", "Set vars.OUTBOARD_RELEASE_URL to https://{branch}.<your domain>, with no path, beside OUTBOARD_PREVIEW_URL.");
-    }
     for (const key of Object.keys(vars)) if (/SECRET|TOKEN|PRIVATE_KEY|API_KEY/.test(key)) say(false, `${key} is in wrangler.jsonc`, `Take ${key} out of vars, where anyone with the repository reads it, and set it with \`npx wrangler secret put ${key}\`. If it was ever committed, make a new one.`);
     branch = str("OUTBOARD_DEFAULT_BRANCH") || undefined;
     const astro = ["astro.config.mjs", "astro.config.ts", "astro.config.js", "astro.config.mts"].map((f) => read(join(cwd, f))).find((s) => s !== null);
@@ -642,6 +636,19 @@ export async function checkHosting(options: { cwd: string; url?: string; fetch?:
       const named = /\bdefaultBranch\s*:\s*["']([^"']+)["']/.exec(astro)?.[1];
       say(named === branch, "the Astro config names the same live branch", `outboard({ defaultBranch }) in the Astro config ${named ? `says “${named}”` : "is missing"}, and OUTBOARD_DEFAULT_BRANCH says “${branch}”. They must match.`);
       say(/\bdrafts\s*:\s*["']on-request["']/.test(astro), "releases render on request", 'Add drafts: "on-request" to outboard({ ... }) in the Astro config, so a preview can be kept to your team.');
+    }
+    // Releases on the site's own domain: the wildcard route belongs to the
+    // router Worker, never to this one, whose static files answer first.
+    const routes = [config.route, ...(Array.isArray(config.routes) ? config.routes : [])].map((r) => (typeof r === "string" ? r : typeof (r as { pattern?: unknown } | null)?.pattern === "string" ? (r as { pattern: string }).pattern : "")).filter(Boolean);
+    const wild = routes.find((r) => r.startsWith("*"));
+    if (wild) say(false, `the site's Worker has the wildcard route ${wild}`, `Take ${wild} out of wrangler.jsonc: the site's static files answer before the Worker, so the live site is served at every subdomain the route catches, a release's address included. The route belongs to the router Worker (wrangler.releases.jsonc; see “Releases on your own domain” in the Cloudflare guide).`);
+    if (str("OUTBOARD_RELEASE_URL")) {
+      say(/^https:\/\/[^/{}]*\{branch\}[^/{}]*\/?$/.test(str("OUTBOARD_RELEASE_URL")), "OUTBOARD_RELEASE_URL says where a release is opened", "Set vars.OUTBOARD_RELEASE_URL to https://{branch}.<your domain>, with no path.");
+      const routerSource = read(join(cwd, "wrangler.releases.jsonc"));
+      const router = routerSource === null ? null : readJsonc(routerSource);
+      const services = Array.isArray(router?.services) ? (router!.services as Record<string, unknown>[]) : [];
+      const routerRoutes = Array.isArray(router?.routes) ? (router!.routes as unknown[]) : [];
+      say(!!router && !router.assets && routerRoutes.length > 0 && services.some((b) => b.binding === "OUTBOARD_SITE" && b.service === config.name), "the release router is set up", `OUTBOARD_RELEASE_URL needs the router Worker: wrangler.releases.jsonc with the route *.<your domain>/*, no assets, and "services": [{ "binding": "OUTBOARD_SITE", "service": "${typeof config.name === "string" ? config.name : "<this Worker's name>"}" }]. Deploy it with \`npx wrangler deploy -c wrangler.releases.jsonc\`.`);
     }
     say(existsSync(join(cwd, "scripts/upload-preview.mjs")), "the preview command's script is there", `scripts/upload-preview.mjs is missing: \`npx ${PACKAGE} deploy cloudflare\` writes it.`);
     url ??= str("OUTBOARD_URL").replace(/\/+$/, "") || undefined;

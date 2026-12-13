@@ -287,11 +287,27 @@ describe("checkHosting", () => {
     expect(JSON.stringify(findings)).not.toContain("github_pat_oops");
   });
 
-  it("checks releases on the site's own domain: the address, and that a name there answers", async () => {
+  it("flags a wildcard route on the site's Worker, and a release address with no router", async () => {
     const dir = site();
     await deployCloudflare({ cwd: dir, run: fake(dir).run, githubToken: "t" });
     const file = join(dir, "wrangler.jsonc");
+    const name = readJsonc(readFileSync(file, "utf8"))!.name as string;
+    writeFileSync(file, withVar(readFileSync(file, "utf8"), "OUTBOARD_RELEASE_URL", "https://{branch}.okafor.example")!.replace(`"workers_dev"`, `"routes": [{ "pattern": "*.okafor.example/*", "zone_name": "okafor.example" }],\n  "workers_dev"`));
+    const bad = async () => (await checkHosting({ cwd: dir, fetch: live() })).filter((f) => !f.ok).map((f) => f.what);
+    expect(await bad()).toEqual(["the site's Worker has the wildcard route *.okafor.example/*", "the release router is set up"]);
+    // The route moved to a router Worker with no assets, bound to the site's.
+    writeFileSync(file, readFileSync(file, "utf8").replace(`"routes": [{ "pattern": "*.okafor.example/*", "zone_name": "okafor.example" }],\n  `, ""));
+    writeFileSync(join(dir, "wrangler.releases.jsonc"), JSON.stringify({ name: `${name}-releases`, main: "./src/release-router.ts", routes: [{ pattern: "*.okafor.example/*", zone_name: "okafor.example" }], services: [{ binding: "OUTBOARD_SITE", service: name }] }));
+    expect(await bad()).toEqual([]);
+  });
+
+  it("asks whether a release's address on the site's own domain answers", async () => {
+    const dir = site();
+    await deployCloudflare({ cwd: dir, run: fake(dir).run, githubToken: "t" });
+    const file = join(dir, "wrangler.jsonc");
+    const name = readJsonc(readFileSync(file, "utf8"))!.name as string;
     writeFileSync(file, withVar(readFileSync(file, "utf8"), "OUTBOARD_RELEASE_URL", "https://{branch}.okafor.example")!);
+    writeFileSync(join(dir, "wrangler.releases.jsonc"), JSON.stringify({ name: `${name}-releases`, main: "./src/release-router.ts", routes: [{ pattern: "*.okafor.example/*", zone_name: "okafor.example" }], services: [{ binding: "OUTBOARD_SITE", service: name }] }));
     const asked: string[] = [];
     const net = (down: boolean) =>
       (async (input: RequestInfo | URL, init?: RequestInit) => {
@@ -306,10 +322,8 @@ describe("checkHosting", () => {
     expect(bad.map((f) => f.what)).toEqual(["a release's address on your domain resolves"]);
     expect(bad[0]!.fix).toContain("*.okafor.example");
     expect(asked).toContain("https://outboard-doctor.okafor.example/outboard/api/build");
+    // No release is asked for by name: any answer over https passes.
     expect((await checkHosting({ cwd: dir, fetch: net(false) })).filter((f) => !f.ok)).toEqual([]);
-    // A pattern with a path isn't a release's address.
-    writeFileSync(file, withVar(readFileSync(file, "utf8"), "OUTBOARD_RELEASE_URL", "https://{branch}.okafor.example/x")!);
-    expect((await checkHosting({ cwd: dir, fetch: net(false) })).filter((f) => !f.ok).map((f) => f.what)).toEqual(["OUTBOARD_RELEASE_URL says where a release opens"]);
   });
 
   it("checks a site on any host by its address", async () => {

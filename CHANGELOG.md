@@ -6,6 +6,18 @@ or a route; this file says so when one does.
 
 ## 0.1.6 (2026-12-13)
 
+- Fixed: releases on your own domain on Cloudflare Workers (0.1.4). With
+  the wildcard route on the site's own Worker, its static files answered
+  before its code, so a release's address, and every other subdomain the
+  route caught, showed the live site's pages with no sign-in. The route
+  now belongs to a small router Worker with no files
+  (`@nocodesupplyco/outboard/cloudflare/router`), bound to the site's.
+  **If you set this up on 0.1.4 or 0.1.5, take the wildcard route out of
+  the site's `wrangler.jsonc`** and follow the new steps in
+  `docs/outboard/deploy-cloudflare.md`. The live site is untouched by the
+  router: its pages stay static files.
+- `doctor` flags a wildcard route on the site's Worker, and
+  `OUTBOARD_RELEASE_URL` set with no router.
 - Fixed: `deploy cloudflare` on a site that is already set up took the
   checked-out branch for the live one. It now reads the live branch from
   the site's own `wrangler.jsonc` (`OUTBOARD_DEFAULT_BRANCH`) or Astro
@@ -14,9 +26,8 @@ or a route; this file says so when one does.
 - Fixed: `deploy cloudflare --dry-run` said it would add Cloudflare's
   adapter to an Astro config that already has it. It now says only what
   would change.
-- `doctor` checks releases on your own domain when `OUTBOARD_RELEASE_URL`
-  is set: the address's shape, and that a name under the domain answers
-  over https.
+- `doctor` also asks whether a name under your domain answers over https
+  when `OUTBOARD_RELEASE_URL` is set.
 - The repository's README has a "Put it online" section: the Cloudflare
   commands, the agent skill, releases on your own domain and where other
   hosts are covered.
