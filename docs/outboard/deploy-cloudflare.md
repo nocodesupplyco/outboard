@@ -6,6 +6,26 @@ for an Astro site built with `@astrojs/cloudflare`, the setup Outboard is
 tested on. The Worker entry takes any handler with a `fetch`, so another
 framework's Worker follows the same steps with its own build.
 
+**The short way.** In the site's folder, with Outboard set up
+(`npm create outboard`) and the repository on GitHub:
+
+```sh
+npx wrangler login                                      # once: opens your browser
+npx @nocodesupplyco/outboard deploy cloudflare          # steps 1 to 6 below
+git add -A && git commit -m "Host on Cloudflare" && git push
+npx @nocodesupplyco/outboard deploy cloudflare --builds # step 7
+npx @nocodesupplyco/outboard doctor                     # checks all of it
+```
+
+Or ask your coding agent to "put this site online": the package carries
+its instructions (`node_modules/@nocodesupplyco/outboard/skills/deploy/SKILL.md`).
+The rest of this guide is what those commands do, for doing it by hand or
+changing it after.
+
+This guide is for `@astrojs/cloudflare` 14. From 15 the adapter reads
+`cloudflare.config.ts` in place of `wrangler.jsonc`, which Outboard isn't
+tested on yet.
+
 Placeholders used below: `my-site` (the Worker's name), `my-subdomain`
 (your account's `workers.dev` subdomain), `my-org/my-site` (the GitHub
 repository) and `main` (the branch the live site is built from).
@@ -30,7 +50,7 @@ repository) and `main` (the branch the live site is built from).
 Install the adapter, wrangler and, for screenshots, the browser driver:
 
 ```sh
-npm i @nocodesupplyco/outboard @astrojs/cloudflare
+npm i @nocodesupplyco/outboard @astrojs/cloudflare@14
 npm i -D wrangler
 npm i @cloudflare/puppeteer     # only for the agent's screenshots
 npm i @anthropic-ai/sdk         # only for the built-in agent
@@ -152,7 +172,8 @@ Set `site.url` in `outboard/outboard.json` to the same address as
 `OUTBOARD_URL`, and commit it. Sign-in links point there.
 
 On a custom domain, use that address for `OUTBOARD_URL` and `site.url`.
-Previews stay on `workers.dev`.
+Previews stay on `workers.dev` unless you give releases an address on your
+own domain ([below](#releases-on-your-own-domain)).
 
 ## 4. The first deploy, from a terminal
 
@@ -191,7 +212,9 @@ sets them from the file and removes dashboard-only ones.
 
 Commits go through the token's account, and Outboard names each person in
 them. A fine-grained token has no Checks permission and doesn't need one: a
-preview says itself which commit it serves, at `GET /outboard/api/build`.
+preview says itself which commit it serves, at `GET /outboard/api/build`. A
+publish's progress is then timed against the last publish, not read from
+the build.
 
 ## 6. The first admin
 
@@ -269,6 +292,123 @@ Open Preview takes you there, signed in.
 > how the preview's name is made from a branch like `outboard/spring-pricing`
 > is not something we have checked).
 
+## Releases on your own domain
+
+Cloudflare gives a branch's build an address on `workers.dev`. To open a
+release at `https://outboard-spring-pricing.example.com` instead, a second,
+very small Worker takes requests at those addresses and hands them to
+your site's Worker, which passes them on to the release's build. It takes
+one DNS record, two short files and one variable.
+
+It needs the site's domain on Cloudflare (a full setup, where Cloudflare
+is the domain's DNS) and the steps above already working on `workers.dev`.
+
+> **Don't add the wildcard route to the site's own Worker.** A Worker's
+> static files answer before its code, so the live site's pages would be
+> served, unlocked, at every subdomain the route catches: a release's
+> address and your other subdomains alike. The router below has no files
+> of its own, and the live site never runs through it.
+> `npx @nocodesupplyco/outboard doctor` checks for this.
+
+**1. A wildcard DNS record.** In the domain's DNS settings add:
+
+| Type | Name | Content | Proxy status |
+| --- | --- | --- | --- |
+| `AAAA` | `*` | `100::` | Proxied |
+
+`100::` is a placeholder: the router answers, so there is nothing behind
+it. A wildcard only applies to names with no record of their own, so your
+existing subdomains keep theirs.
+
+**2. The router Worker**, two files beside the site's:
+
+```ts
+// src/release-router.ts
+export { default } from "@nocodesupplyco/outboard/cloudflare/router";
+```
+
+```jsonc
+// wrangler.releases.jsonc
+{
+  "name": "my-site-releases",
+  "main": "./src/release-router.ts",
+  "compatibility_date": "2026-10-01",
+  "workers_dev": false,
+  "routes": [{ "pattern": "*.example.com/*", "zone_name": "example.com" }],
+  // The site's Worker, by its name in wrangler.jsonc.
+  "services": [{ "binding": "OUTBOARD_SITE", "service": "my-site" }]
+}
+```
+
+It has no assets, no secrets and no variables, and nothing else goes in
+it. Leave `global_fetch_strictly_public` out of this one: without it, a
+request for one of your other subdomains goes on to whatever answered it
+before.
+
+**3. One variable on the site's Worker**, in `wrangler.jsonc`:
+
+```jsonc
+"vars": {
+  // Unchanged: where a branch's build really answers.
+  "OUTBOARD_PREVIEW_URL": "https://{branch}-my-site.my-subdomain.workers.dev",
+  // New: where people open it.
+  "OUTBOARD_RELEASE_URL": "https://{branch}.example.com"
+}
+```
+
+**4. Deploy both**: `main` as usual, and the router once, by hand:
+
+```sh
+npx wrangler deploy -c wrangler.releases.jsonc
+```
+
+The router only needs deploying again when Outboard's version changes
+how it works, which the changelog will say. Open preview, and every
+copied release link, now use the new address for releases started from
+here on. A release that was already open has a build from before the
+change, which can't sign anyone in at the new address: bring `main` into
+its branch so it builds again, or publish it first.
+
+How it behaves:
+
+- `{branch}` is the same name as on `workers.dev`: the release "Spring
+  pricing" is `outboard-spring-pricing.example.com`, and General updates'
+  draft is `outboard-general.example.com`. Only names starting
+  `outboard-` are passed on, so a release can never take the place of
+  `www` or any other subdomain. A branch that isn't Outboard's keeps its
+  `workers.dev` address.
+- The lock and sign-in are the same as before. Someone signed out is sent
+  to the live site to sign in and comes back to the release's address.
+  Cookies are set for that one address, never for the whole domain.
+- The `workers.dev` address still answers, behind the same lock. Outboard
+  itself keeps reading builds there.
+- The address is one level under the domain (`outboard-….example.com`)
+  because Cloudflare's free certificate covers one level. A deeper
+  pattern such as `https://{branch}.preview.example.com` works if you add
+  a certificate for `*.preview.example.com` (Advanced Certificate Manager
+  or Total TLS), with the DNS record named `*.preview` and the route
+  `*.preview.example.com/*`. That also keeps the route away from your
+  other subdomains.
+- Responses at a release's address carry `X-Robots-Tag: noindex`.
+
+**Your other subdomains.** The route `*.example.com/*` runs the router
+for every proxied subdomain that has no more specific route. For any name
+that doesn't start `outboard-` it does one thing: fetch the same request
+on, to whatever answered it before. To keep a subdomain away from it
+altogether, add a route for it with no Worker (dashboard: the domain ›
+Workers Routes › Add route, `blog.example.com/*`, Worker: None). A more
+specific route wins over the wildcard.
+
+**What it costs.** Nothing on the live site: its pages are still served
+as static files, with no Worker run. A page at a release's address takes
+two short hops more than on `workers.dev` (router, then the site's
+Worker), and each of your other proxied subdomains takes one (the
+router).
+
+Cloudflare's newer Worker Previews (`wrangler preview`) can serve previews
+on a custom domain themselves. Outboard isn't tested on them yet (see the
+note in step 7), so this guide stays on aliased versions.
+
 ## Single sign-on with Cloudflare Access
 
 Optional. With it, the sign-in page gains **Continue with single sign-on**,
@@ -339,7 +479,6 @@ In `wrangler.jsonc`:
 | --- | --- |
 | `OUTBOARD_ACCESS_TEAM_DOMAIN` | Your Zero Trust team domain. The team name alone (`acme`) works too. Find it under **Zero Trust › Settings** (the team name and domain). |
 | `OUTBOARD_ACCESS_AUD` | The Access application's AUD tag, from step 2. It changes only if the application is deleted and made again. |
-
 | `OUTBOARD_ACCESS_LABEL` | Optional. The provider's name on the button: `Google` makes it read **Continue with Google**. Unset, it reads **Continue with single sign-on**. Words only: Outboard ships no provider logos, which are trademarks and not openly licensed. |
 
 None is a secret. The first two must both be set for single sign-on to be on. Set
@@ -443,6 +582,19 @@ entry that builds its own.
 - **A preview shows the overlay but every action fails, or it shows an
   old Outboard.** Check `OUTBOARD_URL` is the live address and that
   `run_worker_first` lists `/outboard/*`.
+- **A release's address on your own domain shows a certificate error.**
+  The pattern is more than one level under the domain, or the wildcard
+  record isn't proxied.
+- **A release's address, or another subdomain, shows the live site.** The
+  wildcard route is on the site's own Worker, whose static files answer
+  first. Move it to the router Worker (`wrangler.releases.jsonc`).
+- **A release's address says "Not found".** The deployed `main` doesn't
+  have `OUTBOARD_RELEASE_URL` yet, or it doesn't match the address.
+- **Signing in at a release's address goes round in a loop.** The
+  release's build is older than this setup. Bring `main` into its branch
+  so it builds again.
+- **Error 522 or 523 at a release's address.** The router isn't deployed
+  or has no route, so the request went to the placeholder record.
 - **A release has no preview.** Check Preview Builds are on, the Preview
   command ran in the build's log, and the address it printed matches
   `OUTBOARD_PREVIEW_URL`.
@@ -472,10 +624,18 @@ The binding and option names in this guide are the ones the code reads
 `browser`, `assets.run_worker_first` with a negative pattern, `limits.cpu_ms`,
 `triggers.crons`), the plan limits, the `WORKERS_CI_BRANCH` and
 `WORKERS_CI_COMMIT_SHA` build variables and the `process.env` rule were
-read against Cloudflare's documentation in December 2026. So were the
-Access token's header, signing-key address and claims. Single sign-on was
-tested against tokens signed in the test suite, not against a live Access
-application, and the dashboard's menu names move. Not verified:
+read against Cloudflare's documentation in December 2026. Releases on
+your own domain: the first shape (the route on the site's own Worker,
+0.1.4) was run on a live zone and failed there, because static files
+answer before the Worker. The router Worker replaced it in 0.1.6. On the
+live zone the relay to a release's build, the certificate and `noindex`
+were seen working; the router itself is tested in this repository with
+each Worker stood in for (`packages/outboard/test/release-route.test.ts`)
+and had not been run on a live zone when 0.1.6 shipped. Single sign-on:
+the Access token's header, signing-key address and claims were read
+against Cloudflare's documentation; it was tested against tokens signed in
+the test suite, not against a live Access application, and the
+dashboard's menu names move. Not verified:
 the Preview command on a newly connected Worker (see the note in step 7),
 the exact labels in the Builds settings page, and the Astro adapter
 options on versions other than `@astrojs/cloudflare` 14 with Astro 7.

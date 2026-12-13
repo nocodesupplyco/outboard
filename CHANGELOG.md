@@ -4,8 +4,20 @@ What changed in `@nocodesupplyco/outboard`, newest first. While Outboard
 is 0.x, a minor version (0.1 to 0.2) may change a file format, an option
 or a route; this file says so when one does.
 
-## Unreleased
+## 0.1.6 (2026-12-13)
 
+- Fixed: releases on your own domain on Cloudflare Workers (0.1.4). With
+  the wildcard route on the site's own Worker, its static files answered
+  before its code, so a release's address, and every other subdomain the
+  route caught, showed the live site's pages with no sign-in. The route
+  now belongs to a small router Worker with no files
+  (`@nocodesupplyco/outboard/cloudflare/router`), bound to the site's.
+  **If you set this up on 0.1.4 or 0.1.5, take the wildcard route out of
+  the site's `wrangler.jsonc`** and follow the new steps in
+  `docs/outboard/deploy-cloudflare.md`. The live site is untouched by the
+  router: its pages stay static files.
+- `doctor` flags a wildcard route on the site's Worker, and
+  `OUTBOARD_RELEASE_URL` set with no router.
 - Single sign-on with Cloudflare Access (Google, or any provider Access
   offers) on Cloudflare Workers, from two variables and no code:
   `OUTBOARD_ACCESS_TEAM_DOMAIN` and `OUTBOARD_ACCESS_AUD`. Outboard
@@ -20,6 +32,53 @@ or a route; this file says so when one does.
 - `withOutboard` takes `identity` in its options, for a provider of your
   own; `cloudflareAccess({ teamDomain, aud })` is exported from
   `@nocodesupplyco/outboard/cloudflare`.
+
+## 0.1.5 (2026-12-13)
+
+- `npx @nocodesupplyco/outboard deploy cloudflare` puts an Astro site and
+  Outboard on a Cloudflare Worker: it writes the Worker's files, makes
+  `OUTBOARD_SECRET` and sets it on the Worker without showing it, deploys
+  with wrangler's own sign-in, and prints your sign-in link. The GitHub
+  token is made from a filled-in link and typed hidden. `--builds`
+  connects the Worker to its repository through Cloudflare's API. It adds
+  no dependency. Not yet run against a live Cloudflare account end to
+  end: the files it writes build and bundle, and the Workers Builds call
+  follows Cloudflare's published API.
+- `doctor` checks hosting too: the Worker's settings in the site's folder
+  and what the live site answers (`--url` for a site on any host), each
+  problem with its fix.
+- The package ships a skill for coding agents,
+  `skills/deploy/SKILL.md`, and the `AGENTS.md` that `init` writes points
+  to it: "put this site online" is a request an agent can carry out,
+  leaving a person the sign-ins.
+- The Cloudflare guide says which adapter it is for: `@astrojs/cloudflare`
+  14. Version 15 reads `cloudflare.config.ts` in place of `wrangler.jsonc`.
+
+## 0.1.4 (2026-12-13)
+
+- On Cloudflare Workers, a release can open on your own domain
+  (`https://outboard-spring-pricing.example.com`) instead of `workers.dev`:
+  a proxied wildcard DNS record, the route `*.example.com/*` and
+  `OUTBOARD_RELEASE_URL`. `withOutboard` on the live Worker passes the
+  address on to the release's build; the lock, sign-in and copied links
+  use it. Steps: `docs/outboard/deploy-cloudflare.md`.
+
+## 0.1.3 (2026-12-12)
+
+- Fixed: on a phone, adding a second page to the canvas could crash the
+  tab. The canvas ran two full-length desktop pages at once there, each
+  loading every image on it, which is more memory than a phone gives a
+  tab. A phone now runs one page at a time: the one being looked at.
+
+## 0.1.2 (2026-12-12)
+
+- Fixed: a publish's progress sat at "Waiting for the site to start
+  building… 32%" for the whole build when the GitHub token can't read the
+  host's checks (a fine-grained token can't). It now moves on to "Building
+  the live site", timed against the last publish, until the live site
+  serves the change.
+- A publish made from a draft's preview takes you back to the live site as
+  soon as it is live, without waiting for the next look.
 
 ## 0.1.1 (2026-12-12)
 

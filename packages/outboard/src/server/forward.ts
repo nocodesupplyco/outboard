@@ -47,14 +47,17 @@ export async function forward(req: Request, home: string, options: { branch?: st
   // A forwarded request is answered, never forwarded again: no loop between two misconfigured deployments.
   if (req.headers.has(FORWARDED_ORIGIN)) return text(508, "Outboard: this deployment forwards to the live Outboard, and so did the one that sent this. Check OUTBOARD_URL.");
   const url = new URL(req.url);
+  return relay(req, `${home}${url.pathname}${url.search}`, { [FORWARDED_ORIGIN]: url.origin, "x-forwarded-host": url.host, "x-forwarded-proto": url.protocol.slice(0, -1), ...(options.branch ? { [FORWARDED_BRANCH]: options.branch } : {}) }, options.fetch, "the live site's Outboard");
+}
+
+/** Ask `target` what `req` asked, with `extra` headers, and pass its answer
+ *  back as it is: cookies, redirects and all. */
+export async function relay(req: Request, target: string, extra: Record<string, string>, doFetch: typeof fetch = fetch, who = "the other deployment"): Promise<Response> {
   const headers = new Headers();
   req.headers.forEach((value, key) => {
     if (!HOP_REQUEST.has(key)) headers.set(key, value);
   });
-  headers.set(FORWARDED_ORIGIN, url.origin);
-  headers.set("x-forwarded-host", url.host);
-  headers.set("x-forwarded-proto", url.protocol.slice(0, -1));
-  if (options.branch) headers.set(FORWARDED_BRANCH, options.branch);
+  for (const [key, value] of Object.entries(extra)) headers.set(key, value);
   const method = req.method.toUpperCase();
   let body: Uint8Array | undefined;
   try {
@@ -65,10 +68,10 @@ export async function forward(req: Request, home: string, options: { branch?: st
   }
   let res: Response;
   try {
-    res = await (options.fetch ?? fetch)(`${home}${url.pathname}${url.search}`, { method, headers, ...(body ? { body: body as BodyInit } : {}), redirect: "manual" });
+    res = await doFetch(target, { method, headers, ...(body ? { body: body as BodyInit } : {}), redirect: "manual" });
   } catch (error) {
-    console.error("[outboard] the live Outboard didn't answer:", error instanceof Error ? error.message : error);
-    return text(502, "Outboard: the live site's Outboard didn't answer. Try again in a moment.");
+    console.error(`[outboard] ${who} didn't answer:`, error instanceof Error ? error.message : error);
+    return text(502, `Outboard: ${who} didn't answer. Try again in a moment.`);
   }
   const out = new Headers();
   res.headers.forEach((value, key) => {
@@ -117,7 +120,7 @@ export function previewOriginPattern(pattern: string): RegExp | null {
 }
 
 /** Whether a forwarded origin is one of the site's own: the live site, the Outboard, or a preview of it. */
-export function trustedOrigin(origin: string, own: { siteUrl?: string | undefined; outboardUrl?: string | undefined; previewUrl?: string | undefined }): boolean {
+export function trustedOrigin(origin: string, own: { siteUrl?: string | undefined; outboardUrl?: string | undefined; previewUrl?: string | undefined; releaseUrl?: string | undefined }): boolean {
   const originOf = (u: string | undefined) => {
     try {
       return u ? new URL(u).origin : null;
@@ -127,7 +130,62 @@ export function trustedOrigin(origin: string, own: { siteUrl?: string | undefine
   };
   if (origin === originOf(own.siteUrl) || origin === originOf(own.outboardUrl)) return true;
   const pattern = own.previewUrl ? previewOriginPattern(own.previewUrl) : null;
-  return !!pattern && pattern.test(origin);
+  if (pattern?.test(origin)) return true;
+  // A release's address on the site's own domain: a release's only, so no
+  // other subdomain of the site's is believed.
+  return !!own.previewUrl && !!own.releaseUrl && releaseAddresses(own.previewUrl, own.releaseUrl)?.behind(origin) != null;
+}
+
+/** The header a release's address on the site's own domain is passed on
+ *  under: the address the browser asked at. A preview believes it only
+ *  when it is the one address its own maps to. */
+export const RELEASE_ORIGIN = "x-outboard-release-origin";
+
+export interface ReleaseAddresses {
+  /** Where people open the preview that answers at `origin`; null when it
+   *  isn't a release's (or general updates') preview. */
+  open(origin: string): string | null;
+  /** The preview behind a release's address; null when `origin` isn't one. */
+  behind(origin: string): string | null;
+}
+
+/**
+ * A release's address on the site's own domain (`OUTBOARD_RELEASE_URL`,
+ * `https://{branch}.example.com`) beside where its build answers
+ * (`OUTBOARD_PREVIEW_URL`, `https://{branch}-site.example.workers.dev`): the
+ * same alias in both, so one maps to the other with nothing looked up. Only
+ * Outboard's own branches (`outboard/…`, alias `outboard-…`) have one, so no
+ * other name under the domain is ever taken for a release. Null when either
+ * pattern is unusable.
+ */
+export function releaseAddresses(previewUrl: string, releaseUrl: string): ReleaseAddresses | null {
+  const split = (pattern: string): { before: string; after: string; test: RegExp } | null => {
+    const m = /^(https:\/\/[^/{}]*)\{branch\}([^/{}]*)\/?$/.exec(pattern.trim());
+    if (!m) return null;
+    const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    return { before: m[1]!, after: m[2]!, test: new RegExp(`^${escape(m[1]!)}([a-z0-9][a-z0-9-]*)${escape(m[2]!)}$`) };
+  };
+  const build = split(previewUrl);
+  const release = split(releaseUrl);
+  if (!build || !release) return null;
+  const alias = (from: typeof build, origin: string): string | null => {
+    const found = from.test.exec(origin)?.[1];
+    return found && found.startsWith("outboard-") ? found : null;
+  };
+  const made = (to: typeof build, name: string | null): string | null => {
+    if (!name) return null;
+    try {
+      const url = new URL(`${to.before}${name}${to.after}`);
+      // A DNS label is 63 characters: a longer one has no address here.
+      return url.hostname.split(".").every((label) => label.length <= 63) ? url.origin : null;
+    } catch {
+      return null;
+    }
+  };
+  return {
+    open: (origin) => made(release, alias(build, origin)),
+    behind: (origin) => made(build, alias(release, origin)),
+  };
 }
 
 function text(status: number, body: string): Response {

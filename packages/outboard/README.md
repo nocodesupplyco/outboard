@@ -409,6 +409,13 @@ development and staging (see [above](#what-runs-on-your-machine-is-for-developme
 A live site keeps everything in its GitHub repository through GitHub's
 API, with no checkout. In order:
 
+On Cloudflare Workers with an Astro site, one command does these steps:
+`npx @nocodesupplyco/outboard deploy cloudflare` (see the
+[Cloudflare guide](https://github.com/nocodesupplyco/outboard/blob/main/docs/outboard/deploy-cloudflare.md)).
+A coding agent can run it for you: the package carries its instructions in
+`skills/deploy/SKILL.md`. On any host, `npx @nocodesupplyco/outboard doctor --url https://your-site.example`
+checks the result.
+
 1. Deploy the site where `/outboard` has a server: an Astro adapter,
    Next.js, `serve` in a container, or a Cloudflare Worker (see the
    [Cloudflare guide](https://github.com/nocodesupplyco/outboard/blob/main/docs/outboard/deploy-cloudflare.md)).
@@ -521,7 +528,7 @@ address changes. For a release named "Spring pricing":
 
 | Host | Address |
 | --- | --- |
-| Cloudflare Workers | `https://outboard-spring-pricing-<worker>.<account>.workers.dev/pricing` |
+| Cloudflare Workers | `https://outboard-spring-pricing-<worker>.<account>.workers.dev/pricing`, or on your own domain: `https://outboard-spring-pricing.example.com/pricing` |
 | Vercel | `https://<project>-git-outboard-spring-pricing-<team>.vercel.app/pricing` |
 | Netlify | `https://outboard-spring-pricing--<site>.netlify.app/pricing` |
 | Your own domain | `https://outboard-spring-pricing.preview.example.com/pricing` |
@@ -529,6 +536,12 @@ address changes. For a release named "Spring pricing":
 Outboard finds each preview from what the host reports to GitHub, or from
 `OUTBOARD_PREVIEW_URL`. Give each deployment its own branch: Outboard
 reads the host's variable (see `OUTBOARD_DEPLOY_BRANCH` below).
+
+Vercel and Netlify can put previews on your own domain themselves. On
+Cloudflare Workers, a wildcard DNS record, a small router Worker and
+`OUTBOARD_RELEASE_URL` do it: the site's Worker passes a release's address
+on to its build. The steps are in
+[Deploying on Cloudflare Workers](../../docs/outboard/deploy-cloudflare.md#releases-on-your-own-domain).
 
 With `OUTBOARD_URL` set, a preview runs no Outboard of its own. It answers
 only `loader.js` and `GET /outboard/api/build` and forwards every other
@@ -634,6 +647,7 @@ Most of it is edited in Settings. The file is optional: defaults apply.
 | `OUTBOARD_DEPLOY_COMMIT` | The commit this deployment serves, answered at `GET /outboard/api/build`. Default: the host's `WORKERS_CI_COMMIT_SHA`, `VERCEL_GIT_COMMIT_SHA` or `CF_PAGES_COMMIT_SHA`. |
 | `OUTBOARD_URL` | The live Outboard every deployment of the site uses: the live site's address, set on every deployment. A deployment at another address (a release's preview) forwards `/outboard` there. Unset, every deployment is its own Outboard. |
 | `OUTBOARD_PREVIEW_URL` | For a host that names a branch's build by address and does not report it to GitHub as a deployment (Cloudflare's Workers Builds): `https://{branch}-<worker>.<subdomain>.workers.dev`. It must be https with `{branch}` in the host; `{branch}` stands for the branch as a DNS label (`previewAlias(branch)` from `@nocodesupplyco/outboard/server`). |
+| `OUTBOARD_RELEASE_URL` | Cloudflare Workers only, with `OUTBOARD_PREVIEW_URL`: where people open a release on the site's own domain, `https://{branch}.example.com`. Needs a proxied wildcard DNS record and the router Worker (`@nocodesupplyco/outboard/cloudflare/router`) on the route `*.example.com/*`, never the site's own Worker. |
 | `OUTBOARD_ROOT` | Outboard's folder, relative to the working directory (default `<repo>/outboard`). |
 | `OUTBOARD_CORPUS_ROOT` | The structured content folder (default `<repo>/outboard/content` when it holds a `corpus.config.json`). On the GitHub store, its path in the repository. |
 | `RESEND_API_KEY` + `OUTBOARD_MAIL_FROM` | Optional: email sign-in links through Resend. |
@@ -654,10 +668,12 @@ prints the usage and `--version` the version.
 | `init --email <you@example.com> [--name <name>] [--site <name>] [--dir <path>] [--url <origin>] [--no-commit]` | Sets Outboard up in this repository: `outboard.json` and `users.json` (you, as admin), the local secret kept out of git, one commit. It never overwrites. |
 | `serve [--dir <path>] [--port 4400] [--host 127.0.0.1] [--base /outboard] [--site-url <origin>]` | Serves Outboard's routes and a folder of static files, adding the loader's script tag to every HTML page that lacks it. `--host 0.0.0.0` reaches it from a phone on the same network. |
 | `serve --proxy <url>` | The same in front of a server you already run. |
+| `deploy cloudflare [--name <worker>] [--branch <live branch>] [--screenshots] [--dry-run]` | Puts an Astro site and Outboard on a Cloudflare Worker, with wrangler signed in: writes the Worker's files, makes `OUTBOARD_SECRET` and sets it on the Worker without showing it, deploys, and prints your sign-in link. Asks for the GitHub token at a terminal (typed hidden), or reads `OUTBOARD_GITHUB_TOKEN`. Safe to run again. |
+| `deploy cloudflare --builds [--account <id>]` | After a push: connects the Worker to its repository through Cloudflare's API, so each push builds the site and each release gets a preview. Says the dashboard's settings when it can't. |
 | `link <email> [--url <origin>]` | Prints a sign-in link for someone in `users.json`, good for 7 days. Signed with `OUTBOARD_SECRET`, else this checkout's secret. |
 | `token --agent <id> [--scope <release\|main\|*>] [--url <origin>]` | Prints an agent's key for the MCP queue and the command to connect. |
 | `eject <content\|inbox\|settings\|thread> [--force]` | Copies one of Outboard's panels into `outboard/mods/ejected/<piece>/` for you to change. |
-| `doctor [--merge]` | For each ejected piece, what changed in Outboard's copy since. `--merge` folds those changes into yours. |
+| `doctor [--merge] [--url <origin>]` | What needs attention, each with its fix. Hosting: the Worker's settings in this folder and what the live site answers (`--url` checks a site on any host). Ejected pieces: what changed in Outboard's copy since; `--merge` folds those changes into yours. Exits 1 while anything does. |
 
 ### Bindings in detail
 
@@ -666,6 +682,7 @@ prints the usage and `--version` the version.
 | `@nocodesupplyco/outboard/server` | The framework-free core. `createOutboard(options).handle(request)` takes a Web `Request` and returns a `Response` for every route under `/outboard`, or `null` for anything else so the host falls through to its own pages. |
 | `@nocodesupplyco/outboard/astro` | The Astro integration: one on-demand route at `/outboard/[...path]` and the loader on every page. |
 | `@nocodesupplyco/outboard/next` | Route handlers (`outboard`) and `withOutboard(nextConfig)`. Also `whoIs`, `signInPath` and `siteSetting` for the site's own pages. |
+| `@nocodesupplyco/outboard/cloudflare/router` | The router Worker for releases on the site's own domain: its default export, on a wildcard route, with the site's Worker bound as `OUTBOARD_SITE`. |
 | `@nocodesupplyco/outboard/next/gate` | `proxy`, the lock on a release's preview, for `proxy.ts`; `outboardGate()` to call from a proxy of your own. |
 | `@nocodesupplyco/outboard/node` | `serve({ port, dir \| proxy, ...options })` on `node:http`. The command wraps it. |
 | `@nocodesupplyco/outboard/cloudflare` | `withOutboard` for a Worker entry. With `@nocodesupplyco/outboard/astro/instance` (the site's own Outboard) and `@nocodesupplyco/outboard/cloudflare/agent` (the `OutboardAgent` Workflow class). |

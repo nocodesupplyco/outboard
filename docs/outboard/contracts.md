@@ -1551,7 +1551,7 @@ when the release changed the corpus.
 | `POST /outboard/api/releases/:slug/move` | Move changes: `{ files, to }` — the files as the release has them committed on release `to` (`main`: general updates, where they draft on a hosted store), then put back in this one as `discard` does; two commits as the person. `{ release, to, files }`; 403 without `edit`; 400 for the same release; 409 when `to` changed one of the files too (nothing moves), when general updates go live as made, or when `to` is published |
 | `GET /outboard/api/releases/:slug/changes?thread=n` | The same, only for commits whose subject names `#n` (a thread's own changes), without `conversation` and `check` |
 | `POST /outboard/api/releases/:slug/publish` | `{ release, active, note?, commit }` — `commit`: the live branch's head after it, what the live site builds next; 403 without `publish`; 409 with `{ error, check }` while the corpus check finds errors; 409 on a merge conflict, naming the files both changed (nothing published). With `Accept: application/x-ndjson` it answers as it goes: a line `{ "step" }` as each step begins — `check`, `save` (the release marked published; for General updates, the publish recorded), `merge`, `switch` (a checkout back on the live branch) — then `{ "done": <the answer> }`, or `{ "status", "error", "check"? }` for a refusal; no cookie is set, since a published release in it reads as general feedback |
-| `GET /outboard/api/published?commit=` | Where a publish is on its way to the live site: `{ state: "live" }` once the live site (outboard.json's address, else this deployment) serves the commit or one after it, or a commit that differs from it only in Outboard's own files, which build nothing; `built` when the host's build finished and the live site doesn't serve it yet; `building`, with `startedAt` and `typicalMs` (how long the live branch's last finished build took); `waiting` before the host reports a build; `failed`. A store whose host reports no builds and a live site that says nothing of its commit: `live` |
+| `GET /outboard/api/published?commit=` | Where a publish is on its way to the live site: `{ state: "live" }` once the live site (outboard.json's address, else this deployment) serves the commit or one after it, or a commit that differs from it only in Outboard's own files, which build nothing; `built` when the host's build finished and the live site doesn't serve it yet; `building`, with `startedAt` and `typicalMs` (how long the live branch's last finished build took); `waiting` before the host reports a build; `failed`. A store whose host reports no builds and a live site that says nothing of its commit: `live`. The overlay takes a `waiting` of more than a few seconds, on a host that reports no build (a token that can't read its checks), as the build under way from the merge, measured against how long this browser's last publish took |
 | `POST /outboard/api/releases/:slug/undo` | Undo a published release: `{ before? }` starts a release, `Undo “<name>”` — or with `before: true`, `Roll back to before “<name>”` — from the base it published into, its draft one commit as the person that takes the publish back (three-way, so changes published since stay) or puts every file as it was just before it published. Outboard's own files never move. The new `Release` (201), active as a new release is, its proposed change opened after. 403 without `edit`; 409 when it never published, when its publish can't be found, when a later change edited the same lines (undo alone: roll back instead), or when nothing would change — and then no release is left behind |
 | `DELETE /outboard/api/releases/:slug` | Delete Release: `{ release, active }` — the release marked `deleted` on its branch, its proposed change closed; general updates when it was the person's release. 403 unless whoever started it (with `edit`) or `publish`; 409 for `main` or a published release; 404 once deleted |
 
@@ -1827,7 +1827,21 @@ the site's own pages from its `ASSETS` binding, and keeps the repository's
 unchanging objects in the Worker's cache (nothing to bind). A host that names a
 branch's build by address, not by a GitHub deployment, sets
 `OUTBOARD_PREVIEW_URL` (`https://{branch}-site.example.workers.dev`): the
-GitHub store's `previewUrl`. `{branch}` is `previewAlias(branch)` —
+GitHub store's `previewUrl`. With it, `OUTBOARD_RELEASE_URL`
+(`https://{branch}.example.com`, the store's `releaseUrl`) names where
+people open a release on the site's own domain: a `Preview`'s `url` is
+then that address and its `reads` the build's, which Outboard itself
+keeps reading. Only an alias starting `outboard-` has such an address.
+A router Worker with no assets
+(`@nocodesupplyco/outboard/cloudflare/router`) holds the wildcard route:
+a request at a host starting `outboard-` it hands to the site's Worker
+(its `OUTBOARD_SITE` service binding) at `<base>/~release<path>` with
+`X-Outboard-Release-Origin`; any other it fetches on as it came.
+`withOutboard` on the live deployment passes what it is handed, at a
+release's address only, on to the build, and the build answers as if
+asked there, believing the header only when it is the one address its
+own maps to. The route is never the site's own Worker's: its static
+assets answer before its code. `{branch}` is `previewAlias(branch)` —
 lowercase letters, digits and dashes, starting with a letter, fitted to
 its DNS label (a name too long is cut and told apart by four hex digits
 of its hash). The preview says which commit it serves at its own

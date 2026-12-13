@@ -65,7 +65,7 @@ export { PresenceBoard, PRESENCE_TTL_MS, type Present, type PresenceAt, type Pre
 export { gitStore, memoryStore, StoreConflictError, DirtyTreeError, gitToplevel, type RepoStore, type MemoryStore, type StoreChange, type StoreAuthor, type GitStoreOptions } from "./store.js";
 export { githubStore, GithubApiError, GithubRateLimitError, type GithubStoreOptions, type GithubStore, type ObjectKeep, type GithubAppAuth } from "./github.js";
 export { githubStoreFromEnv, deployBranch, deployCommit, hostWaitUntil } from "./hosted.js";
-export { previewAlias, previewAddress } from "./preview.js";
+export { previewAlias, previewAddress, releaseAddresses, type ReleaseAddresses } from "./preview.js";
 export { Signer, resolveSecret, ensureGitignored, safeNext, type AgentPayload, type PersonPayload, type SessionPayload, type LinkPayload } from "./auth.js";
 export { resendMailer, mailerFromEnv, type Mailer, type MagicLinkMail } from "./mail.js";
 export type { Passkey } from "./types.js";
@@ -1186,7 +1186,7 @@ export function createOutboard(options: OutboardOptions = {}): Outboard {
     const origin = originOf(target);
     if (!origin) return false;
     const own = [here, options.localUrl, siteUrl, outboardUrl].map((o) => (o ? originOf(o) : null));
-    if (own.includes(origin) || trustedOrigin(origin, { siteUrl, outboardUrl, previewUrl: process.env.OUTBOARD_PREVIEW_URL })) return true;
+    if (own.includes(origin) || trustedOrigin(origin, { siteUrl, outboardUrl, previewUrl: process.env.OUTBOARD_PREVIEW_URL, releaseUrl: process.env.OUTBOARD_RELEASE_URL })) return true;
     // A hosted draft's preview, wherever its host put it.
     const preview = r.service.store.preview?.bind(r.service.store);
     if (!preview) return false;
@@ -1361,7 +1361,7 @@ export function createOutboard(options: OutboardOptions = {}): Outboard {
     // asked there — its cookies, its sign-in handoffs, its pages — for the
     // site's own addresses only; any other is answered as here.
     const from = forwardedFrom(req);
-    const forwarded = !!from && trustedOrigin(from.origin, { siteUrl, outboardUrl, previewUrl: process.env.OUTBOARD_PREVIEW_URL });
+    const forwarded = !!from && trustedOrigin(from.origin, { siteUrl, outboardUrl, previewUrl: process.env.OUTBOARD_PREVIEW_URL, releaseUrl: process.env.OUTBOARD_RELEASE_URL });
     let hereBranch: string | undefined;
     if (from && forwarded) {
       const body = method === "GET" || method === "HEAD" ? undefined : await requestBytes(req);
@@ -1403,7 +1403,7 @@ export function createOutboard(options: OutboardOptions = {}): Outboard {
     // The address this request names is believed only on a developer's
     // machine, where the site names none, or where it is one of the site's
     // own. Elsewhere a caller sets it: the site's address instead.
-    const here = local(req, ctx) || !siteUrl || trustedOrigin(url.origin, { siteUrl, outboardUrl, previewUrl: process.env.OUTBOARD_PREVIEW_URL }) ? url.origin : (originOf(siteUrl) ?? url.origin);
+    const here = local(req, ctx) || !siteUrl || trustedOrigin(url.origin, { siteUrl, outboardUrl, previewUrl: process.env.OUTBOARD_PREVIEW_URL, releaseUrl: process.env.OUTBOARD_RELEASE_URL }) ? url.origin : (originOf(siteUrl) ?? url.origin);
 
     // Outboard as its own OAuth server: an app connects to /mcp from
     // its address alone, and works there as the person who allowed it.

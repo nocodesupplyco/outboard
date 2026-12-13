@@ -40,7 +40,9 @@
 
 import { assetVersion, CHUNK, outboardFile, IMMUTABLE } from "../server/assets.js";
 import { CaptureUnavailable, clamp, inspectScript, pageUrl, runScript, type Capturer, type ColorScheme, type Inspection } from "../server/capture.js";
+import { relay } from "../server/forward.js";
 import type { Outboard, OutboardOptions } from "../server/index.js";
+import { RELEASE_ORIGIN, releaseAddresses } from "../server/preview.js";
 import { cloudflareAccess } from "./access.js";
 
 export { cloudflareAccess, type CloudflareAccessOptions } from "./access.js";
@@ -236,6 +238,55 @@ export function cloudflareOptions(): Pick<OutboardOptions, "agentDispatch" | "si
   };
 }
 
+/** Where the router Worker (`./router.ts`) hands the site's Worker a request
+ *  at a release's address, under Outboard's base path: a path the Worker
+ *  answers before its static assets do. */
+export const RELEASE_VIA = "/~release";
+
+/**
+ * A release at an address on the site's own domain. Cloudflare gives a
+ * branch's build an address on workers.dev only, so a small router Worker
+ * with no assets (`@nocodesupplyco/outboard/cloudflare/router`) holds the
+ * route `*.example.com/*` and hands a request at a release's address to
+ * the live deployment, under `<base>/~release`. With `OUTBOARD_RELEASE_URL`
+ * (`https://{branch}.example.com`) the live deployment passes it to that
+ * release's build, which answers as if it had been asked there: its lock,
+ * its sign-in and its cookies are the address's own.
+ *
+ * The route can't be this Worker's own: a Worker's static assets answer
+ * before its code, so the live site's files would be served at every
+ * subdomain the route catches.
+ *
+ * Answers a Response when the request is passed on (or isn't a release's),
+ * a Request when a build takes one passed to it, null for any other.
+ */
+export async function releaseRoute(request: Request, basePath = "/outboard", env: Record<string, string | undefined> = (globalThis as { process?: { env?: Record<string, string | undefined> } }).process?.env ?? {}, doFetch: typeof fetch = fetch): Promise<Response | Request | null> {
+  const previewUrl = env.OUTBOARD_PREVIEW_URL?.trim();
+  const releaseUrl = env.OUTBOARD_RELEASE_URL?.trim();
+  const said = request.headers.get(RELEASE_ORIGIN);
+  const addresses = previewUrl && releaseUrl ? releaseAddresses(previewUrl, releaseUrl) : null;
+  const url = new URL(request.url);
+  const via = `${basePath}${RELEASE_VIA}`;
+  const handed = url.pathname === via || url.pathname.startsWith(`${via}/`);
+  if (said === null && !handed) return null;
+  const headers = new Headers(request.headers);
+  headers.delete(RELEASE_ORIGIN);
+  const plain = new Request(request, { headers });
+  // From the router: on to the release's build, by the address asked at.
+  if (handed) {
+    const build = addresses?.behind(url.origin);
+    if (!build) return new Response("Not found", { status: 404, headers: { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store", "X-Robots-Tag": "noindex" } });
+    const res = await relay(plain, `${build}${url.pathname.slice(via.length) || "/"}${url.search}`, { [RELEASE_ORIGIN]: url.origin }, doFetch, "this release's preview");
+    // Cloudflare marks a workers.dev preview noindex; here it is ours to say.
+    const out = new Headers(res.headers);
+    out.set("X-Robots-Tag", "noindex");
+    return new Response(res.body, { status: res.status, statusText: res.statusText, headers: out });
+  }
+  // A build asked on a release's behalf: only its own release's address is
+  // believed, which anyone could have worked out, so the header opens nothing.
+  return addresses && said === addresses.open(url.origin) ? new Request(`${said}${url.pathname}${url.search}`, plain) : plain;
+}
+
 /** A deployment's own copy of an Outboard file, kept for good when it is the version asked for. */
 async function byVersion(res: Response, url: URL, chunk = false): Promise<Response> {
   if (chunk && res.status === 200) {
@@ -260,10 +311,16 @@ export function withOutboard<H extends { fetch(request: Request, env: never, ctx
   return {
     ...handler,
     async fetch(request: Request, env: unknown, ctx: unknown) {
-      const url = new URL(request.url);
-      remember(env, url.origin, options);
+      // The bindings first: the site's Outboard is made from them.
+      remember(env, undefined, options);
+      // A release at its own address on the site's domain.
       const instance = outboard();
       const base = instance.basePath;
+      const routed = await releaseRoute(request, base);
+      if (routed instanceof Response) return routed;
+      if (routed) request = routed;
+      const url = new URL(request.url);
+      remember(env, url.origin, options);
       if (base && (url.pathname === base || url.pathname.startsWith(`${base}/`) || url.pathname.startsWith("/.well-known/oauth-"))) {
         const waitUntil = (ctx as Partial<Context> | undefined)?.waitUntil?.bind(ctx);
         const ip = request.headers.get("cf-connecting-ip");

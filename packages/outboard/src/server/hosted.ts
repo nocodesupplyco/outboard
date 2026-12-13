@@ -2,6 +2,7 @@
 // store, set up from the deployment's environment, and what the host offers
 // for work that outlives a response.
 
+import { releaseAddresses } from "./preview.js";
 import { githubStore, type GithubStore, type ObjectKeep } from "./github.js";
 
 type Env = Record<string, string | undefined>;
@@ -36,6 +37,10 @@ export function githubStoreFromEnv(env: Env = process.env, overrides: { defaultB
   // A host whose previews are found by address (Cloudflare's).
   const previewUrl = env.OUTBOARD_PREVIEW_URL?.trim();
   if (previewUrl && !/^https:\/\/[^/]*\{branch\}/.test(previewUrl)) throw new Error(`OUTBOARD_PREVIEW_URL must be an https address with {branch} in its host, like https://{branch}-site.example.workers.dev, not “${previewUrl}”.`);
+  // A release's address on the site's own domain, passed on to its build.
+  const releaseUrl = env.OUTBOARD_RELEASE_URL?.trim();
+  if (releaseUrl && !previewUrl) throw new Error("OUTBOARD_RELEASE_URL names where a release is opened; OUTBOARD_PREVIEW_URL must say where its build answers.");
+  if (releaseUrl && !releaseAddresses(previewUrl!, releaseUrl)) throw new Error(`OUTBOARD_RELEASE_URL must be an https address with {branch} in its host and no path, like https://{branch}.example.com, not “${releaseUrl}”.`);
   const apiUrl = env.OUTBOARD_GITHUB_API_URL?.trim();
   return githubStore({
     owner: m[1]!,
@@ -44,7 +49,7 @@ export function githubStoreFromEnv(env: Env = process.env, overrides: { defaultB
     ...(token ? { token } : { app: { appId: appId!, privateKey: privateKey!.replace(/\\n/g, "\n"), installationId: installationId! } }),
     ...(branch ? { branch } : {}),
     ...(defaultBranch ? { defaultBranch } : {}),
-    ...(previewUrl ? { previewUrl, ...(overrides.previewBuild ? { previewBuild: overrides.previewBuild } : {}), ...(overrides.previewIgnore ? { previewIgnore: overrides.previewIgnore } : {}), ...(overrides.previewContent ? { previewContent: overrides.previewContent } : {}) } : {}),
+    ...(previewUrl ? { previewUrl, ...(releaseUrl ? { releaseUrl } : {}), ...(overrides.previewBuild ? { previewBuild: overrides.previewBuild } : {}), ...(overrides.previewIgnore ? { previewIgnore: overrides.previewIgnore } : {}), ...(overrides.previewContent ? { previewContent: overrides.previewContent } : {}) } : {}),
     // GitHub Enterprise Server, or a stand-in.
     ...(apiUrl ? { apiUrl } : {}),
     ...(overrides.objects ? { objects: overrides.objects } : {}),
