@@ -294,6 +294,10 @@ Open Preview takes you there, signed in.
 
 ## Releases on your own domain
 
+`npx @nocodesupplyco/outboard doctor` checks this setup once
+`OUTBOARD_RELEASE_URL` is in `wrangler.jsonc`: the address, the wildcard
+route, and that a name under the domain answers.
+
 Cloudflare gives a branch's build an address on `workers.dev`. To open a
 release at `https://outboard-spring-pricing.example.com` instead, the live
 Worker passes requests at that address on to the release's build. It
