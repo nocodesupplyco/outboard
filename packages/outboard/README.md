@@ -409,6 +409,13 @@ development and staging (see [above](#what-runs-on-your-machine-is-for-developme
 A live site keeps everything in its GitHub repository through GitHub's
 API, with no checkout. In order:
 
+On Cloudflare Workers with an Astro site, one command does these steps:
+`npx @nocodesupplyco/outboard deploy cloudflare` (see the
+[Cloudflare guide](https://github.com/nocodesupplyco/outboard/blob/main/docs/outboard/deploy-cloudflare.md)).
+A coding agent can run it for you: the package carries its instructions in
+`skills/deploy/SKILL.md`. On any host, `npx @nocodesupplyco/outboard doctor --url https://your-site.example`
+checks the result.
+
 1. Deploy the site where `/outboard` has a server: an Astro adapter,
    Next.js, `serve` in a container, or a Cloudflare Worker (see the
    [Cloudflare guide](https://github.com/nocodesupplyco/outboard/blob/main/docs/outboard/deploy-cloudflare.md)).
@@ -630,10 +637,12 @@ prints the usage and `--version` the version.
 | `init --email <you@example.com> [--name <name>] [--site <name>] [--dir <path>] [--url <origin>] [--no-commit]` | Sets Outboard up in this repository: `outboard.json` and `users.json` (you, as admin), the local secret kept out of git, one commit. It never overwrites. |
 | `serve [--dir <path>] [--port 4400] [--host 127.0.0.1] [--base /outboard] [--site-url <origin>]` | Serves Outboard's routes and a folder of static files, adding the loader's script tag to every HTML page that lacks it. `--host 0.0.0.0` reaches it from a phone on the same network. |
 | `serve --proxy <url>` | The same in front of a server you already run. |
+| `deploy cloudflare [--name <worker>] [--branch <live branch>] [--screenshots] [--dry-run]` | Puts an Astro site and Outboard on a Cloudflare Worker, with wrangler signed in: writes the Worker's files, makes `OUTBOARD_SECRET` and sets it on the Worker without showing it, deploys, and prints your sign-in link. Asks for the GitHub token at a terminal (typed hidden), or reads `OUTBOARD_GITHUB_TOKEN`. Safe to run again. |
+| `deploy cloudflare --builds [--account <id>]` | After a push: connects the Worker to its repository through Cloudflare's API, so each push builds the site and each release gets a preview. Says the dashboard's settings when it can't. |
 | `link <email> [--url <origin>]` | Prints a sign-in link for someone in `users.json`, good for 7 days. Signed with `OUTBOARD_SECRET`, else this checkout's secret. |
 | `token --agent <id> [--scope <release\|main\|*>] [--url <origin>]` | Prints an agent's key for the MCP queue and the command to connect. |
 | `eject <content\|inbox\|settings\|thread> [--force]` | Copies one of Outboard's panels into `outboard/mods/ejected/<piece>/` for you to change. |
-| `doctor [--merge]` | For each ejected piece, what changed in Outboard's copy since. `--merge` folds those changes into yours. |
+| `doctor [--merge] [--url <origin>]` | What needs attention, each with its fix. Hosting: the Worker's settings in this folder and what the live site answers (`--url` checks a site on any host). Ejected pieces: what changed in Outboard's copy since; `--merge` folds those changes into yours. Exits 1 while anything does. |
 
 ### Bindings in detail
 

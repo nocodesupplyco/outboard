@@ -67,6 +67,9 @@ through Outboard (over MCP, Settings › Connect your AI on the site, or its
 overlay), so the right person signs the commit, roles are checked, mentions
 wake agents and people are notified. A change a thread asks for is an
 ordinary commit on its branch: \`main\`, or \`outboard/<release>\` for a release.
+
+To put the site online, or to fix its hosting, follow
+\`node_modules/@nocodesupplyco/outboard/skills/deploy/SKILL.md\`.
 `;
 }
 

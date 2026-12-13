@@ -5,13 +5,16 @@
 //   outboard token --agent <id> [--scope main|<release>|*] [--url http://localhost:4400] [--root outboard]
 //   outboard link <email> [--url <origin>] [--root outboard]
 //   outboard eject <content|inbox|settings|thread> [--root outboard] [--force]
-//   outboard doctor [--merge] [--root outboard]
+//   outboard doctor [--merge] [--url <origin>] [--root outboard]
+//   outboard deploy cloudflare [--name <worker>] [--branch main] [--screenshots] [--dry-run] | --builds [--account <id>]
 //   outboard <command> --help | outboard --version
 
+import { existsSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { createOutboard, connectCommand } from "../server/index.js";
 import { VERSION } from "../server/version.js";
 import { gitToplevel } from "../server/store.js";
+import { checkHosting, connectBuilds, deployCloudflare, buildSettingsText, runIn } from "./deploy.js";
 import { doctor, eject, PIECES } from "./eject.js";
 import { serve } from "./index.js";
 import { initOutboard } from "./init.js";
@@ -41,11 +44,23 @@ const USAGE = `outboard — Outboard from the command line
       change it as you like; Outboard draws your copy in place of its own. It
       imports Outboard's internals, which change between versions.
 
-  outboard doctor [--merge]
-      For each ejected piece, what changed in Outboard's copy since you ejected
-      it (a diff), and anything it imports from internal that this version
-      doesn't offer. --merge folds those changes into your copy (git
-      merge-file, conflicts marked).
+  outboard doctor [--merge] [--url <origin>]
+      What needs attention. Hosting: the Worker's settings in this folder and
+      what the live site answers (its address from wrangler.jsonc, or --url),
+      each problem with its fix. Ejected pieces: what changed in Outboard's
+      copy since you ejected one; --merge folds those changes into your copy.
+      Exits 1 while anything needs attention.
+
+  outboard deploy cloudflare [--name <worker>] [--branch <live branch>] [--screenshots] [--dry-run]
+      Put an Astro site and Outboard on a Cloudflare Worker, in the site's
+      folder, with wrangler signed in (npx wrangler login). Writes the
+      Worker's files, makes OUTBOARD_SECRET and sets it on the Worker without
+      showing it, deploys, and prints your sign-in link. The GitHub token is
+      asked for at a terminal (typed hidden) or read from OUTBOARD_GITHUB_TOKEN.
+      Safe to run again: it keeps what is there.
+  outboard deploy cloudflare --builds [--account <id>]
+      After a push: connect the Worker to its repository, so each push builds
+      the site and each release gets a preview.
 
   --root is Outboard's folder (default <repo>/outboard), relative to here.
   --help (-h) prints this; --version (-v) prints Outboard's version.
@@ -61,7 +76,7 @@ function parse(argv: string[]): { command: string | undefined; flags: Record<str
   for (let i = 0; i < rest.length; i++) {
     const arg = rest[i]!;
     if (!arg.startsWith("--")) {
-      if (i === 0 && (command === "link" || command === "eject")) {
+      if (i === 0 && (command === "link" || command === "eject" || command === "deploy")) {
         positional = arg;
         continue;
       }
@@ -89,6 +104,37 @@ function localOrigin(url: string | undefined): string | null {
   } catch {
     return null;
   }
+}
+
+/** Shows where to make the token, then reads it from the terminal without showing it. */
+function askHidden(link: string): Promise<string> {
+  console.log("");
+  console.log("Outboard needs a GitHub token for this one repository. Make it here (choose “Only select repositories”, pick the repository, Generate):");
+  console.log(`  ${link}`);
+  process.stdout.write("Paste the token (it won't show), or press Enter to set it later: ");
+  return new Promise((done) => {
+    const stdin = process.stdin;
+    let value = "";
+    stdin.setRawMode(true);
+    stdin.resume();
+    stdin.setEncoding("utf8");
+    const onData = (chunk: string): void => {
+      for (const c of chunk) {
+        if (c === "\r" || c === "\n" || c === "\u0003" || c === "\u0004") {
+          stdin.setRawMode(false);
+          stdin.pause();
+          stdin.off("data", onData);
+          process.stdout.write("\n");
+          if (c === "\u0003") process.exit(130);
+          done(value);
+          return;
+        }
+        if (c === "\u007f" || c === "\b") value = value.slice(0, -1);
+        else if (c >= " ") value += c;
+      }
+    };
+    stdin.on("data", onData);
+  });
 }
 
 async function main(): Promise<void> {
@@ -139,9 +185,17 @@ async function main(): Promise<void> {
       console.log("It builds with esbuild (npm i -D esbuild). After updating Outboard, run npx @nocodesupplyco/outboard doctor.");
       return;
     }
+    // Hosting first, when this folder has a Worker's settings or a site was named.
+    let bad = false;
+    const findings = flags.url || existsSync(join(process.cwd(), "wrangler.jsonc")) ? await checkHosting({ cwd: process.cwd(), ...(flags.url ? { url: flags.url } : {}) }) : [];
+    for (const f of findings) {
+      console.log(`${f.ok ? "ok " : "FIX"}  ${f.what}`);
+      if (f.fix) console.log(`     ${f.fix}`);
+      bad ||= !f.ok;
+    }
+    if (findings.length) console.log("");
     const reports = doctor(outboardDir, { merge: flags.merge === "true" });
     if (!reports.length) console.log("Nothing is ejected.");
-    let bad = false;
     for (const r of reports) {
       const state = r.conflicts !== undefined ? (r.conflicts ? `merged, ${r.conflicts} conflict(s) marked in your copy` : "merged cleanly") : r.changed ? "changed in Outboard since you ejected it" : "up to date";
       console.log(`${r.piece} (from ${r.from}): ${state}`);
@@ -150,6 +204,62 @@ async function main(): Promise<void> {
       bad ||= r.missing.length > 0 || !!r.conflicts || (r.changed && r.conflicts === undefined);
     }
     if (bad) process.exitCode = 1;
+    return;
+  }
+  if (command === "deploy") {
+    if (positional !== "cloudflare") throw new Error(`deploy needs a host, and the one it knows is cloudflare: npx @nocodesupplyco/outboard deploy cloudflare.${positional ? ` “${positional}” isn't set up by this command yet: see “Hosting it for a team” in the README.` : ""}`);
+    const cwd = process.cwd();
+    const common = { cwd, ...(flags.name ? { name: flags.name } : {}), ...(flags.branch ? { branch: flags.branch } : {}) };
+    if (flags.builds === "true") {
+      const got = await connectBuilds({ ...common, ...(flags.account ? { account: flags.account } : {}) });
+      if (got.connected) {
+        console.log(`${got.name} is connected to its repository: a push to ${got.settings.branch} builds the live site, and any other branch a preview.`);
+        console.log("Check it: npx @nocodesupplyco/outboard doctor");
+        return;
+      }
+      console.log(`Not connected: ${got.why}`);
+      console.log("");
+      console.log(`Connect it by hand instead. ${buildSettingsText(got.name, got.settings)}`);
+      process.exitCode = 1;
+      return;
+    }
+    const envToken = process.env.OUTBOARD_GITHUB_TOKEN?.trim();
+    const result = await deployCloudflare({
+      ...common,
+      screenshots: flags.screenshots === "true",
+      dryRun: flags["dry-run"] === "true",
+      run: runIn(cwd, (text) => process.stderr.write(text)),
+      log: (line) => console.log(line),
+      ...(envToken ? { githubToken: envToken } : {}),
+      // Only a person at a terminal is asked. An agent running this is told what the person does instead.
+      ...(process.stdin.isTTY && process.stdout.isTTY ? { askToken: askHidden } : {}),
+      link: async (secret, origin) => {
+        const before = process.env.OUTBOARD_SECRET;
+        process.env.OUTBOARD_SECRET = secret;
+        try {
+          const outboard = createOutboard({ ...(root ? { root } : {}) });
+          const admin = (await (await outboard.service()).settings()).users.find((u) => u.role === "admin");
+          return admin ? await outboard.signInLink(admin.email, origin) : null;
+        } finally {
+          if (before === undefined) delete process.env.OUTBOARD_SECRET;
+          else process.env.OUTBOARD_SECRET = before;
+        }
+      },
+    });
+    if (flags["dry-run"] === "true") return;
+    console.log("");
+    if (result.url) console.log(`Live at ${result.url}`);
+    for (const f of result.changed) console.log(`  ${f}`);
+    if (result.signIn) {
+      console.log("");
+      console.log("Your sign-in link, good for 7 days or until you save a passkey. Treat it like a password:");
+      console.log(`  ${result.signIn}`);
+    }
+    if (result.todo.length) {
+      console.log("");
+      console.log("Left to do:");
+      result.todo.forEach((t, i) => console.log(`${i + 1}. ${t}`));
+    }
     return;
   }
   if (command === "serve") {

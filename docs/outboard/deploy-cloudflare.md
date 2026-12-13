@@ -6,6 +6,26 @@ for an Astro site built with `@astrojs/cloudflare`, the setup Outboard is
 tested on. The Worker entry takes any handler with a `fetch`, so another
 framework's Worker follows the same steps with its own build.
 
+**The short way.** In the site's folder, with Outboard set up
+(`npm create outboard`) and the repository on GitHub:
+
+```sh
+npx wrangler login                                      # once: opens your browser
+npx @nocodesupplyco/outboard deploy cloudflare          # steps 1 to 6 below
+git add -A && git commit -m "Host on Cloudflare" && git push
+npx @nocodesupplyco/outboard deploy cloudflare --builds # step 7
+npx @nocodesupplyco/outboard doctor                     # checks all of it
+```
+
+Or ask your coding agent to "put this site online": the package carries
+its instructions (`node_modules/@nocodesupplyco/outboard/skills/deploy/SKILL.md`).
+The rest of this guide is what those commands do, for doing it by hand or
+changing it after.
+
+This guide is for `@astrojs/cloudflare` 14. From 15 the adapter reads
+`cloudflare.config.ts` in place of `wrangler.jsonc`, which Outboard isn't
+tested on yet.
+
 Placeholders used below: `my-site` (the Worker's name), `my-subdomain`
 (your account's `workers.dev` subdomain), `my-org/my-site` (the GitHub
 repository) and `main` (the branch the live site is built from).
@@ -30,7 +50,7 @@ repository) and `main` (the branch the live site is built from).
 Install the adapter, wrangler and, for screenshots, the browser driver:
 
 ```sh
-npm i @nocodesupplyco/outboard @astrojs/cloudflare
+npm i @nocodesupplyco/outboard @astrojs/cloudflare@14
 npm i -D wrangler
 npm i @cloudflare/puppeteer     # only for the agent's screenshots
 npm i @anthropic-ai/sdk         # only for the built-in agent
