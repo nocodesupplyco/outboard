@@ -17,6 +17,8 @@ or a route; this file says so when one does.
   of `https://www.example.com` while the site is still on staging).
   `OUTBOARD_URL` now wins over the framework's `site` and outboard.json's
   `site.url` for sign-in, handoffs, passkeys and origin checks.
+- A release built before releases had their own address now says so on
+  the sign-in page, where it used to redirect in a loop.
 - `doctor` says when a wildcard route is still on the site's Worker in
   Cloudflare. Taking a route out of `wrangler.jsonc` and deploying doesn't
   delete it: delete it in the dashboard, under the domain's Workers Routes.

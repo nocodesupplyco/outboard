@@ -52,7 +52,7 @@ import { writerMissing } from "@nocodesupplyco/outboard-models/writer";
 import { elsewhere, originOf, pagesOf } from "./preview.js";
 import { deployBranch, deployCommit, githubStoreFromEnv } from "./hosted.js";
 import { GithubRateLimitError, type ObjectKeep } from "./github.js";
-import { forward, forwardedFrom, forwardTarget, trustedOrigin } from "./forward.js";
+import { forward, forwardedFrom, forwardTarget, releaseAddresses, trustedOrigin } from "./forward.js";
 import { joinOrStart, waitAtMost } from "./store.js";
 import { cleanProblems } from "./problems.js";
 import { ownPath } from "./own.js";
@@ -1543,6 +1543,13 @@ export function createOutboard(options: OutboardOptions = {}): Outboard {
         return new Response(html, { status: 200, headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store", "X-Frame-Options": "DENY", ...SECURITY_HEADERS } });
       }
       const handoff = await r.signer.verify(token, "handoff");
+      // Signed in for a release's own address, but asked from its build's
+      // workers.dev one: the build predates that address and didn't take
+      // it, so every try would come round again. Say so instead.
+      if (handoff && handoff.aud !== url.origin && process.env.OUTBOARD_PREVIEW_URL && process.env.OUTBOARD_RELEASE_URL && releaseAddresses(process.env.OUTBOARD_PREVIEW_URL, process.env.OUTBOARD_RELEASE_URL)?.open(url.origin) === handoff.aud) {
+        const html = signInPage({ base: basePath, siteName: settings.config.site.name, theme: settings.config.theme, next: "/", signedInAs: null, error: null, problem: "This release was built before releases had their own address on this site, so it can’t be opened here yet. Bring the live site’s changes into the release so it builds again, then open it once more." });
+        return new Response(html, { status: 409, headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store", "X-Frame-Options": "DENY", ...SECURITY_HEADERS } });
+      }
       const payload = handoff ? (handoff.aud === url.origin ? handoff : null) : await r.signer.verify(token, "link");
       const fallbackNext = safeNext(url.searchParams.get("next"));
       const found = payload ? settings.users.find((u) => u.email === payload.email.toLowerCase()) : undefined;
