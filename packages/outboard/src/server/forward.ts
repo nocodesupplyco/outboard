@@ -147,9 +147,6 @@ export interface ReleaseAddresses {
   open(origin: string): string | null;
   /** The preview behind a release's address; null when `origin` isn't one. */
   behind(origin: string): string | null;
-  /** Whether `origin` has the shape of a release's address without being
-   *  one: another subdomain a wildcard route also catches. */
-  beside(origin: string): boolean;
 }
 
 /**
@@ -188,7 +185,6 @@ export function releaseAddresses(previewUrl: string, releaseUrl: string): Releas
   return {
     open: (origin) => made(release, alias(build, origin)),
     behind: (origin) => made(build, alias(release, origin)),
-    beside: (origin) => release.test.test(origin) && !alias(release, origin),
   };
 }
 

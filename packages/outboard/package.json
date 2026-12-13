@@ -1,6 +1,6 @@
 {
   "name": "@nocodesupplyco/outboard",
-  "version": "0.1.5",
+  "version": "0.1.6",
   "description": "Outboard: feedback-first editing over the live site — threads pinned to elements, passkey sign-in, releases as branches, and an MCP endpoint for agents. Git is the backend.",
   "license": "MIT",
   "author": "No-Code Supply Co.",
@@ -69,6 +69,11 @@
       "types": "./dist/cloudflare/index.d.ts",
       "import": "./dist/cloudflare/index.js",
       "default": "./dist/cloudflare/index.js"
+    },
+    "./cloudflare/router": {
+      "types": "./dist/cloudflare/router.d.ts",
+      "import": "./dist/cloudflare/router.js",
+      "default": "./dist/cloudflare/router.js"
     },
     "./cloudflare/agent": {
       "types": "./dist/cloudflare/agent.d.ts",

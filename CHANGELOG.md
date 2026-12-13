@@ -4,6 +4,21 @@ What changed in `@nocodesupplyco/outboard`, newest first. While Outboard
 is 0.x, a minor version (0.1 to 0.2) may change a file format, an option
 or a route; this file says so when one does.
 
+## 0.1.6 (2026-12-13)
+
+- Fixed: releases on your own domain on Cloudflare Workers (0.1.4). With
+  the wildcard route on the site's own Worker, its static files answered
+  before its code, so a release's address, and every other subdomain the
+  route caught, showed the live site's pages with no sign-in. The route
+  now belongs to a small router Worker with no files
+  (`@nocodesupplyco/outboard/cloudflare/router`), bound to the site's.
+  **If you set this up on 0.1.4 or 0.1.5, take the wildcard route out of
+  the site's `wrangler.jsonc`** and follow the new steps in
+  `docs/outboard/deploy-cloudflare.md`. The live site is untouched by the
+  router: its pages stay static files.
+- `doctor` flags a wildcard route on the site's Worker, and
+  `OUTBOARD_RELEASE_URL` set with no router.
+
 ## 0.1.5 (2026-12-13)
 
 - `npx @nocodesupplyco/outboard deploy cloudflare` puts an Astro site and

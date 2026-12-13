@@ -191,63 +191,53 @@ export function cloudflareOptions(): Pick<OutboardOptions, "agentDispatch" | "si
   };
 }
 
-/** Passed on once already: the request is this Worker's to answer. */
-const PASSED = "x-outboard-passed";
+/** Where the router Worker (`./router.ts`) hands the site's Worker a request
+ *  at a release's address, under Outboard's base path: a path the Worker
+ *  answers before its static assets do. */
+export const RELEASE_VIA = "/~release";
 
 /**
  * A release at an address on the site's own domain. Cloudflare gives a
- * branch's build an address on workers.dev only, so with
- * `OUTBOARD_RELEASE_URL` (`https://{branch}.example.com`), a proxied wildcard
- * DNS record and the route `*.example.com/*` on this Worker, the live
- * deployment takes a request at a release's address and passes it to that
+ * branch's build an address on workers.dev only, so a small router Worker
+ * with no assets (`@nocodesupplyco/outboard/cloudflare/router`) holds the
+ * route `*.example.com/*` and hands a request at a release's address to
+ * the live deployment, under `<base>/~release`. With `OUTBOARD_RELEASE_URL`
+ * (`https://{branch}.example.com`) the live deployment passes it to that
  * release's build, which answers as if it had been asked there: its lock,
  * its sign-in and its cookies are the address's own.
  *
- * Answers a Response when the request is passed on, a Request when a build
- * takes one passed to it, null for any other.
+ * The route can't be this Worker's own: a Worker's static assets answer
+ * before its code, so the live site's files would be served at every
+ * subdomain the route catches.
+ *
+ * Answers a Response when the request is passed on (or isn't a release's),
+ * a Request when a build takes one passed to it, null for any other.
  */
-export async function releaseRoute(request: Request, env: Record<string, string | undefined> = (globalThis as { process?: { env?: Record<string, string | undefined> } }).process?.env ?? {}, doFetch: typeof fetch = fetch): Promise<Response | Request | null> {
+export async function releaseRoute(request: Request, basePath = "/outboard", env: Record<string, string | undefined> = (globalThis as { process?: { env?: Record<string, string | undefined> } }).process?.env ?? {}, doFetch: typeof fetch = fetch): Promise<Response | Request | null> {
   const previewUrl = env.OUTBOARD_PREVIEW_URL?.trim();
   const releaseUrl = env.OUTBOARD_RELEASE_URL?.trim();
   const said = request.headers.get(RELEASE_ORIGIN);
   const addresses = previewUrl && releaseUrl ? releaseAddresses(previewUrl, releaseUrl) : null;
   const url = new URL(request.url);
-  const strip = (name: string): Request => {
-    const headers = new Headers(request.headers);
-    headers.delete(name);
-    return new Request(request, { headers });
-  };
-  if (!addresses) return said === null ? null : strip(RELEASE_ORIGIN);
-  const first = request;
+  const via = `${basePath}${RELEASE_VIA}`;
+  const handed = url.pathname === via || url.pathname.startsWith(`${via}/`);
+  if (said === null && !handed) return null;
+  const headers = new Headers(request.headers);
+  headers.delete(RELEASE_ORIGIN);
+  const plain = new Request(request, { headers });
+  // From the router: on to the release's build, by the address asked at.
+  if (handed) {
+    const build = addresses?.behind(url.origin);
+    if (!build) return new Response("Not found", { status: 404, headers: { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store", "X-Robots-Tag": "noindex" } });
+    const res = await relay(plain, `${build}${url.pathname.slice(via.length) || "/"}${url.search}`, { [RELEASE_ORIGIN]: url.origin }, doFetch, "this release's preview");
+    // Cloudflare marks a workers.dev preview noindex; here it is ours to say.
+    const out = new Headers(res.headers);
+    out.set("X-Robots-Tag", "noindex");
+    return new Response(res.body, { status: res.status, statusText: res.statusText, headers: out });
+  }
   // A build asked on a release's behalf: only its own release's address is
   // believed, which anyone could have worked out, so the header opens nothing.
-  if (said !== null) {
-    request = strip(RELEASE_ORIGIN);
-    if (said === addresses.open(url.origin)) return new Request(`${said}${url.pathname}${url.search}`, request);
-  }
-  const build = addresses.behind(url.origin);
-  if (build) {
-    const res = await relay(request, `${build}${url.pathname}${url.search}`, { [RELEASE_ORIGIN]: url.origin }, doFetch, "this release's preview");
-    // Cloudflare marks a workers.dev preview noindex; here it is ours to say.
-    const headers = new Headers(res.headers);
-    headers.set("X-Robots-Tag", "noindex");
-    return new Response(res.body, { status: res.status, statusText: res.statusText, headers });
-  }
-  // The wildcard route also catches the domain's other subdomains: those go
-  // on to whatever answered them before, once.
-  let home: string | null = null;
-  try {
-    home = env.OUTBOARD_URL ? new URL(env.OUTBOARD_URL).origin : null;
-  } catch {
-    home = null;
-  }
-  if (addresses.beside(url.origin) && url.origin !== home) {
-    if (request.headers.has(PASSED)) return strip(PASSED);
-    const headers = new Headers(request.headers);
-    headers.set(PASSED, "1");
-    return doFetch(new Request(request, { headers }));
-  }
-  return request === first ? null : request;
+  return addresses && said === addresses.open(url.origin) ? new Request(`${said}${url.pathname}${url.search}`, plain) : plain;
 }
 
 /** A deployment's own copy of an Outboard file, kept for good when it is the version asked for. */
@@ -275,13 +265,13 @@ export function withOutboard<H extends { fetch(request: Request, env: never, ctx
     ...handler,
     async fetch(request: Request, env: unknown, ctx: unknown) {
       // A release at its own address on the site's domain.
-      const routed = await releaseRoute(request);
+      const instance = outboard();
+      const base = instance.basePath;
+      const routed = await releaseRoute(request, base);
       if (routed instanceof Response) return routed;
       if (routed) request = routed;
       const url = new URL(request.url);
       remember(env, url.origin, options.browser);
-      const instance = outboard();
-      const base = instance.basePath;
       if (base && (url.pathname === base || url.pathname.startsWith(`${base}/`) || url.pathname.startsWith("/.well-known/oauth-"))) {
         const waitUntil = (ctx as Partial<Context> | undefined)?.waitUntil?.bind(ctx);
         const ip = request.headers.get("cf-connecting-ip");
