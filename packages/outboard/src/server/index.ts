@@ -788,7 +788,7 @@ export function createOutboard(options: OutboardOptions = {}): Outboard {
   const agentDeps = async (): Promise<AgentDeps | null> => {
     if (!agentModel) return null;
     const r = await ready();
-    const origin = options.localUrl ?? lastOrigin ?? options.siteUrl ?? (await r.service.settings()).config.site.url;
+    const origin = options.localUrl ?? lastOrigin ?? outboardUrl ?? options.siteUrl ?? (await r.service.settings()).config.site.url;
     if (!origin) return null;
     const siteOrigin = origin.replace(/\/+$/, "");
     // On a hosted site the agent reads a draft's pages on its preview, waiting
@@ -848,7 +848,7 @@ export function createOutboard(options: OutboardOptions = {}): Outboard {
       return next;
     });
     if (!claimed) return null;
-    const origin = options.localUrl ?? lastOrigin ?? options.siteUrl ?? settings.config.site.url ?? "";
+    const origin = options.localUrl ?? lastOrigin ?? outboardUrl ?? options.siteUrl ?? settings.config.site.url ?? "";
     let said: string;
     let resolve = true;
     try {
@@ -1355,7 +1355,10 @@ export function createOutboard(options: OutboardOptions = {}): Outboard {
       }
       return fail(503, message);
     }
-    const siteUrl = options.siteUrl ?? (settings.config.site.url || undefined);
+    // Where the live Outboard runs. OUTBOARD_URL says so outright; the
+    // site's own address (a framework's canonical `site`, outboard.json's
+    // site.url) may name a domain the site hasn't moved to yet.
+    const siteUrl = outboardUrl ?? options.siteUrl ?? (settings.config.site.url || undefined);
 
     // Forwarded from another deployment of the site: answered as if
     // asked there — its cookies, its sign-in handoffs, its pages — for the

@@ -641,7 +641,7 @@ export async function checkHosting(options: { cwd: string; url?: string; fetch?:
     // router Worker, never to this one, whose static files answer first.
     const routes = [config.route, ...(Array.isArray(config.routes) ? config.routes : [])].map((r) => (typeof r === "string" ? r : typeof (r as { pattern?: unknown } | null)?.pattern === "string" ? (r as { pattern: string }).pattern : "")).filter(Boolean);
     const wild = routes.find((r) => r.startsWith("*"));
-    if (wild) say(false, `the site's Worker has the wildcard route ${wild}`, `Take ${wild} out of wrangler.jsonc: the site's static files answer before the Worker, so the live site is served at every subdomain the route catches, a release's address included. The route belongs to the router Worker (wrangler.releases.jsonc; see “Releases on your own domain” in the Cloudflare guide).`);
+    if (wild) say(false, `the site's Worker has the wildcard route ${wild}`, `Take ${wild} out of wrangler.jsonc, and delete the route in Cloudflare's dashboard too (the domain › Workers Routes): a deploy doesn't remove a route that is gone from the file. The site's static files answer before the Worker, so the live site is served at every subdomain the route catches, a release's address included. The route belongs to the router Worker (wrangler.releases.jsonc; see “Releases on your own domain” in the Cloudflare guide).`);
     if (str("OUTBOARD_RELEASE_URL")) {
       say(/^https:\/\/[^/{}]*\{branch\}[^/{}]*\/?$/.test(str("OUTBOARD_RELEASE_URL")), "OUTBOARD_RELEASE_URL says where a release is opened", "Set vars.OUTBOARD_RELEASE_URL to https://{branch}.<your domain>, with no path.");
       const routerSource = read(join(cwd, "wrangler.releases.jsonc"));
@@ -697,6 +697,16 @@ export async function checkHosting(options: { cwd: string; url?: string; fetch?:
       () => false,
     );
     say(reached, "a release's address on your domain resolves", `${probe} doesn't answer. Add a proxied wildcard DNS record for ${new URL(probe).hostname.replace(/^[^.]+/, "*")} (AAAA, 100::), and check its certificate covers one level under the domain.`);
+    // No release is named "doctor", so nothing should open there. A page
+    // that does is the live site's own file: a wildcard route still on the
+    // site's Worker, whose static files answer before its code.
+    if (reached) {
+      const opened = await ask(`${probe}/`, { redirect: "manual", headers: { "User-Agent": "outboard-doctor", Accept: "text/html" } }).then(
+        (res) => res.status === 200,
+        () => false,
+      );
+      say(!opened, "a release's address doesn't show the live site", `${probe}/ opens a page, though no such release exists: the route ${new URL(probe).hostname.replace(/^[^.]+/, "*")}/* is still on the site's Worker in Cloudflare. Taking a route out of wrangler.jsonc and deploying doesn't delete it. Delete it in the dashboard (the domain › Workers Routes) and deploy the router: \`npx wrangler deploy -c wrangler.releases.jsonc\`.`);
+    }
   }
   return findings;
 }
