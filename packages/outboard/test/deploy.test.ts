@@ -293,7 +293,9 @@ describe("checkHosting", () => {
     const file = join(dir, "wrangler.jsonc");
     const name = readJsonc(readFileSync(file, "utf8"))!.name as string;
     writeFileSync(file, withVar(readFileSync(file, "utf8"), "OUTBOARD_RELEASE_URL", "https://{branch}.okafor.example")!.replace(`"workers_dev"`, `"routes": [{ "pattern": "*.okafor.example/*", "zone_name": "okafor.example" }],\n  "workers_dev"`));
-    const bad = async () => (await checkHosting({ cwd: dir, fetch: live() })).filter((f) => !f.ok).map((f) => f.what);
+    // Nothing opens at a release that doesn't exist.
+    const net = (async (input: RequestInfo | URL, init?: RequestInit) => (new URL(String(input)).hostname === "outboard-doctor.okafor.example" ? new Response("no such release", { status: 502 }) : live()(input, init))) as typeof fetch;
+    const bad = async () => (await checkHosting({ cwd: dir, fetch: net })).filter((f) => !f.ok).map((f) => f.what);
     expect(await bad()).toEqual(["the site's Worker has the wildcard route *.okafor.example/*", "the release router is set up"]);
     // The route moved to a router Worker with no assets, bound to the site's.
     writeFileSync(file, readFileSync(file, "utf8").replace(`"routes": [{ "pattern": "*.okafor.example/*", "zone_name": "okafor.example" }],\n  `, ""));
@@ -324,6 +326,11 @@ describe("checkHosting", () => {
     expect(asked).toContain("https://outboard-doctor.okafor.example/outboard/api/build");
     // No release is asked for by name: any answer over https passes.
     expect((await checkHosting({ cwd: dir, fetch: net(false) })).filter((f) => !f.ok)).toEqual([]);
+    // A page opening there is the live site's own file: the old route is still in Cloudflare.
+    const stale = (async (input: RequestInfo | URL, init?: RequestInit) => (new URL(String(input)).hostname === "outboard-doctor.okafor.example" ? new Response("<h1>Home</h1>", { headers: { "Content-Type": "text/html" } }) : live()(input, init))) as typeof fetch;
+    const left = (await checkHosting({ cwd: dir, fetch: stale })).filter((f) => !f.ok);
+    expect(left.map((f) => f.what)).toEqual(["a release's address doesn't show the live site"]);
+    expect(left[0]!.fix).toContain("Workers Routes");
   });
 
   it("checks a site on any host by its address", async () => {

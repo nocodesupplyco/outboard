@@ -203,6 +203,17 @@ describe("a release's address on the site's own domain", () => {
     expect(await (await router.fetch(new Request(`${RELEASE}/pricing`), {})).text()).toBe("someone else's");
   });
 
+  it("sends sign-in to where Outboard runs, whatever the site calls its own address", async () => {
+    // A site still on staging: its canonical address is a domain it hasn't moved to.
+    const store = seededStore();
+    const live = testOutboard({ outboardUrl: "https://staging.acme.com", siteUrl: "https://www.acme.com", dev: false, store: { ...store, switchTo: undefined, dirty: undefined, preview: async () => ({ url: RELEASE, reads: BUILD, current: true, state: "ready" as const }) } as typeof store }).outboard;
+    vi.stubEnv("OUTBOARD_URL", "https://staging.acme.com");
+    const res = (await live.handle(new Request("https://staging.acme.com/outboard?next=%2Fwork", { headers: { accept: "text/html", "x-outboard-forwarded-origin": RELEASE, "x-outboard-branch": "outboard/q1" } })))!;
+    expect(res.status).toBe(303);
+    expect(new URL(res.headers.get("location")!).origin).toBe("https://staging.acme.com");
+    expect(new URL(res.headers.get("location")!).pathname).toBe("/outboard/handoff");
+  });
+
   it("carries a post through to the release's build", async () => {
     const { liveWorker, toLive } = setup();
     const res = await router.fetch(new Request(`${RELEASE}/outboard/api/auth/start`, { method: "POST", headers: { "Content-Type": "application/json", Origin: RELEASE }, body: JSON.stringify({ email: "cobie@example.com", next: "/pricing" }) }), { OUTBOARD_SITE: { fetch: (req: Request) => liveWorker.fetch(req, {}, {}) } });

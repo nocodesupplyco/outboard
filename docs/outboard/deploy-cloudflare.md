@@ -591,7 +591,12 @@ entry that builds its own.
   record isn't proxied.
 - **A release's address, or another subdomain, shows the live site.** The
   wildcard route is on the site's own Worker, whose static files answer
-  first. Move it to the router Worker (`wrangler.releases.jsonc`).
+  first. Move it to the router Worker (`wrangler.releases.jsonc`). Taking a
+  route out of `wrangler.jsonc` and deploying doesn't delete it in
+  Cloudflare: delete it in the dashboard (the domain › Workers Routes).
+- **Signing in from a release goes to the wrong domain.** Fixed in 0.1.7:
+  `OUTBOARD_URL` now wins over the Astro config's `site`. Before it, a
+  site whose `site` names a domain it hasn't moved to sent sign-in there.
 - **A release's address says "Not found".** The deployed `main` doesn't
   have `OUTBOARD_RELEASE_URL` yet, or it doesn't match the address.
 - **Signing in at a release's address goes round in a loop.** The
