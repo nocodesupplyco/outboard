@@ -32,6 +32,11 @@ or a route; this file says so when one does.
 - `withOutboard` takes `identity` in its options, for a provider of your
   own; `cloudflareAccess({ teamDomain, aud })` is exported from
   `@nocodesupplyco/outboard/cloudflare`.
+- Fixed: on a Cloudflare Worker (0.1.4), when a new instance's first
+  request was a page or an Outboard call, Outboard was made before it had
+  seen the Worker's bindings, so that instance ran agent work in the
+  request instead of its Workflow and read the site's pages over the
+  network instead of from its assets.
 
 ## 0.1.5 (2026-12-13)
 

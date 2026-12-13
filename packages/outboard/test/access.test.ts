@@ -170,6 +170,14 @@ describe("Access on a Worker", () => {
     expect(await options.identity!(asked(undefined, { "cf-access-authenticated-user-email": "ana@example.com" }))).toBeNull();
   });
 
+  it("has the Worker's bindings before the site's Outboard is first made", async () => {
+    let made: ReturnType<typeof cloudflareOptions> | undefined;
+    const lazy = () => ((made ??= cloudflareOptions()), none);
+    await withOutboard(site, lazy).fetch(new Request("https://acme.com/"), { OUTBOARD_ACCESS_TEAM_DOMAIN: "acme", OUTBOARD_ACCESS_AUD: AUD }, {});
+    expect(made?.sso).toBe(true);
+    expect(made?.agentDispatch).toBeTypeOf("function");
+  });
+
   it("names the provider on the button when the environment does", async () => {
     await withOutboard(site, () => none).fetch(new Request("https://acme.com/"), { OUTBOARD_ACCESS_TEAM_DOMAIN: "acme", OUTBOARD_ACCESS_AUD: AUD, OUTBOARD_ACCESS_LABEL: " Google " }, {});
     expect(cloudflareOptions().sso).toBe("Google");
