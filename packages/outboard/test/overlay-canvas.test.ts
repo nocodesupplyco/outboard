@@ -127,6 +127,26 @@ describe("on a phone", () => {
     expect(live(far, tileId("/p1"))).toEqual([tileId("/p1")]);
   });
 
+  it("from far out, loads one page at a time to measure it, and keeps it until it has loaded", () => {
+    // Every page on screen, none readable, none loaded yet this visit, none worked in.
+    const far = fitWidth(layoutCanvas(pages, tall).bounds, view, 16);
+    const loaded = new Set<string>();
+    // As the canvas asks on a phone: no new page to measure while one runs.
+    const look = (previous: string[]) => chooseLive(tiles, far, view, { cap: 1, warm: previous.length ? 0 : 1, legible: LEGIBLE_PHONE, active: null, fresh: (id) => loaded.has(id), previous });
+    let live = look([]);
+    expect(live).toHaveLength(1);
+    const first = live[0]!;
+    // Looked at again and again while it loads, it stays: it was let go of and started again
+    // on every look, a page load a frame, which a phone's tab did not survive.
+    for (let i = 0; i < 5; i++) expect((live = look(live))).toEqual([first]);
+    // Loaded: it is let go of, and the next look starts the next page.
+    loaded.add(first);
+    expect((live = look(live))).toEqual([]);
+    live = look(live);
+    expect(live).toHaveLength(1);
+    expect(live[0]).not.toBe(first);
+  });
+
   it("never scales the world: tiles are laid out at the size they show, only a live frame is scaled", () => {
     // A world scaled down from desktop size asks the browser for a backing store as big as every page
     // together, which took a phone's tab down. Kept out by reading the one place the world is drawn.
