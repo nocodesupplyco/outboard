@@ -668,7 +668,15 @@ deploy puts a shared store behind `PresenceBoard`.
   sign-in. Asked when there is no Outboard session; the email must be in
   users.json, whose role still decides. A function, so not available in a
   built Astro server (plain data only) — the server, Node, Next and
-  Cloudflare entry points take it.
+  Cloudflare entry points take it. On a Worker, `withOutboard`'s
+  options take it, and OUTBOARD_ACCESS_TEAM_DOMAIN with OUTBOARD_ACCESS_AUD
+  set it to Cloudflare Access's verified token (`cloudflareAccess`).
+- `GET /sso?next=` (when `identity` is set): the address a proxy stands
+  in front of. The person `identity` names gets a session and a 303 to
+  `next`; anyone else a 303 to the sign-in page with `error=stranger`
+  (not in users.json) or `error=sso` (nobody named). The `sso` option
+  (true, or the provider's name for the button's words; OUTBOARD_ACCESS_LABEL on a Worker)
+  puts its button on the sign-in page, at the site's own address only.
 
 ### A site's own pages behind Outboard's sign-in
 

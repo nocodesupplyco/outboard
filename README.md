@@ -81,6 +81,9 @@ online": the package carries its instructions in
   domain](docs/outboard/deploy-cloudflare.md#releases-on-your-own-domain)
   (`https://outboard-spring-pricing.example.com` in place of
   `workers.dev`).
+- [Single sign-on with Cloudflare
+  Access](docs/outboard/deploy-cloudflare.md#single-sign-on-with-cloudflare-access):
+  sign in with Google, or any provider Access offers, from two variables.
 - [Hosting it for a team](packages/outboard/README.md#hosting-it-for-a-team):
   the same on any other host (Vercel, Netlify, a container), set up by
   hand, and how signing in works. `doctor --url https://your-site.example`

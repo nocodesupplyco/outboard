@@ -33,6 +33,25 @@ or a route; this file says so when one does.
   hosts are covered.
 - The packages' `bin` paths are written the way npm keeps them, so a
   publish no longer warns that one "was invalid and removed".
+- Single sign-on with Cloudflare Access (Google, or any provider Access
+  offers) on Cloudflare Workers, from two variables and no code:
+  `OUTBOARD_ACCESS_TEAM_DOMAIN` and `OUTBOARD_ACCESS_AUD`. Outboard
+  verifies the token Access signs and never trusts the plain email header.
+  The person must still be in `users.json`; passkeys and sign-in links
+  keep working beside it. `OUTBOARD_ACCESS_LABEL` names the provider on
+  the button (`Google`: "Continue with Google").
+- New route `GET /outboard/sso` and option `sso`: the sign-in page's
+  **Continue with single sign-on** button. It turns who `identity` names
+  into Outboard's own session, so single sign-on also carries to the
+  site's pages and a release's preview.
+- `withOutboard` takes `identity` in its options, for a provider of your
+  own; `cloudflareAccess({ teamDomain, aud })` is exported from
+  `@nocodesupplyco/outboard/cloudflare`.
+- Fixed: on a Cloudflare Worker (0.1.4), when a new instance's first
+  request was a page or an Outboard call, Outboard was made before it had
+  seen the Worker's bindings, so that instance ran agent work in the
+  request instead of its Workflow and read the site's pages over the
+  network instead of from its assets.
 
 ## 0.1.5 (2026-12-13)
 

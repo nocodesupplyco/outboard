@@ -413,6 +413,141 @@ Cloudflare's newer Worker Previews (`wrangler preview`) can serve previews
 on a custom domain themselves. Outboard isn't tested on them yet (see the
 note in step 7), so this guide stays on aliased versions.
 
+## Single sign-on with Cloudflare Access
+
+Optional. With it, the sign-in page gains **Continue with single sign-on**,
+and people sign in with the account your team already uses (Google, say)
+through [Cloudflare Access](https://developers.cloudflare.com/cloudflare-one/access-controls/policies/).
+It is two variables and one Access application, with no change to the Worker entry.
+
+How it works: Access stands in front of one address, `/outboard/sso`, on
+the live hostname. Someone who opens it signs in with Access, which then
+passes the request on with a token it signed. Outboard checks that token
+(its signature against your team's published keys, the application it was
+made for, the team that issued it, and its dates), finds the person in
+`users.json` by the token's email, starts Outboard's own session for them
+and sends them on. From then on it is the same session a passkey or a
+sign-in link makes, so everything else works as before: the site's pages,
+a release's preview and its lock, apps connected over MCP.
+
+Who gets in is still `users.json`. Access says who someone is; their role
+there says what they may do. Someone Access approves who isn't in
+`users.json` is told to ask an admin, and nothing is written. Passkeys and
+sign-in links keep working beside it, so the first admin and anyone
+without the single sign-on account can still get in.
+
+### 1. Add Google as a sign-in method
+
+Skip this if your Zero Trust team already has the identity provider you want.
+
+1. In the Cloudflare dashboard, open **Zero Trust**. A first visit asks
+   you to pick a team name: that name is your **team domain**,
+   `<team>.cloudflareaccess.com`.
+2. Go to **Integrations › Identity providers** (older dashboards:
+   **Settings › Authentication › Login methods**), choose **Add new** and
+   **Google**.
+3. Follow the panel's steps to create an OAuth client in Google Cloud. Its
+   authorised redirect address is
+   `https://<team>.cloudflareaccess.com/cdn-cgi/access/callback`. Paste the
+   client ID and secret back, save, and use **Test**.
+
+### 2. Create the Access application
+
+1. **Zero Trust › Access controls › Applications › Add an application ›
+   Self-hosted**.
+2. Name it, say, "Outboard sign-in". Add one public hostname: the live
+   site's domain, with the path `outboard/sso`. Only that path. Not the
+   whole site, and not `outboard/*` (see below).
+3. Add a policy with the action **Allow** for the people who may sign in:
+   emails ending in your company's domain, or a list of addresses. Being
+   allowed here does not add anyone to Outboard.
+4. Under the application's sign-in methods, choose Google. With one method
+   and **Instant Auth** on, people skip Cloudflare's chooser page.
+5. Save. Open the application again and copy its **Application Audience
+   (AUD) Tag** from **Additional settings** (older dashboards: the
+   **Overview** tab).
+
+### 3. Tell Outboard
+
+In `wrangler.jsonc`:
+
+```jsonc
+"vars": {
+  "OUTBOARD_ACCESS_TEAM_DOMAIN": "acme.cloudflareaccess.com",
+  "OUTBOARD_ACCESS_AUD": "4714c1358e65fe4b408ad6d432a5f878f08194bdb4752441fd56faefa9b2b6f2",
+  "OUTBOARD_ACCESS_LABEL": "Google"
+}
+```
+
+| Variable | Value |
+| --- | --- |
+| `OUTBOARD_ACCESS_TEAM_DOMAIN` | Your Zero Trust team domain. The team name alone (`acme`) works too. Find it under **Zero Trust › Settings** (the team name and domain). |
+| `OUTBOARD_ACCESS_AUD` | The Access application's AUD tag, from step 2. It changes only if the application is deleted and made again. |
+| `OUTBOARD_ACCESS_LABEL` | Optional. The provider's name on the button: `Google` makes it read **Continue with Google**. Unset, it reads **Continue with single sign-on**. Words only: Outboard ships no provider logos, which are trademarks and not openly licensed. |
+
+None is a secret. The first two must both be set for single sign-on to be on. Set
+`site.url` in `outboard.json` to the live address: the button shows only
+there. Deploy, open `/outboard` on the live site, and choose **Continue
+with single sign-on**.
+
+### Why only `/outboard/sso`
+
+Putting Access in front of all of `/outboard/*` breaks more than it
+protects, and Outboard already checks every request itself:
+
+- **A release's preview** forwards every `/outboard` request to the live
+  Worker, server to server. Those requests carry Outboard's session, not
+  an Access login, so Access would turn them away and the preview would
+  stop working, lock included.
+- **Requests signed in other ways** never pass a login page: MCP clients
+  and agents with a bearer token (`/outboard/mcp`), the OAuth endpoints an
+  app connects through (`/.well-known/oauth-authorization-server/outboard`,
+  `/.well-known/oauth-protected-resource/outboard/mcp`,
+  `/outboard/oauth/register`, `/outboard/oauth/authorize`,
+  `/outboard/oauth/token`), Slack's signed events
+  (`/outboard/slack/events`), a host's cron (`/outboard/api/tasks/tick`)
+  and a preview's build check (`/outboard/api/build`).
+- **Every visitor's page** loads `/outboard/loader.js`.
+
+If your organisation requires Access over more than the one path anyway,
+each address above needs a **Bypass** policy on the live hostname,
+release previews will not work, and Outboard still reads the token on each
+request as it does at `/outboard/sso`.
+
+### workers.dev and preview addresses
+
+Access protects the hostname you named, not the Worker. The Worker's
+`workers.dev` address and its preview URLs reach the same code without
+passing Access, which is why Outboard never believes the
+`Cf-Access-Authenticated-User-Email` header: anyone could send it there.
+Only the signed token counts, and a request without one is simply not
+signed in through Access.
+
+So on those addresses the button is not shown and `/outboard/sso` signs
+nobody in. A release's preview needs neither: someone not signed in there
+is sent to the live site's sign-in page, signs in (with single sign-on, a
+passkey or a link) and is handed straight back to the same page.
+
+A session lasts 30 days, and removing someone from the Access policy does
+not end one already started. Remove them in Settings › People (or use Sign
+out everywhere on their page) to end it at once.
+
+### A provider of your own
+
+Any other proxy or sign-in works the same way from the Worker entry, and
+wins over the two variables:
+
+```ts
+export default withOutboard(astro, outboard, {
+  identity: (request) => verifiedEmailFrom(request), // an email, or null
+});
+```
+
+Verify whatever you read: a header a browser can send is not proof.
+`cloudflareAccess({ teamDomain, aud })` from
+`@nocodesupplyco/outboard/cloudflare` is the check Outboard uses, for an
+entry that builds its own.
+
 ## How a preview behaves
 
 - It runs no Outboard of its own. It answers `/outboard/loader.js` and
@@ -474,6 +609,15 @@ note in step 7), so this guide stays on aliased versions.
   on the paid plan and `limits.cpu_ms` is set.
 - **Error 1042 when the agent reads a preview.** Add
   `global_fetch_strictly_public` to `compatibility_flags`.
+- **Single sign-on comes back with "couldn’t tell who you are".** The
+  request reached Outboard without a token Outboard accepts. Check the
+  Access application covers `outboard/sso` on the live hostname, that
+  `OUTBOARD_ACCESS_AUD` is that application's AUD tag and
+  `OUTBOARD_ACCESS_TEAM_DOMAIN` your team's domain, and that you opened
+  the live address, not `workers.dev`.
+- **Single sign-on says your email "isn’t one of the site’s people".**
+  Access approved you; Outboard doesn't know you. An admin adds you in
+  Settings › People, with the same email your sign-in account uses.
 - **Variables are undefined.** Outboard reads `process.env`. That needs
   `nodejs_compat` and a `compatibility_date` of 2025-04-01 or later.
 
@@ -491,7 +635,11 @@ answer before the Worker. The router Worker replaced it in 0.1.6. On the
 live zone the relay to a release's build, the certificate and `noindex`
 were seen working; the router itself is tested in this repository with
 each Worker stood in for (`packages/outboard/test/release-route.test.ts`)
-and had not been run on a live zone when 0.1.6 shipped. Not verified:
+and had not been run on a live zone when 0.1.6 shipped. Single sign-on:
+the Access token's header, signing-key address and claims were read
+against Cloudflare's documentation; it was tested against tokens signed in
+the test suite, not against a live Access application, and the
+dashboard's menu names move. Not verified:
 the Preview command on a newly connected Worker (see the note in step 7),
 the exact labels in the Builds settings page, and the Astro adapter
 options on versions other than `@astrojs/cloudflare` 14 with Astro 7.
