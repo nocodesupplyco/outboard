@@ -4,6 +4,27 @@ What changed in `@nocodesupplyco/outboard`, newest first. While Outboard
 is 0.x, a minor version (0.1 to 0.2) may change a file format, an option
 or a route; this file says so when one does.
 
+## 0.1.5 (2026-12-13)
+
+- `npx @nocodesupplyco/outboard deploy cloudflare` puts an Astro site and
+  Outboard on a Cloudflare Worker: it writes the Worker's files, makes
+  `OUTBOARD_SECRET` and sets it on the Worker without showing it, deploys
+  with wrangler's own sign-in, and prints your sign-in link. The GitHub
+  token is made from a filled-in link and typed hidden. `--builds`
+  connects the Worker to its repository through Cloudflare's API. It adds
+  no dependency. Not yet run against a live Cloudflare account end to
+  end: the files it writes build and bundle, and the Workers Builds call
+  follows Cloudflare's published API.
+- `doctor` checks hosting too: the Worker's settings in the site's folder
+  and what the live site answers (`--url` for a site on any host), each
+  problem with its fix.
+- The package ships a skill for coding agents,
+  `skills/deploy/SKILL.md`, and the `AGENTS.md` that `init` writes points
+  to it: "put this site online" is a request an agent can carry out,
+  leaving a person the sign-ins.
+- The Cloudflare guide says which adapter it is for: `@astrojs/cloudflare`
+  14. Version 15 reads `cloudflare.config.ts` in place of `wrangler.jsonc`.
+
 ## 0.1.4 (2026-12-13)
 
 - On Cloudflare Workers, a release can open on your own domain

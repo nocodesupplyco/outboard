@@ -147,6 +147,7 @@ async function main(): Promise<void> {
   else console.log(`  ${run}`);
   console.log(`  Then open ${ADDRESS[site.kind]}/outboard${email ? ` and sign in as ${email}` : " and sign in"}.`);
   console.log("  On your own machine the sign-in link shows on the page.");
+  if (site.kind === "astro") console.log(`\nTo put it online on Cloudflare: npx ${PACKAGE} deploy cloudflare`);
 }
 
 main().catch((error: unknown) => {
