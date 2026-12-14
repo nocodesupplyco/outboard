@@ -864,10 +864,12 @@ function restoreView(): void {
 /** Lay pages out side by side, each a desktop at its full length: the active release's (`release`, kept up to date as pages are added), or these. */
 export function openCanvas(pages: CanvasPage[], label: string, release = false): void {
   if (pages.length === 0 && !release) return;
-  const from = store.get().preview;
+  // A preview opened from the canvas isn't where the canvas came from: that one is.
+  const behind = store.get().behind;
+  const from = behind ? (behind.from ?? null) : store.get().preview;
   // Read before the preview's frame goes: the page being looked at is the frame's.
   const here = normalizePath(pagePath());
-  if (from) setPreview(null);
+  if (store.get().preview) setPreview(null);
   // On a phone the open sheet would cover the row: the canvas takes the screen.
   store.set({ canvas: { pages, label, release, active: null, focus: null, from, here }, mode: "idle", draft: null, ...(compactHere() ? { sidebarOpen: false, popover: null } : {}) });
   const what = release ? label : `${pages.length} page${pages.length === 1 ? "" : "s"}`;
@@ -884,20 +886,24 @@ export function closeCanvas(): void {
 
 /**
  * Open a page from a touch device's canvas, where a tile is the page's
- * picture: the canvas closes onto that page, in the view it was opened
- * from — the device preview, or this device's own.
+ * picture: the page itself, live, as a desktop a screen tall — the Desktop
+ * preview — with the canvas kept behind it for its Back.
  */
 export function openFromCanvas(href: string): void {
   const c = store.get().canvas;
   if (!c) return;
-  store.set({ canvas: null, draft: null });
-  if (c.from) {
-    setPreview({ device: c.from.device, width: c.from.width, height: c.from.height, src: href });
-    return;
-  }
-  // The page that loads next must not read "canvas" and open it again.
-  saveView();
-  if (!samePage(href, pagePath(topPage()))) window.location.href = href;
+  store.set({ canvas: null, draft: null, behind: { ...c, active: null, focus: null } });
+  setPreview({ ...(c.from?.device === "desktop" ? c.from : freshPreview("desktop")), src: href });
+}
+
+/** Back from a page opened from the canvas, to the canvas, on that page. */
+export function backToCanvas(): void {
+  const c = store.get().behind;
+  if (!c) return;
+  const here = normalizePath(pagePath());
+  // The canvas takes the screen: the page under it stays the one it was, whichever the frame showed.
+  leaveStay = true;
+  store.set({ preview: null, behind: null, canvas: { ...c, here }, mode: "idle", draft: null });
 }
 
 /** Work in a tile's page — or in none (null). */
@@ -931,6 +937,13 @@ export function focusTile(href: string): boolean {
 
 /** Where the frame goes when a preview closes on the way to a comment elsewhere (app.tsx reads it). */
 let leaveTo: string | null = null;
+/** The frame is closing for the canvas: the top page keeps its place whatever the frame showed. */
+let leaveStay = false;
+export function takeLeaveStay(): boolean {
+  const stay = leaveStay;
+  leaveStay = false;
+  return stay;
+}
 export function takeLeaveTo(): string | null {
   const href = leaveTo;
   leaveTo = null;
@@ -940,7 +953,8 @@ export function takeLeaveTo(): string | null {
 export function setPreview(next: Preview | null, href?: string): void {
   const was = store.get().preview;
   if (!next && was && href) leaveTo = href;
-  store.set({ preview: next });
+  // Closed any other way than its Back, the canvas behind it is let go of.
+  store.set(next ? { preview: next } : { preview: null, behind: null });
   if (next && !was) announce(next.device === "phone" ? `Showing the page as a phone, ${next.width} by ${next.height}. Drag the frame's edges to resize it.` : `Showing the page as a desktop, ${next.width} by ${next.height}. Pinch to zoom; drag to move around.`);
   if (!next && was) announce(`Showing the page at this window's size.`);
 }
