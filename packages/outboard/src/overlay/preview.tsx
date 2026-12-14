@@ -10,13 +10,12 @@
 // links, pins and Edit mode work as they do anywhere.
 
 import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent as RKeyboardEvent, type PointerEvent as RPointerEvent } from "react";
-import { useApp } from "./store.js";
-import { backToCanvas, setPreview, showDevice } from "./actions.js";
+import { setPreview, showDevice } from "./actions.js";
 import { beginDrag } from "./dock.js";
 import { clampCamera, clampSize, DESKTOP_PRESETS, fitCamera, framePlacement, MAX_ZOOM, pannable, panBy, PHONE_PRESETS, PHONE_TOP, phoneZoom, presetOf, zoomAt, type Camera, type Device, type Preview, type Size, type Stage } from "./device.js";
 import { onPageChange, page } from "./page.js";
 import { prefersReducedMotion } from "./layers.js";
-import { ArrowLeft, ChevronDown, Close, Reload } from "./ui/icons.js";
+import { ChevronDown, Close, Reload } from "./ui/icons.js";
 import { Menu, Tip, type MenuItem } from "./ui/primitives.js";
 
 /** The gap between a phone frame's edge and its resize handle's bar. */
@@ -150,17 +149,15 @@ function ReloadEntry({ frame }: { frame: HTMLIFrameElement | null }) {
 /**
  * Close the preview: back to this device's own view — a desktop
  * from the phone preview, a phone from the desktop one. The canvas is
- * reached from the dock's view menu alone — but a page opened from a
- * touch device's canvas goes back to it.
+ * reached from the dock's view menu alone.
  */
 function CloseEntry({ device }: { device: Device }) {
-  const behind = useApp((s) => !!s.behind);
-  const back = behind ? "Canvas" : device === "phone" ? "Desktop" : "Mobile";
+  const back = device === "phone" ? "Desktop" : "Mobile";
   return (
     <Tip text={`Back to ${back}`}>
       {(t) => (
-        <button {...t} type="button" className="stage__close" aria-label={`Close the preview, back to ${back}`} onClick={() => (behind ? backToCanvas() : showDevice(device === "phone" ? "desktop" : "phone"))}>
-          {behind ? <ArrowLeft /> : <Close />}
+        <button {...t} type="button" className="stage__close" aria-label={`Close the preview, back to ${back}`} onClick={() => showDevice(device === "phone" ? "desktop" : "phone")}>
+          <Close />
         </button>
       )}
     </Tip>

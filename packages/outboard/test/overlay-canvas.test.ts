@@ -44,7 +44,7 @@ describe("the camera", () => {
     expect(clampZoom(0)).toBe(CANVAS_MIN_ZOOM);
     expect(clampZoom(99)).toBe(CANVAS_MAX_ZOOM);
     // A phone stops at 100%.
-    expect(clampZoom(99, CANVAS_MAX_ZOOM_TOUCH)).toBe(0.5);
+    expect(clampZoom(99, CANVAS_MAX_ZOOM_TOUCH)).toBe(1);
   });
 
   it("shows the row's whole width with its top at the top, whatever its length", () => {

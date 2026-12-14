@@ -9,12 +9,13 @@
 // row ends in Add a page, and a page added by hand can be taken out again.
 //
 // Performance is the budget, not the layout: at most a handful of frames
-// run at once, chosen by canvas-layout.ts › chooseLive — and on a touch
-// device none at all. There the canvas is a board of the pages' pictures,
-// and a tap opens the page: a desktop page drawn small is drawn in full by a
-// phone's browser first, at three device pixels to each of its own, every
-// layer of it, and it doesn't give that memory back when the page goes — one
-// page ran, the second ended the tab.
+// run at once, chosen by canvas-layout.ts › chooseLive. A touch device runs
+// one, the page tapped or picked, and that one as a window a desktop screen
+// tall, scrolled within the page as the canvas moves (`band`); the rest of
+// its tile, and every other tile, is a picture. A phone's browser paints a
+// frame at its whole size first, three device pixels to each of the page's,
+// every layer of it, however small it is shown, and is slow to give that
+// memory back: full-length pages, swapped a few times, ended the tab.
 // Everything is drawn at the size it shows: tiles are laid out in
 // screen pixels at each zoom and the world is only ever moved, never scaled,
 // so the browser never holds a picture of the whole row at desktop size —
@@ -26,7 +27,7 @@
 // only while the canvas is still, to measure it and take a fresh picture.
 
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { activateTile, apiBase, closeCanvas, openFromCanvas, openThread } from "./actions.js";
+import { activateTile, apiBase, closeCanvas, openThread } from "./actions.js";
 import { recall, remember, type Tone } from "./canvas-cache.js";
 import { captureDoc } from "./capture.js";
 import { CANVAS_MAX_ZOOM, CANVAS_MAX_ZOOM_TOUCH, chooseLive, clampZoom, firstLook, fitWidth, holdLive, layoutCanvas, LEGIBLE, onScreen, showing, TILE_WIDTH, VIEWPORT, visiblePart, type CanvasPage, type Tile } from "./canvas-layout.js";
@@ -57,6 +58,9 @@ let queue: Promise<unknown> = Promise.resolve();
 const TOP = 72;
 /** The widest picture a tile keeps: a third of a desktop, sharp until the page goes live. */
 const SHOT_WIDTH = 480;
+/** On a touch device: how tall a live page's window is, in the page's pixels (a desktop window), and how long after one live page is let go the next starts. */
+const BAND = VIEWPORT;
+const HANDOFF = 500;
 
 export function Canvas({ stage, bottom }: { stage: Stage; bottom: number }) {
   const canvas = useApp((s) => s.canvas)!;
@@ -93,6 +97,8 @@ export function Canvas({ stage, bottom }: { stage: Stage; bottom: number }) {
   const camRef = useRef(cam);
   /** When the camera last moved: loading and pictures wait until it has been still a moment. */
   const moved = useRef(0);
+  /** When a touch device last let a live page go. */
+  const letGo = useRef(-HANDOFF);
   /**
    * Whether the camera is at rest: no finger down and no move for a moment.
    * While it moves no page starts loading — a frame loading a
@@ -204,9 +210,25 @@ export function Canvas({ stage, bottom }: { stage: Stage; bottom: number }) {
 
   // Which tiles run live. At rest, those chooseLive picks; while the camera moves, those already
   // running that are still on screen: none starts, and none is let go of under the finger.
-  // On a touch device none runs at all: the canvas is the pages' pictures (see the top of this file).
+  // On a touch device only the page tapped or picked runs, in a window (see `band`), and the one
+  // before it is let go of first, with a moment for the browser to take its memory back.
   useEffect(() => {
-    if (coarse) return;
+    if (coarse) {
+      const want = active?.id ?? null;
+      if (live.length && live[0] !== want) {
+        letGo.current = performance.now();
+        setLive([]);
+        setReady([]);
+      } else if (want && !live.length) {
+        const wait = HANDOFF - (performance.now() - letGo.current);
+        if (wait <= 0) setLive([want]);
+        else {
+          const timer = setTimeout(bump, wait);
+          return () => clearTimeout(timer);
+        }
+      }
+      return;
+    }
     const holding = active?.id ?? null;
     const chosen = chooseLive(layout.tiles, cam, view, { cap: 4, warm: 2, legible, active: holding, fresh: (id) => fresh.has(key(id.slice(id.indexOf(":") + 1))), previous: live });
     const next = still ? chosen : holdLive(layout.tiles, cam, view, live, holding);
@@ -216,15 +238,22 @@ export function Canvas({ stage, bottom }: { stage: Stage; bottom: number }) {
     }
   }); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // A phone's canvas marks the page it opened on: where you were, among the rest.
-  const marked = useRef(false);
-  useEffect(() => {
-    if (!coarse || marked.current || canvas.active || !canvas.here) return;
-    const t = layout.tiles.find((x) => samePage(x.path, canvas.here!));
-    if (!t) return;
-    marked.current = true;
-    activateTile(t.id);
-  }, [layout.tiles.length]); // eslint-disable-line react-hooks/exhaustive-deps
+  /** On a touch device a live page is a window onto it, BAND tall, kept at the top of the part of the
+   *  page on screen: a phone's browser paints a frame at its whole size, three device pixels to each of
+   *  the page's, so a page at its full length costs several times what this does. The rest of the
+   *  tile is its picture. The page scrolls inside the window as the camera moves. */
+  const band = (t: Tile, c: Camera = cam): { top: number; height: number } => {
+    const height = Math.min(t.height, BAND);
+    // From the top of what shows of the page, under the canvas's bar: where it is read from.
+    const above = (TOP - (t.y * c.z + c.y)) / c.z;
+    return { top: Math.round(Math.max(0, Math.min(t.height - height, above))), height };
+  };
+  useLayoutEffect(() => {
+    if (!coarse || !active) return;
+    const win = frames.current.get(active.id)?.contentWindow;
+    const top = band(active).top;
+    if (win && Math.abs(win.scrollY - top) >= 1) win.scrollTo({ top, behavior: "instant" });
+  }); // eslint-disable-line react-hooks/exhaustive-deps
 
   /** The page Outboard works on is the active tile: pins, comments and Edit mode, with the camera standing in for scrolling. */
   const bindActive = (t: Tile, f: HTMLIFrameElement) => {
@@ -237,7 +266,10 @@ export function Canvas({ stage, bottom }: { stage: Stage; bottom: number }) {
       },
       reveal: (el) => {
         const tile = layoutRef.current.tiles.find((x) => x.id === t.id) ?? t;
-        const r = el.getBoundingClientRect();
+        const box = el.getBoundingClientRect();
+        // In the page's own coordinates: a touch device's frame is a window scrolled within it.
+        const scrolled = f.contentWindow?.scrollY ?? 0;
+        const r = { top: box.top + scrolled, bottom: box.bottom + scrolled };
         const c = camRef.current;
         const top = (tile.y + r.top) * c.z + c.y;
         const bottomEdge = (tile.y + r.bottom) * c.z + c.y;
@@ -352,6 +384,12 @@ export function Canvas({ stage, bottom }: { stage: Stage; bottom: number }) {
         store.set({ canvas: { ...s, focus: { id: s.focus!.id, nonce: s.focus!.nonce } } });
         openThread(thread);
       }
+    }
+    // A touch device takes no picture (rasterising a page stops a phone for seconds): it keeps
+    // the page's length and colours beside whatever picture it was given.
+    if (coarse) {
+      setTimeout(() => void remember(k, { url: pictures.get(k) ?? "", height: heights.get(k) ?? VIEWPORT, ...(tones.get(k) ? { tone: tones.get(k) } : {}), at: Date.now() }), 2000);
+      return;
     }
     if (fresh.has(k)) return;
     // Its picture, taken one at a time while the canvas is still.
@@ -475,12 +513,6 @@ export function Canvas({ stage, bottom }: { stage: Stage; bottom: number }) {
     if (pr.slot) return setPicking(true);
     // A tap: on a tile, work in it where it was tapped; on the surface, let go of it.
     if (!pr.tile) return activateTile(null);
-    // On a touch device the tile is the page's picture: the tap opens the page.
-    if (coarse) {
-      const path = layout.tiles.find((x) => x.id === pr.tile)?.path;
-      if (path) openFromCanvas(path);
-      return;
-    }
     activateTile(pr.tile);
     const t = layout.tiles.find((x) => x.id === pr.tile);
     if (t && onScreen(t, camRef.current).width < LEGIBLE_FOR_REVEAL) {
@@ -507,7 +539,7 @@ export function Canvas({ stage, bottom }: { stage: Stage; bottom: number }) {
   /** A page on its way and on screen: the one tapped, or one big enough to read, still loading. */
   const waiting = (t: Tile) => {
     const isActive = active?.id === t.id;
-    const on = live.includes(t.id) ? !ready.includes(t.id) && (isActive || t.width * cam.z >= legible / 2) : !coarse && isActive;
+    const on = live.includes(t.id) ? !ready.includes(t.id) && (isActive || t.width * cam.z >= legible / 2) : isActive;
     return on && showing(t, cam, view);
   };
   const siteTone = (() => {
@@ -554,7 +586,7 @@ export function Canvas({ stage, bottom }: { stage: Stage; bottom: number }) {
                       else frames.current.delete(t.id);
                     }}
                     className={`tile__frame${ready.includes(t.id) ? " is-ready" : ""}${seen ? "" : " is-unseen"}`}
-                    style={{ width: t.width, height: t.height, transform: `scale(${cam.z})` }}
+                    style={coarse ? { width: t.width, height: band(t).height, transform: `translateY(${band(t).top * cam.z}px) scale(${cam.z})` } : { width: t.width, height: t.height, transform: `scale(${cam.z})` }}
                     data-outboard-frame=""
                     src={t.path}
                     title={`${t.title}, desktop`}
@@ -563,8 +595,7 @@ export function Canvas({ stage, bottom }: { stage: Stage; bottom: number }) {
                     onLoad={(e) => onLoad(t, e.currentTarget)}
                   />
                 )}
-                {/* On a touch device every tile takes the tap, the marked one too. */}
-                {(coarse || !isActive) && <div className="tile__catch" data-tile={t.id} />}
+                {!isActive && <div className="tile__catch" data-tile={t.id} />}
               </div>
             );
           })}

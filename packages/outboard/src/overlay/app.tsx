@@ -6,7 +6,7 @@
 import { u } from "./scale.js";
 import { editorWidthOf, MIN_SITE } from "./prefs.js";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { activateTile, apiBase, closeCanvas, handleHash, navigateTo, setMode, setPreview, stopPicking, takeLeaveStay, takeLeaveTo, togglePanel } from "./actions.js";
+import { activateTile, apiBase, closeCanvas, handleHash, navigateTo, setMode, setPreview, stopPicking, takeLeaveTo, togglePanel } from "./actions.js";
 import { onTabKey } from "./panel-registry.js";
 import { Composer } from "./composer.js";
 import { escapeTop, isCompact, shadow, useViewport } from "./layers.js";
@@ -97,9 +97,7 @@ function SiteFrame({ style, device, src: openOn, onFrame }: { style: React.CSSPr
       // another page (or a comment waits on one), load that page for real;
       // otherwise keep the place.
       const to = takeLeaveTo();
-      const stay = takeLeaveStay();
       if (to) window.location.assign(to);
-      else if (stay) window.scrollTo(last.current.x, last.current.y);
       else if (last.current.path !== LOADED_PATH) window.location.assign(last.current.path);
       else if (resized.current) scrollToShare(window, last.current.share);
       else window.scrollTo(last.current.x, last.current.y);

@@ -7,11 +7,12 @@ or a route; this file says so when one does.
 ## 0.1.8 (2026-12-14)
 
 - Fixed: on a phone, the canvas could still crash the tab after a few
-  pages had been picked. A phone's browser holds a desktop page shown
-  small at its full size, and doesn't give that memory back when one page
-  is swapped for the next. On a touch device the canvas is now a board of
-  the pages' pictures and runs none of them live: a tap on a page opens it
-  in the view the canvas was opened from. It zooms to 50% there.
+  pages had been picked. A phone's browser paints a framed page at its
+  whole size, three device pixels to each of the page's, however small it
+  is shown, and is slow to give that memory back. On a touch device the
+  canvas now shows pictures, and runs one page live: the one tapped or
+  picked, as a window a desktop screen tall that scrolls within the page
+  as the canvas moves. The rest of its tile is its picture.
 - On a touch device the canvas opens on the page that was being looked
   at, when the canvas holds it, and not on the first page.
 - Fixed: going from the canvas to a page it doesn't hold could open the

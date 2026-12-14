@@ -167,11 +167,6 @@ export function useCoarse(): boolean {
   return useMedia("(pointer: coarse)");
 }
 
-/** Whether this is a touch device, asked outside a component. */
-export function coarseNow(): boolean {
-  return window.matchMedia("(pointer: coarse)").matches;
-}
-
 export function prefersReducedMotion(): boolean {
   return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 }
