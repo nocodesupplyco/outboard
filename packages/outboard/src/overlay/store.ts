@@ -228,6 +228,8 @@ export interface CanvasState {
   focus: { id: string; nonce: number; thread?: string } | null;
   /** The device preview it was opened from, shown again when it closes. */
   from?: Preview | null;
+  /** The page being looked at when it opened: a phone's canvas opens on it. */
+  here?: string;
 }
 
 type Listener = () => void;

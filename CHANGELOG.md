@@ -4,6 +4,19 @@ What changed in `@nocodesupplyco/outboard`, newest first. While Outboard
 is 0.x, a minor version (0.1 to 0.2) may change a file format, an option
 or a route; this file says so when one does.
 
+## 0.1.8 (2026-12-14)
+
+- Fixed: on a phone, the canvas could still crash the tab after a few
+  pages had been picked. A phone's browser holds a desktop page shown
+  small at its full size, and doesn't give that memory back when one page
+  is swapped for the next. On a touch device the canvas is now a board of
+  the pages' pictures and runs none of them live: a tap on a page opens it
+  in the view the canvas was opened from. It zooms to 50% there.
+- On a touch device the canvas opens on the page that was being looked
+  at, when the canvas holds it, and not on the first page.
+- Fixed: going from the canvas to a page it doesn't hold could open the
+  canvas again on the page that loaded.
+
 ## 0.1.7 (2026-12-13)
 
 - Fixed: on a phone, zooming the canvas out until no page was big enough

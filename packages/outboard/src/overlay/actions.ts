@@ -15,8 +15,8 @@ import { tileId, type CanvasPage } from "./canvas-layout.js";
 import { releaseList } from "./release-list.js";
 import { gathers } from "./release-pages.js";
 import { clampSize, deviceOf, freshPreview, previewForComment, type Device, type Preview } from "./device.js";
-import { activeInside, isCompact } from "./layers.js";
-import { listOf, parseDeepLink, parsePinLink, threadLink } from "./list.js";
+import { activeInside, coarseNow, isCompact } from "./layers.js";
+import { listOf, normalizePath, parseDeepLink, parsePinLink, threadLink } from "./list.js";
 import { page, pageMeta, pagePath, samePage, setProblemsBase, topPage } from "./page.js";
 import { onlyRearranged, showSaved } from "./inplace.js";
 import { releaseHue } from "./format.js";
@@ -828,6 +828,13 @@ function rememberView(): void {
   }, 250);
 }
 
+/** Save the view now, ahead of a navigation: the page that loads next reads it, and the timer above would not have run. */
+function saveView(): void {
+  clearTimeout(viewTimer);
+  const v = viewNow();
+  if (JSON.stringify(v) !== JSON.stringify(store.get().prefs.view)) setPrefs({ view: v });
+}
+
 function restoreView(): void {
   const v = store.get().prefs.view;
   let last = { preview: store.get().preview, canvas: store.get().canvas };
@@ -858,10 +865,13 @@ function restoreView(): void {
 export function openCanvas(pages: CanvasPage[], label: string, release = false): void {
   if (pages.length === 0 && !release) return;
   const from = store.get().preview;
+  // Read before the preview's frame goes: the page being looked at is the frame's.
+  const here = normalizePath(pagePath());
   if (from) setPreview(null);
   // On a phone the open sheet would cover the row: the canvas takes the screen.
-  store.set({ canvas: { pages, label, release, active: null, focus: null, from }, mode: "idle", draft: null, ...(compactHere() ? { sidebarOpen: false, popover: null } : {}) });
-  announce(`Canvas: ${release ? label : `${pages.length} page${pages.length === 1 ? "" : "s"}`}. Drag or scroll to move around, pinch or hold Control to zoom, and click a page to work in it. Escape closes it.`);
+  store.set({ canvas: { pages, label, release, active: null, focus: null, from, here }, mode: "idle", draft: null, ...(compactHere() ? { sidebarOpen: false, popover: null } : {}) });
+  const what = release ? label : `${pages.length} page${pages.length === 1 ? "" : "s"}`;
+  announce(coarseNow() ? `Canvas: ${what}. Drag to move around, pinch to zoom, and tap a page to open it.` : `Canvas: ${what}. Drag or scroll to move around, pinch or hold Control to zoom, and click a page to work in it. Escape closes it.`);
 }
 
 export function closeCanvas(): void {
@@ -870,6 +880,24 @@ export function closeCanvas(): void {
   store.set({ canvas: null, draft: null });
   // Opened from a device preview, it goes back to it: the canvas is that preview, widened to every page.
   if (c.from) setPreview({ device: c.from.device, width: c.from.width, height: c.from.height });
+}
+
+/**
+ * Open a page from a touch device's canvas, where a tile is the page's
+ * picture: the canvas closes onto that page, in the view it was opened
+ * from — the device preview, or this device's own.
+ */
+export function openFromCanvas(href: string): void {
+  const c = store.get().canvas;
+  if (!c) return;
+  store.set({ canvas: null, draft: null });
+  if (c.from) {
+    setPreview({ device: c.from.device, width: c.from.width, height: c.from.height, src: href });
+    return;
+  }
+  // The page that loads next must not read "canvas" and open it again.
+  saveView();
+  if (!samePage(href, pagePath(topPage()))) window.location.href = href;
 }
 
 /** Work in a tile's page — or in none (null). */
@@ -893,6 +921,8 @@ export function focusTile(href: string): boolean {
   const page = pages.find((p) => samePage(p.path, path || "/"));
   if (!page) return false;
   const thread = parseDeepLink(`#${hash}`) ?? undefined;
+  // A touch device's canvas holds pictures: a comment opens on its page, not here.
+  if (thread && coarseNow()) return false;
   // Every tile is a desktop: a phone's comment opens on its page's desktop.
   const id = tileId(page.path);
   store.set({ canvas: { ...c, active: id, focus: { id, nonce: Date.now(), ...(thread ? { thread } : {}) } } });
@@ -922,9 +952,14 @@ export function setPreview(next: Preview | null, href?: string): void {
  */
 function atItsSize(thread: Thread, href: string): boolean {
   const s = store.get();
-  // On the canvas, both sizes are there: the tile it was made on.
-  if (s.canvas) return focusTile(href);
-  const next = previewForComment(thread.meta.viewport, compactHere(), s.preview);
+  // On the canvas, both sizes are there: the tile it was made on. A touch device's
+  // canvas holds pictures, not pages: it closes, and the comment opens as it does without one.
+  if (s.canvas && !coarseNow()) return focusTile(href);
+  if (s.canvas) {
+    store.set({ canvas: null, draft: null });
+    saveView();
+  }
+  const next = previewForComment(thread.meta.viewport, compactHere(), store.get().preview);
   if (next === undefined) return false;
   const framed = page().framed;
   if (next) {
@@ -977,6 +1012,8 @@ export function navigateTo(href: string): void {
   if (store.get().canvas) {
     if (focusTile(href)) return;
     closeCanvas();
+    // The page that loads next must not read "canvas" and open it again.
+    saveView();
     window.location.href = href;
     return;
   }
