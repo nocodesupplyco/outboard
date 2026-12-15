@@ -64,8 +64,11 @@ export function layoutCanvas(pages: CanvasPage[], heightOf: (path: string) => nu
 
 export const CANVAS_MIN_ZOOM = 0.02;
 export const CANVAS_MAX_ZOOM = 2;
-/** A touch device stops at the page's own size: it works in a page across its width and never needs it larger. */
-export const CANVAS_MAX_ZOOM_TOUCH = 1;
+/**
+ * A touch device shows pictures, never the pages themselves (canvas.tsx), and
+ * a picture is a third of a desktop wide: past half size it is only blur.
+ */
+export const CANVAS_MAX_ZOOM_TOUCH = 0.5;
 
 export function clampZoom(z: number, max = CANVAS_MAX_ZOOM): number {
   return Math.min(max, Math.max(CANVAS_MIN_ZOOM, z));
