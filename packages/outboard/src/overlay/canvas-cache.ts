@@ -19,6 +19,8 @@ export interface Shot {
   /** The page's own background and text colours: its stand-in until a picture or the page is up. */
   tone?: Tone;
   at: number;
+  /** This picture was left for other browsers (server/shots.ts), or came from them. */
+  shared?: boolean;
 }
 
 const DB = "outboard-canvas";

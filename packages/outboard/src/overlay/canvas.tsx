@@ -26,7 +26,7 @@
 // only while the canvas is still, to measure it and take a fresh picture.
 
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { activateTile, apiBase, closeCanvas, openFromCanvas, openThread } from "./actions.js";
+import { activateTile, apiBase, closeCanvas, openFromCanvas, openThread, sharedShot, shareShot } from "./actions.js";
 import { recall, remember, type Tone } from "./canvas-cache.js";
 import { captureDoc } from "./capture.js";
 import { CANVAS_MAX_ZOOM, CANVAS_MAX_ZOOM_TOUCH, chooseLive, clampZoom, firstLook, fitWidth, holdLive, layoutCanvas, LEGIBLE, onScreen, showing, TILE_WIDTH, VIEWPORT, visiblePart, type CanvasPage, type Tile } from "./canvas-layout.js";
@@ -50,6 +50,13 @@ const tones = new Map<string, Tone>();
 /** Pages loaded (measured, and pictured unless on a phone) this visit. */
 const fresh = new Set<string>();
 const recalled = new Set<string>();
+/** Sites and releases whose remembered pictures are in: what is shared is asked for after, by how new these are. */
+const recallDone = new Set<string>();
+/** When each picture was taken, and the pages whose shared picture was asked for this visit. */
+const ats = new Map<string, number>();
+const asked = new Set<string>();
+/** The picture of each page that other browsers already have. */
+const sharedUrls = new Map<string, string>();
 /** One picture at a time: each rasterises a whole page. */
 let queue: Promise<unknown> = Promise.resolve();
 
@@ -140,8 +147,12 @@ export function Canvas({ stage, bottom }: { stage: Stage; bottom: number }) {
         if (!pictures.has(k) && v.url) pictures.set(k, v.url);
         if (!heights.has(k)) heights.set(k, v.height);
         if (!tones.has(k) && v.tone) tones.set(k, v.tone);
+        if (!ats.has(k) && v.url) ats.set(k, v.at);
+        if (v.shared && v.url && !sharedUrls.has(k)) sharedUrls.set(k, v.url);
         any = true;
       }
+      recallDone.add(prefix);
+      if (!any) bump();
       if (any) {
         bump();
         // The first look is at the row's tops: fit again now its lengths are known.
@@ -149,6 +160,28 @@ export function Canvas({ stage, bottom }: { stage: Stage; bottom: number }) {
       }
     });
   }, [scope]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Pictures other browsers left (a desktop takes them; server/shots.ts): for a page
+  // with none here, and on a touch device, which takes none, for every page, once a visit.
+  useEffect(() => {
+    if (!recallDone.has(`${location.origin}|${scope}|`)) return;
+    for (const p of pages) {
+      const k = key(p.path);
+      if (asked.has(k) || fresh.has(k) || (!coarse && pictures.has(k))) continue;
+      asked.add(k);
+      void sharedShot(scope, normalizePath(p.path), ats.get(k) ?? 0).then((shot) => {
+        if (!shot || fresh.has(k)) return;
+        pictures.set(k, shot.url);
+        heights.set(k, shot.height);
+        if (shot.tone) tones.set(k, shot.tone);
+        ats.set(k, shot.at);
+        sharedUrls.set(k, shot.url);
+        void remember(k, { ...shot, shared: true });
+        bump();
+        if (!handled.current) requestAnimationFrame(() => setCam(fitAllRef.current()));
+      });
+    }
+  }, [pages, scope, version, coarse]); // eslint-disable-line react-hooks/exhaustive-deps
   const fitAllRef = useRef(fitAll);
   fitAllRef.current = fitAll;
   /** Whether the person has moved the camera: until they do, it keeps the row fitted as pages arrive. */
@@ -365,8 +398,18 @@ export function Canvas({ stage, bottom }: { stage: Stage; bottom: number }) {
       const url = await captureDoc(apiBase(), doc, SHOT_WIDTH, 20_000);
       fresh.add(k);
       if (url) {
+        const shot = { url, height: heights.get(k) ?? VIEWPORT, ...(tones.get(k) ? { tone: tones.get(k)! } : {}) };
+        const had = sharedUrls.get(k) === url;
         pictures.set(k, url);
-        void remember(k, { url, height: heights.get(k) ?? VIEWPORT, ...(tones.get(k) ? { tone: tones.get(k) } : {}), at: Date.now() });
+        ats.set(k, Date.now());
+        void remember(k, { ...shot, at: Date.now(), ...(had ? { shared: true } : {}) });
+        // Left for the browsers that take none, unless it is the one they have.
+        if (!had)
+          void shareShot({ scope, path: normalizePath(t.path), ...shot }).then((at) => {
+            if (at === null || pictures.get(k) !== url) return;
+            sharedUrls.set(k, url);
+            void remember(k, { ...shot, at, shared: true });
+          });
       }
       bump();
     });

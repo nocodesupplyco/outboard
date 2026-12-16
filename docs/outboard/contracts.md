@@ -539,6 +539,8 @@ sign-in needs the session cookie.
 | `POST /outboard/api/releases` | `{ name }` | The release, 201 (local: branch created from the default branch and switched to; 409 and nothing created while the tree has uncommitted changes outside the Outboard root) |
 | `POST /outboard/api/releases/:slug/activate` | — | `{ active }` (`main` returns to general feedback) |
 | `POST /outboard/api/presence` | `{ tab, page, title?, scope, state: "viewing" \| "commenting" \| "editing" }` or `{ tab, leaving: true }` | `{ people: Present[] }` — everyone with a beat in the last 30s, one per person, newest first |
+| `GET /outboard/api/shots?scope&path&since` | — | `{ shot: { url, height, tone?, at } \| null }` — a page's canvas picture as another browser left it, when newer than `since`. Held in the host's cache (a Worker's Cache API, else memory), never in the repository |
+| `PUT /outboard/api/shots` | `{ scope, path, url, height, tone? }` — `url` a WebP or PNG data URL of at most 1 MB | `{ ok: true, at }` |
 | `GET /outboard/api/notifications` | `?since=` | `{ items: Notification[] }` |
 | `POST /outboard/api/connect` | — | `{ url, token, command }`: a person token (§5) for me, and the `claude mcp add` command that uses it |
 | `POST /outboard/api/agents/:id/token` | — | Admin: `{ url, token, command, expires }`, a key for that agent (§5) on the active scope, 90 days; 404 for no such agent |

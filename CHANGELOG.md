@@ -13,6 +13,10 @@ or a route; this file says so when one does.
   the pages' pictures and runs none of them live: a tap on a page opens it
   live in the Desktop preview, whose back arrow returns to the canvas on
   that page. It zooms to 50% there. A desktop's canvas is unchanged.
+- A desktop shares the pictures it takes of a release's pages, and a
+  browser that takes none (a phone) shows them. They are held in the
+  host's cache (`GET` and `PUT /outboard/api/shots`), never in the
+  repository; on a Worker that cache is per data centre.
 - On a touch device the canvas opens on the page that was being looked
   at, when the canvas holds it, and not on the first page.
 - Fixed: going from the canvas to a page it doesn't hold could open the
