@@ -18,7 +18,10 @@ afterEach(() => vi.unstubAllEnvs());
 /** The live Outboard at ORIGIN (a hosted store: releases ride in cookies), and a preview of `outboard/q1` that forwards to it. */
 function setup() {
   const store = seededStore();
-  const live = testOutboard({ store: { ...store, switchTo: undefined, dirty: undefined, preview: async (b: string) => (b === "outboard/q1" ? { url: PREVIEW, current: true, state: "ready" as const } : null) } as typeof store });
+  const live = testOutboard({ store: { ...store, switchTo: undefined, dirty: undefined, preview: async (b: string) => (b === "outboard/q1" ? { url: PREVIEW, current: true, state: "ready" as const } : null) } as typeof store,
+    // The site's own pages, never the network: every page asked for is there.
+    siteFetch: (async () => new Response("<!doctype html><title>Page</title>", { status: 200, headers: { "Content-Type": "text/html" } })) as typeof fetch,
+  });
   const hops: Request[] = [];
   const preview = createOutboard({
     outboardUrl: ORIGIN,
