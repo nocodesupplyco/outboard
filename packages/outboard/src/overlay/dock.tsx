@@ -24,6 +24,7 @@ import { Menu, type MenuItem } from "./ui/primitives.js";
 import { dockBox, Pill, useMenuSide, type PillPart } from "./pill.js";
 import { DockNotice } from "./notice.js";
 import { PresenceStack } from "./presence.js";
+import { PageStepper } from "./pager.js";
 
 const LABEL = { live: "Live", draft: "Draft", building: "Building", failed: "Build failed", publishing: "Publishing" } as const;
 
@@ -184,6 +185,8 @@ export function DockHead() {
       </button>
       <span className="dock__end">
         {/* Who else is in Outboard, in any release, and agents at work here: on the dock's top, not one panel's head. */}
+        {/* Through the release's pages, in any view. */}
+        <PageStepper />
         <PresenceStack />
         <span className={`state state--${state}`} aria-hidden="true">
           {(state === "building" || state === "publishing") && <span className="state__dot" />}

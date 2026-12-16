@@ -184,3 +184,10 @@ export function showing(t: Box, c: Camera, view: Size): boolean {
   const r = onScreen(t, c);
   return r.left < view.width && r.left + r.width > 0 && r.top < view.height && r.top + r.height > 0;
 }
+
+/** Where a step of `by` lands among `count` pages from `at` (-1: not among them); it wraps. */
+export function stepFrom(at: number, by: 1 | -1, count: number): number {
+  if (count < 1) return -1;
+  if (at < 0) return by > 0 ? 0 : count - 1;
+  return (at + by + count) % count;
+}
