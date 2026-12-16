@@ -13,6 +13,8 @@ or a route; this file says so when one does.
   time, a screen tall: its view menu offers Mobile and Desktop, a saved
   Canvas view opens as Desktop there, and the arrows beside Review step
   through the release's pages. A desktop's canvas is unchanged.
+- Fixed: switching to a release that doesn't have the page you were on
+  showed its 404. It now opens that release's homepage.
 - A desktop shares the pictures it takes of a release's pages, and a
   browser that takes none (a phone) shows them. They are held in the
   host's cache (`GET` and `PUT /outboard/api/shots`), never in the

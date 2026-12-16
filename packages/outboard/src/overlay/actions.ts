@@ -1460,8 +1460,11 @@ export async function switchRelease(slug: string, head?: LastHead): Promise<void
   rememberSession(null);
   // A hosted release lives on its preview: go there, signed in.
   // Locally the release is the checked-out branch: the site's files changed under us.
-  if (go) window.location.href = carryPrefs(go, store.get().prefs);
-  else {
+  if (go) {
+    // Still this address (the release has no such page, so its homepage): its row from the first frame too.
+    if (head && go.startsWith("/")) saveHead(head);
+    window.location.href = carryPrefs(go, store.get().prefs);
+  } else {
     // This address shows the chosen release next: its row from the reload's first frame.
     if (head) saveHead(head);
     window.location.reload();
