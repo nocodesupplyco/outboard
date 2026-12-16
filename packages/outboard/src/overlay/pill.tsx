@@ -17,7 +17,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject }
 import { notifications, openCanvas, panelOf, setMode, showDevice, togglePanel } from "./actions.js";
 import { useIndex } from "./content.js";
 import { useReleasePages } from "./release-pages.js";
-import { activeInside, isCompact, useViewport } from "./layers.js";
+import { activeInside, isCompact, useCoarse, useViewport } from "./layers.js";
 import { shortcutOf, usePill, type PanelDef } from "./panel-registry.js";
 import { store, useApp } from "./store.js";
 import { CanvasIcon, ChevronDown, CommentAdd, DesktopIcon, More, Pencil, PhoneIcon } from "./ui/icons.js";
@@ -382,6 +382,7 @@ export function ViewMenu({ side = "top", labelled = false }: { side?: "top" | "b
   const canvas = useApp((s) => !!s.canvas);
   const native = isCompact(useViewport()) ? "phone" : "desktop";
   const shown = canvas ? "canvas" : (preview?.device ?? native);
+  const coarse = useCoarse();
   const rel = useReleasePages();
   const name = useApp((s) => s.session?.release?.name ?? "");
   const index = useIndex();
@@ -436,7 +437,8 @@ export function ViewMenu({ side = "top", labelled = false }: { side?: "top" | "b
           },
           // The release's pages side by side; every page, outside
           // one. On the shell below the devices, as QA sits below the modes.
-          { label: "Canvas", icon: <CanvasIcon />, checked: shown === "canvas", disabled: !rel.on && pages.length === 0, onSelect: () => (canvas ? undefined : rel.on ? openCanvas([], name, true) : openCanvas(pages, "All pages")) },
+          // Not on a touch device, which holds one desktop page at a time: Desktop is its canvas.
+          ...(coarse ? [] : [{ label: "Canvas", icon: <CanvasIcon />, checked: shown === "canvas", disabled: !rel.on && pages.length === 0, onSelect: () => (canvas ? undefined : rel.on ? openCanvas([], name, true) : openCanvas(pages, "All pages")) }]),
         ]}
       />
     </>

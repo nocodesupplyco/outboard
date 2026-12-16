@@ -875,6 +875,16 @@ function restoreView(): void {
 /** Lay pages out side by side, each a desktop at its full length: the active release's (`release`, kept up to date as pages are added), or these. */
 export function openCanvas(pages: CanvasPage[], label: string, release = false): void {
   if (pages.length === 0 && !release) return;
+  // A touch device holds one desktop page at a time, a screen tall: its
+  // browser keeps a framed page at its full size, so a row of them, or one
+  // at its whole length, closes the tab. There the canvas is the Desktop
+  // preview, and the dock's arrows step through the release's pages.
+  if (coarseNow()) {
+    const now = store.get().preview;
+    if (now?.device !== "desktop") setPreview(freshPreview("desktop"));
+    announce(release ? `${label}, one page at a time. The arrows beside Review step through its pages.` : "This page as a desktop.");
+    return;
+  }
   // A preview opened from the canvas isn't where the canvas came from: that one is.
   const behind = store.get().behind;
   const from = behind ? (behind.from ?? null) : store.get().preview;

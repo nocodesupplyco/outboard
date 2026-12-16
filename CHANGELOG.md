@@ -9,10 +9,10 @@ or a route; this file says so when one does.
 - Fixed: on a phone, the canvas could still crash the tab after a few
   pages had been picked. A phone's browser holds a desktop page shown
   small at its full size, and doesn't give that memory back when one page
-  is swapped for the next. On a touch device the canvas is now a board of
-  the pages' pictures and runs none of them live: a tap on a page opens it
-  live in the Desktop preview, whose back arrow returns to the canvas on
-  that page. It zooms to 50% there. A desktop's canvas is unchanged.
+  is swapped for the next. A touch device now holds one desktop page at a
+  time, a screen tall: its view menu offers Mobile and Desktop, a saved
+  Canvas view opens as Desktop there, and the arrows beside Review step
+  through the release's pages. A desktop's canvas is unchanged.
 - A desktop shares the pictures it takes of a release's pages, and a
   browser that takes none (a phone) shows them. They are held in the
   host's cache (`GET` and `PUT /outboard/api/shots`), never in the
