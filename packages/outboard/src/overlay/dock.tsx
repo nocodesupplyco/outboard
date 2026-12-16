@@ -185,13 +185,14 @@ export function DockHead() {
       </button>
       <span className="dock__end">
         {/* Who else is in Outboard, in any release, and agents at work here: on the dock's top, not one panel's head. */}
-        {/* Through the release's pages, in any view. */}
-        <PageStepper />
         <PresenceStack />
-        <span className={`state state--${state}`} aria-hidden="true">
-          {(state === "building" || state === "publishing") && <span className="state__dot" />}
-          <span className="state__t">{label}</span>
-        </span>
+        {/* A draft with pages to step through shows them in the badge's place; the review, which lists them, gets the badge back. */}
+        <PageStepper off={state !== "draft" || reviewing}>
+          <span className={`state state--${state}`} aria-hidden="true">
+            {(state === "building" || state === "publishing") && <span className="state__dot" />}
+            <span className="state__t">{label}</span>
+          </span>
+        </PageStepper>
         {showPublish && (
           <button type="button" className="publish" onClick={() => openRelease(scope)}>
             Review

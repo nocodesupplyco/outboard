@@ -17,9 +17,11 @@ or a route; this file says so when one does.
   browser that takes none (a phone) shows them. They are held in the
   host's cache (`GET` and `PUT /outboard/api/shots`), never in the
   repository; on a Worker that cache is per data centre.
-- Previous and next arrows on the dock's top step through the active
-  release's pages in every view: the page itself, the Desktop and Mobile
-  previews, and the canvas, where a step goes to the next page's tile.
+- A draft release with two or more pages shows previous and next arrows
+  about a count ("3/6") where its Draft badge was, on the dock's top. They
+  step through the release's pages in every view: the page itself, the
+  Desktop and Mobile previews, and the canvas, where a step goes to the
+  next page's tile. The badge reads Draft again while the review is open.
 - On a touch device the canvas opens on the page that was being looked
   at, when the canvas holds it, and not on the first page.
 - Fixed: going from the canvas to a page it doesn't hold could open the
