@@ -2,7 +2,8 @@
 // view: the page itself, the Desktop and Mobile previews, and the canvas
 // (where a step goes to the next page's tile). Once a release holds two
 // pages the arrows and the count take the Draft badge's place, in its
-// shape; from a page the release doesn't hold, either arrow enters it.
+// shape; on a page the release doesn't hold the badge reads Draft between
+// them, and either arrow enters the release.
 
 import { useEffect, useState, type ReactNode } from "react";
 import { navigateTo } from "./actions.js";
@@ -12,6 +13,7 @@ import { onPageChange, pagePath } from "./page.js";
 import { useReleasePages } from "./release-pages.js";
 import { useApp } from "./store.js";
 import { ChevronLeft, ChevronRight } from "./ui/icons.js";
+import { Tip } from "./ui/primitives.js";
 
 /** The release's pages to step through, in the badge's shape; `children` (the badge itself) when there is nothing to step through or `off`. */
 export function PageStepper({ off, children }: { off: boolean; children: ReactNode }) {
@@ -29,15 +31,24 @@ export function PageStepper({ off, children }: { off: boolean; children: ReactNo
   };
   return (
     <span className="state pager" role="group" aria-label="The release’s pages">
-      <button type="button" className="pager__btn" aria-label="Previous page in the release" title="Previous page" onClick={() => go(-1)}>
-        <ChevronLeft size={12} />
-      </button>
-      <span className="state__t pager__at" aria-live="polite" aria-label={at < 0 ? `Draft. Not one of the release’s ${pages.length} pages` : `Draft. Page ${at + 1} of ${pages.length}`}>
-        {at < 0 ? "–" : at + 1}/{pages.length}
+      <Tip text="Previous page in release">
+        {(t) => (
+          <button {...t} type="button" className="pager__btn" onClick={() => go(-1)}>
+            <ChevronLeft size={12} />
+          </button>
+        )}
+      </Tip>
+      {/* Where you are in it; on a page it doesn't hold, the badge's own word, and either arrow enters the release. */}
+      <span className="state__t pager__at" aria-live="polite" aria-label={at < 0 ? `Draft. This page isn’t one of the release’s ${pages.length}` : `Draft. Page ${at + 1} of ${pages.length}`}>
+        {at < 0 ? "Draft" : `${at + 1}/${pages.length}`}
       </span>
-      <button type="button" className="pager__btn" aria-label="Next page in the release" title="Next page" onClick={() => go(1)}>
-        <ChevronRight size={12} />
-      </button>
+      <Tip text="Next page in release">
+        {(t) => (
+          <button {...t} type="button" className="pager__btn" onClick={() => go(1)}>
+            <ChevronRight size={12} />
+          </button>
+        )}
+      </Tip>
     </span>
   );
 }

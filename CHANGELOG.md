@@ -15,6 +15,8 @@ or a route; this file says so when one does.
   through the release's pages. A desktop's canvas is unchanged.
 - Fixed: switching to a release that doesn't have the page you were on
   showed its 404. It now opens that release's homepage.
+- Fixed: a release listed a page that only a resolved comment named, so a
+  page since removed from the release still counted and opened its 404.
 - A desktop shares the pictures it takes of a release's pages, and a
   browser that takes none (a phone) shows them. They are held in the
   host's cache (`GET` and `PUT /outboard/api/shots`), never in the
@@ -23,7 +25,9 @@ or a route; this file says so when one does.
   about a count ("3/6") where its Draft badge was, on the dock's top. They
   step through the release's pages in every view: the page itself, the
   Desktop and Mobile previews, and the canvas, where a step goes to the
-  next page's tile. The badge reads Draft again while the review is open.
+  next page's tile. On a page the release doesn't hold, Draft sits between
+  the arrows and either one enters the release. The badge is plain Draft
+  again while the review is open.
 - On a touch device the canvas opens on the page that was being looked
   at, when the canvas holds it, and not on the first page.
 - Fixed: going from the canvas to a page it doesn't hold could open the
