@@ -1387,8 +1387,9 @@ button.stage__zoom:hover { color: var(--ink); background: var(--hud-active); }
 .nav__row { display: flex; align-items: center; gap: 2px; border-radius: var(--rseg); }
 .nav__row:hover { background: var(--well); }
 .nav__item { flex: 1; min-width: 0; display: flex; align-items: center; gap: calc(var(--u) * 3); min-height: 36px; padding: calc(var(--u) * 1.5) calc(var(--ui) * 2.5); border-radius: var(--rseg); text-align: left; }
-/* The page shown here: the whole row is lifted, its Edit and Add or Take Out inside it. */
-.nav__row:has(> .nav__item[aria-current="page"]) { background: var(--paper); box-shadow: 0 0 0 1px var(--edge), var(--raise); }
+/* The page shown here: the row is filled as the dock's open tool is, its icon in full ink. */
+.nav__row:has(> .nav__item[aria-current="page"]) { background: var(--hud-active); }
+.nav__item[aria-current="page"] .nav__icon { color: var(--ink); }
 .nav__icon { display: grid; place-items: center; width: 16px; color: var(--muted); flex: none; }
 .nav__text { flex: 1; min-width: 0; display: flex; align-items: baseline; gap: calc(var(--u) * 3); }
 .nav__title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: var(--wt); min-width: 0; }
