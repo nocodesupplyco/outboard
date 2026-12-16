@@ -6,6 +6,8 @@ or a route; this file says so when one does.
 
 ## 0.1.7 (2026-12-13)
 
+- The page on screen is easier to find in Pages: its row is filled, the
+  way the dock marks its open tool, where it was a faint raised card.
 - Fixed: on a phone, zooming the canvas out until no page was big enough
   to read could crash the tab. With a page on screen still to be measured,
   the canvas started loading it, let go of it on the next frame and started
