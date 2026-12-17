@@ -44,6 +44,8 @@ interface Shape {
   box: number;
   /** The hot spot, in CSS pixels. */
   hot: [number, number];
+  /** Where the viewBox starts when the drawing (its halo, its shadow) reaches past 0 0: a cursor's picture is cut at its edge, whatever `overflow` says. */
+  from?: [number, number];
   body: string;
   /** What a browser that can't draw it shows. */
   fallback: string;
@@ -58,9 +60,10 @@ const SHAPES = {
     fallback: "crosshair",
   },
   pen: {
-    size: 30,
-    box: 24,
-    hot: [2.6, 27.4],
+    size: 32,
+    box: 29,
+    from: [-2, -2],
+    hot: [5.2, 25.7],
     body: `${SHADOW}<g filter="url(#s)" stroke-linecap="round" stroke-linejoin="round"><path d="${PENCIL}" fill="${PAPER}" stroke="${PAPER}" stroke-width="4"/><path d="${PENCIL}" fill="${PAPER}" stroke="${INK}" stroke-width="1.8"/><path d="m15 5 4 4" stroke="${INK}" stroke-width="1.8"/></g><path d="M2.7 21.3l.9-3 2.1 2.1z" fill="${PEN_RED}" stroke="${PEN_RED}" stroke-width="1.2" stroke-linejoin="round"/>`,
     fallback: "crosshair",
   },
@@ -78,15 +81,17 @@ const SHAPES = {
     body: `<g fill="none" stroke-linecap="round" stroke-linejoin="round">${lines(BEAM, PAPER, 4.5)}${lines(BEAM, INK, 2)}</g>`,
     fallback: "text",
   },
-  grab: { size: 30, box: 24, hot: [15, 15], body: hand(HAND, HAND_PALM), fallback: "grab" },
-  grabbing: { size: 30, box: 24, hot: [15, 15], body: hand(GRAB, GRAB_PALM), fallback: "grabbing" },
+  // The hands fill Lucide's 24 box, so their halo and shadow need room round it: 29 units in 32px,
+  // the largest cursor a browser draws near the window's edge.
+  grab: { size: 32, box: 29, from: [-2.5, -1.5], hot: [16, 15], body: hand(HAND, HAND_PALM), fallback: "grab" },
+  grabbing: { size: 32, box: 29, from: [-2.5, -1.5], hot: [16, 15], body: hand(GRAB, GRAB_PALM), fallback: "grabbing" },
 } satisfies Record<string, Shape>;
 
 export type CursorShape = keyof typeof SHAPES;
 
 function dataUrl(s: Shape, scale: number): string {
   const px = s.size * scale;
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${px}" height="${px}" viewBox="0 0 ${s.box} ${s.box}" overflow="visible">${s.body}</svg>`;
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${px}" height="${px}" viewBox="${(s as Shape).from?.join(" ") ?? "0 0"} ${s.box} ${s.box}">${s.body}</svg>`;
   return `url("data:image/svg+xml,${encodeURIComponent(svg)}")`;
 }
 
