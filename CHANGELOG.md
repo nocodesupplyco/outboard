@@ -22,8 +22,9 @@ or a route; this file says so when one does.
   tile goes to its group. Up to three tiles share the row evenly; with
   four or more the row scrolls sideways. Resolved comments are the first tile. What still needs doing is a line
   with its button: live changes to bring in (a warning icon and
-  "Update", which was "Bring in live changes") and comments still open
-  ("Open").
+  "Update", which was "Bring in live changes") comments still open
+  ("Open", to the Chat panel) and the agent's summary ("Write"). The
+  comments tile opens the Chat panel on what's resolved.
 - Review release can summarize a release: a button named for the site's
   agent writes two or three sentences on what is in it, from the same
   list of changes, on the writer's quick model. It is written only when

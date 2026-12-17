@@ -486,13 +486,13 @@ function Summary({ slug }: { slug: string }) {
   if (!agent) return null;
   if (text)
     return (
-      <span className="rel__said-by">
+      <li className="rel__said-by">
         <span className="rel__by">
           <Robot size={12} aria-hidden="true" />
           {agent}’s summary
         </span>
         {text}
-      </span>
+      </li>
     );
   const ask = async () => {
     setBusy(true);
@@ -508,13 +508,16 @@ function Summary({ slug }: { slug: string }) {
     }
   };
   return (
-    <>
-      <button type="button" className="btn btn--mini rel__ask" disabled={busy} aria-busy={busy} onClick={() => void ask()}>
-        <Robot size={12} aria-hidden="true" />
-        {busy ? "Writing…" : `${agent} summary`}
+    <li>
+      <span className="rel__said">
+        <Robot size={14} className="rel__bot" />
+        {agent} summary
+      </span>
+      <button type="button" className="btn btn--mini rel__bring" disabled={busy} aria-busy={busy} aria-label={`Write ${agent}’s summary`} onClick={() => void ask()}>
+        {busy ? "Writing…" : "Write"}
       </button>
       {error && <span role="alert">{error}</span>}
-    </>
+    </li>
   );
 }
 
@@ -779,7 +782,7 @@ export function ReleaseView({ slug }: { slug: string }) {
         <li className="is-warn">
           <span className={canEdit ? "rel__said" : undefined}>
             <Alert size={14} className="rel__alert" />
-            {report.live.files} newer change{report.live.files === 1 ? "" : "s"} on the live site.
+            {report.live.files} newer change{report.live.files === 1 ? "" : "s"} on the live site
           </span>
           {canEdit && (
             <button type="button" className="btn btn--mini rel__bring" disabled={bringing} onClick={() => void bringLive()}>
@@ -843,9 +846,9 @@ export function ReleaseView({ slug }: { slug: string }) {
         <li className="is-warn">
           <span className="rel__said">
             <ChatIcon size={14} className="rel__alert" />
-            {report.conversation.open} comment{report.conversation.open === 1 ? "" : "s"} still open.
+            {report.conversation.open} comment{report.conversation.open === 1 ? "" : "s"} still open
           </span>
-          <button type="button" className="btn btn--mini rel__bring" onClick={back}>
+          <button type="button" className="btn btn--mini rel__bring" onClick={() => store.set({ view: { kind: "list" }, tab: "open" })}>
             Open
           </button>
         </li>
@@ -905,16 +908,16 @@ export function ReleaseView({ slug }: { slug: string }) {
             {/* One card on the whole release: what it changes, what is done and what is still open, and the agent's summary for the asking. */}
             {(statuses.length > 0 || groups.length > 0 || report.conversation.total > 0 || (!canPublish && !published)) && (
               <div className="rel__over">
-                <Tiles groups={groups} resolved={report.conversation.total - report.conversation.open} onGo={go} onComments={back} />
-                {(statuses.length > 0 || (!canPublish && !published)) && (
+                <Tiles groups={groups} resolved={report.conversation.total - report.conversation.open} onGo={go} onComments={() => store.set({ view: { kind: "list" }, tab: "resolved" })} />
+                {(
                   <ul className="rel__status">
                     {/* What's done first, then what is still open. */}
                     {statuses.filter((r) => r.done).map((r) => <Fragment key={r.key}>{r.node}</Fragment>)}
                     {statuses.filter((r) => !r.done).map((r) => <Fragment key={r.key}>{r.node}</Fragment>)}
                     {!canPublish && !published && <li className="is-note">Your role can’t publish. Someone who can will review this and publish it.</li>}
+                    {groups.length > 0 && !published && <Summary slug={slug} />}
                   </ul>
                 )}
-                {groups.length > 0 && !published && <Summary slug={slug} />}
               </div>
             )}
             {count === 0 && <p className="empty">Nothing has changed in this release yet. Comment, edit or ask {session?.agents[0]?.name ?? "an agent"} while it’s active, and the changes collect here.</p>}

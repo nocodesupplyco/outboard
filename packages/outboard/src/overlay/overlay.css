@@ -1754,10 +1754,13 @@ button.stage__zoom:hover { color: var(--ink); background: var(--hud-active); }
 .rel__over > .rel__status > li:first-child { padding-top: 0; }
 .rel__over > .rel__status > li:last-child { padding-bottom: 0; }
 .rel__alert { color: var(--warn); flex: none; margin-top: calc((var(--lh) - 14px) / 2); }
-.rel__ask { justify-self: start; gap: var(--u); }
-.rel__ask svg { color: var(--muted); }
-.rel__said-by { display: grid; gap: 2px; padding-top: calc(var(--u) * 3); border-top: 1px solid var(--rule-c); font-size: var(--ts); line-height: var(--lhs); font-weight: var(--wts); }
-.rel__over > [role="alert"] { color: var(--danger); font-size: var(--ts); line-height: var(--lhs); }
+/* In the card the words give way and wrap; the button keeps its place at the line's end. */
+.rel__over > .rel__status > li > .rel__said { flex: 1 1 0; min-width: 0; }
+.rel__over .rel__bring { margin: 0; flex: none; }
+.rel__bot { color: var(--muted); flex: none; margin-top: calc((var(--lh) - 14px) / 2); }
+.rel__over > .rel__status:empty { display: none; }
+.rel__over > .rel__status > li.rel__said-by { display: grid; gap: 2px; justify-content: stretch; font-size: var(--ts); line-height: var(--lhs); font-weight: var(--wts); }
+.rel__status [role="alert"] { flex-basis: 100%; color: var(--danger); font-size: var(--ts); line-height: var(--lhs); }
 .rel__by { display: inline-flex; align-items: center; gap: var(--u); color: var(--faint); }
 .rel__kind + .rel__kind { border-top: 1px solid var(--rule-c); margin-top: calc(var(--u) * 1.5); padding-top: calc(var(--u) * 1.5); }
 .rel__kindb { display: flex; align-items: center; gap: calc(var(--u) * 2); width: 100%; min-height: var(--h); padding: calc(var(--u) * 1) calc(var(--ui) * 2.5); border-radius: var(--rseg); font: var(--wt) var(--ts)/var(--lhs) var(--font-sans); color: var(--faint); }
