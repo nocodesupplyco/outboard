@@ -209,28 +209,6 @@ const workerObjects: NonNullable<OutboardOptions["objects"]> = (() => {
   };
 })();
 
-/** The canvas's pictures of pages, shared between browsers, in the same
- *  kind of cache under its own name: kept a month at most, per data centre,
- *  so a browser far from the one that took a picture may not see it. */
-const workerShots: NonNullable<OutboardOptions["shots"]> = (() => {
-  let opened: Promise<WorkerCache | null> | undefined;
-  const cache = (): Promise<WorkerCache | null> =>
-    (opened ??= (async () => {
-      const storage = (globalThis as { caches?: { open(name: string): Promise<WorkerCache> } }).caches;
-      return storage ? storage.open("outboard-shots") : null;
-    })().catch(() => null));
-  const at = (key: string): string => `https://shots.outboard.invalid/${key}`;
-  return {
-    get: async (key) => {
-      const hit = await (await cache())?.match(at(key));
-      return hit ? hit.text() : null;
-    },
-    put: async (key, value) => {
-      await (await cache())?.put(at(key), new Response(value, { headers: { "Content-Type": "application/json", "Cache-Control": "public, max-age=2592000" } }));
-    },
-  };
-})();
-
 /** The options a Worker's bindings give Outboard: the agent's runs to its
  *  Workflow, the site's own pages from its static assets, its cache for
  *  what never changes in the repository, and single sign-on — the
@@ -238,14 +216,13 @@ const workerShots: NonNullable<OutboardOptions["shots"]> = (() => {
  *  OUTBOARD_ACCESS_TEAM_DOMAIN and OUTBOARD_ACCESS_AUD are set, its
  *  button named by OUTBOARD_ACCESS_LABEL. Empty
  *  anywhere else. */
-export function cloudflareOptions(): Pick<OutboardOptions, "agentDispatch" | "siteFetch" | "capturer" | "objects" | "shots" | "identity" | "sso"> {
+export function cloudflareOptions(): Pick<OutboardOptions, "agentDispatch" | "siteFetch" | "capturer" | "objects" | "identity" | "sso"> {
   if (!seen()) return {};
   const sso = !!(seen()?.identity ?? accessIdentity());
   return {
     // Asked per request: the Worker's options win over its environment.
     ...(sso ? { sso: setting("OUTBOARD_ACCESS_LABEL") || true, identity: (req: Request) => (seen()?.identity ?? accessIdentity())?.(req) ?? null } : {}),
     objects: workerObjects,
-    shots: workerShots,
     capturer: browserCapturer,
     agentDispatch: async (job) => {
       const workflow = seen()?.env.OUTBOARD_AGENT_WORKFLOW;

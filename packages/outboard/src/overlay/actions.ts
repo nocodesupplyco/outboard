@@ -4,7 +4,6 @@
 // replying, resolving, tagging, deleting, releases, notifications' read
 // state, deep links and copy link.
 
-import type { SharedShot } from "../server/shots.js";
 import { showChanges, takeShown } from "./quick.js";
 import { agentAwaited } from "./pace.js";
 import { decideReview } from "../server/review.js";
@@ -41,16 +40,6 @@ let etag: string | null = null;
 let mainEtag: string | null = null;
 let timer = 0;
 let polling = false;
-
-/** A page's picture as another browser left it for the canvas, when there is one newer than `since`. */
-export function sharedShot(scope: string, path: string, since: number): Promise<SharedShot | null> {
-  return api.shot(scope, path, since).then((r) => r.shot, () => null);
-}
-
-/** Leave a page's picture for the browsers that take none; when it was kept, else `null`. */
-export function shareShot(shot: { scope: string; path: string; url: string; height: number; tone?: { bg: string; fg: string } }): Promise<number | null> {
-  return api.shareShot(shot).then((r) => r.at, () => null);
-}
 
 export function apiBase(): string {
   return base;

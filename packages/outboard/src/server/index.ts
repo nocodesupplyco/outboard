@@ -18,7 +18,6 @@ import { agentToolset, connectCommand, handleMcp } from "./mcp.js";
 import { personToolset } from "./mcp-person.js";
 import { handleOAuth, resourceMetadataUrl, wellKnownSub } from "./oauth.js";
 import { PresenceBoard } from "./presence.js";
-import { cleanShot, memoryShots, readShot, shotKey, shotPath, type ShotKeep } from "./shots.js";
 import { deriveNotifications } from "./notifications.js";
 import { attachmentNames, FILE_NAME, fileLabel, fileType, MAX_FILE_BYTES, MAX_FILES_BYTES } from "./attachments.js";
 import { decodeDataUrl, decodeUploads, ImageError, screenshotName, sniffPicture } from "./screenshots.js";
@@ -175,10 +174,6 @@ export interface OutboardOptions {
    *  the GitHub store set up from the environment asks before GitHub.
    *  A Worker's is `cloudflareOptions()`'s. */
   objects?: ObjectKeep;
-  /** Where the canvas's pictures of pages are shared between browsers
-   *  (server/shots.ts): a cache, never the repository. Default: this
-   *  process's memory. A Worker's is `cloudflareOptions()`'s. */
-  shots?: ShotKeep;
   /** The live Outboard every deployment of the site uses. A deployment
    *  at another address — a release's preview — answers only its loader and
    *  `GET /api/build` and forwards everything else there. Default
@@ -584,7 +579,6 @@ export function createOutboard(options: OutboardOptions = {}): Outboard {
   const rewriter = options.rewriter === undefined ? defaultRewriter() : options.rewriter;
   const rewriteLog = new Map<string, number[]>();
   const presence = new PresenceBoard();
-  const shots = options.shots ?? memoryShots();
   // Pages Outboard reads itself carry its pass through a release preview's lock:
   // a cookie good for ten minutes at the one origin it names, so
   // it opens nothing anywhere else. The live site ignores it.
@@ -2605,26 +2599,6 @@ export function createOutboard(options: OutboardOptions = {}): Outboard {
         presence.beat({ handle: user.handle, name: user.name }, { tab, page, ...(title ? { title } : {}), scope, state, ...(Object.keys(kept).length ? { at: kept } : {}) });
       }
       return json({ people: presence.list() });
-    }
-
-    // The canvas's pictures of pages, shared between browsers. Never committed.
-    if (sub === "/api/shots" && method === "GET") {
-      const scope = scopeParam(url.searchParams.get("scope") ?? "");
-      const path = shotPath(url.searchParams.get("path"));
-      if (!path) return fail(400, "A picture is asked for by its page's path.");
-      const shot = readShot(await shots.get(await shotKey(scope, path)).catch(() => null));
-      // Nothing newer than the one this browser holds: no picture travels.
-      const since = Number(url.searchParams.get("since")) || 0;
-      return json({ shot: shot && shot.at > since ? shot : null });
-    }
-    if (sub === "/api/shots" && method === "PUT") {
-      const body = await readBody(req);
-      const scope = scopeParam(typeof body.scope === "string" ? body.scope : "");
-      const path = shotPath(body.path);
-      const shot = cleanShot(body, Date.now());
-      if (!path || !shot) return fail(400, "A picture needs its page's path, its length and a WebP or PNG of at most 1 MB.");
-      await shots.put(await shotKey(scope, path), JSON.stringify(shot)).catch(() => undefined);
-      return json({ ok: true, at: shot.at });
     }
 
     // Search and the navigator (contracts §6).

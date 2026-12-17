@@ -83,7 +83,6 @@ export interface NewThread {
 export type Api = ReturnType<typeof createApi>;
 
 import type { PresenceAt, Present } from "../server/presence.js";
-import type { SharedShot } from "../server/shots.js";
 import type { AgentConfig, ContentIndex, EditableSettings, UserEntry, EntryDoc, EntryView, LiveChanges, PromptId, PublishedBuild, PublishStep, SearchHit, TaskConfig } from "../server/types.js";
 import type { ReleaseChanges } from "../server/types.js";
 import type { Structure, StructureOp } from "../server/structure.js";
@@ -210,9 +209,6 @@ export function createApi(base: string) {
     rewrites: (body: { text: string; kind: "plain" | "inline" | "label"; ask?: string; within?: string; page?: string; context?: string; shown?: string[] }) => call<{ options: string[] }>("POST", "/api/rewrites", body),
     /** A site without a corpus: one element's words, in its page's own file. */
     setText: (body: { page: string; before: string; after: string; src?: string }) => call<{ ok: true; file: string; line: number }>("PATCH", "/api/text", body),
-    /** A page's picture as another browser left it for the canvas; `null` when there is none newer than `since`. */
-    shot: (scope: string, path: string, since: number) => call<{ shot: SharedShot | null }>("GET", `/api/shots?scope=${encodeURIComponent(scope)}&path=${encodeURIComponent(path)}&since=${since}`),
-    shareShot: (body: { scope: string; path: string; url: string; height: number; tone?: { bg: string; fg: string } }) => call<{ ok: true; at: number }>("PUT", "/api/shots", body),
     search: (q: string) => call<{ q: string; hits: SearchHit[] }>("GET", `/api/search?q=${encodeURIComponent(q)}`),
     presence: (beat: { tab: string; page: string; title?: string; scope: string; state: "viewing" | "commenting" | "editing"; at?: PresenceAt } | { tab: string; leaving: true }) => call<{ people: Present[] }>("POST", "/api/presence", beat),
     /** `null` when nothing changed since `etag`. */
