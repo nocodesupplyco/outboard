@@ -4,7 +4,7 @@
 // content; what moves is each block's own box in the row.
 
 import { beforeAll, describe, expect, it } from "vitest";
-import { findLists } from "../src/overlay/move.js";
+import { findLists, isAcross, nearestGap } from "../src/overlay/move.js";
 
 beforeAll(() => {
   // jsdom lays nothing out: every element is drawn, in a column.
@@ -48,5 +48,34 @@ describe("findLists", () => {
     const row = doc.querySelector(".row")!;
     row.appendChild(row.firstElementChild!);
     expect(findLists(doc, "pages/home", lists, (p) => p === "b.cards-group")).toEqual([]);
+  });
+});
+
+describe("nearestGap", () => {
+  const box = (left: number, top: number, w: number, h: number) => ({ left, top, right: left + w, bottom: top + h });
+  // Three sections of unequal height, stacked.
+  const column = [box(0, 0, 800, 100), box(0, 100, 800, 600), box(0, 700, 800, 200)];
+  // Three cards in a row with a 20px gutter, then one wrapped below.
+  const row = [box(0, 0, 200, 150), box(220, 0, 200, 150), box(440, 0, 200, 150), box(0, 170, 200, 150)];
+
+  it("tells a row from a column", () => {
+    expect(isAcross(column)).toBe(false);
+    expect(isAcross(row)).toBe(true);
+  });
+
+  it("picks the gap by distance, so a tall neighbour doesn't flip back and forth", () => {
+    // Anywhere in the tall section's upper half, the gap above it; its lower half, the gap below.
+    expect(nearestGap(column, false, 400, 150).index).toBe(1);
+    expect(nearestGap(column, false, 400, 390).index).toBe(1);
+    expect(nearestGap(column, false, 400, 410).index).toBe(2);
+    expect(nearestGap(column, false, 400, 880)).toMatchObject({ index: 3, at: 900, lo: 0, hi: 800 });
+    expect(nearestGap(column, false, 400, -50).index).toBe(0);
+  });
+
+  it("draws a row's line in the gutter, and keeps to the pointer's own row where the row wraps", () => {
+    expect(nearestGap(row, true, 215, 60)).toMatchObject({ index: 1, at: 210, lo: 0, hi: 150 });
+    expect(nearestGap(row, true, 630, 60).index).toBe(3);
+    expect(nearestGap(row, true, 10, 250)).toMatchObject({ index: 3, lo: 170, hi: 320 });
+    expect(nearestGap(row, true, 190, 250).index).toBe(4);
   });
 });
