@@ -2069,7 +2069,7 @@ The overlay marks every visible element whose content is words alone (a
 
 | Method · path | Body | Returns |
 |---|---|---|
-| `PATCH /outboard/api/text` | `{ page, before, after, src? }` | `{ ok, file, line }`; one commit `Edit <file> · line <n>` as the person on the active release |
+| `PATCH /outboard/api/text` | `{ page, before, after, src?, tag? }` | `{ ok, file, line }`; one commit `Edit <file> · line <n>` as the person on the active release. The file is `src`'s, else the page's HTML file, else (a built Astro or Next page carries no `src`) the page's route file, else the one template (`.astro`, `.jsx`, `.tsx`) in the repository where a single element shows `before`; `tag`, the element's tag on the page, settles several |
 | `POST /outboard/api/rewrites` | `{ text, kind?: "plain" \| "inline" \| "label", ask?, within?, page?, context?, shown? }` | `{ options: string[] }` — Edit mode's Suggest: up to three other ways to say `text`, from the writer's quick model (the default agent's `quickModel`, else the writer's); `inline` is inline Markdown whose links are kept. Nothing is written. A role that edits; 503 with no writer, 429 past 20 a minute per person, 502 when none come back. The session says `rewrites: true` when it is offered |
 
 The file is `src`'s (an `.html` path, never Outboard's own) or the page's
