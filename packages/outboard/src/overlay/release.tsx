@@ -17,8 +17,8 @@ import { keepSummary, loadReport, peekSummary, useReleaseReport } from "./releas
 import { GENERAL_NAME, releaseHue, wordDiff } from "./format.js";
 import { pagePath, samePage } from "./page.js";
 import { store, useApp } from "./store.js";
-import { byCollection, fileSize, FOLD_AT, groupChanges, summarize, titled, type ChangeGroup, type GroupKey } from "./release-groups.js";
-import { Alert, Check, ChevronDown, ChevronLeft, ChevronRight, CodeIcon, Eye, FolderIcon, GithubLogo, ImageIcon, LayoutIcon, More, PageIcon, PaletteIcon, QuoteIcon, Refresh, Robot, StackIcon, Trash } from "./ui/icons.js";
+import { byCollection, fileSize, FOLD_AT, groupChanges, summarize, tileWord, titled, type ChangeGroup, type GroupKey } from "./release-groups.js";
+import { Alert, ChatCheck, ChatIcon, Check, ChevronDown, ChevronLeft, ChevronRight, CodeIcon, Eye, FolderIcon, GithubLogo, ImageIcon, LayoutIcon, More, PageIcon, PaletteIcon, QuoteIcon, Refresh, Robot, StackIcon, Trash } from "./ui/icons.js";
 import { Loading, Menu, Tip, type MenuItem } from "./ui/primitives.js";
 
 export type ReleaseReport = ReleaseChanges & { conversation: { total: number; open: number }; check: CorpusCheck | null; live?: { files: number } };
@@ -520,28 +520,42 @@ function Summary({ slug }: { slug: string }) {
 
 /** The release at a glance: a tile for each kind of change with its count, in the release's own
  *  tint. A tile opens its group and goes to it. One kind alone is a sentence: a small change gets no dashboard. */
-function Tiles({ groups, onGo }: { groups: ChangeGroup[]; onGo: (key: GroupKey, from: HTMLElement) => void }) {
+const TILE_ICON = { pages: PageIcon, content: StackIcon, media: ImageIcon, styles: PaletteIcon, components: LayoutIcon, code: CodeIcon } as const;
+
+/** The release in a row of tiles: resolved comments first, then each kind with its count and what happened to it.
+ *  A tile goes to its group; the row scrolls sideways when there are more than fit. */
+function Tiles({ groups, resolved, settled, onGo, onComments }: { groups: ChangeGroup[]; resolved: number; settled: boolean; onGo: (key: GroupKey, from: HTMLElement) => void; onComments: () => void }) {
   const seen = groups.filter((g) => g.key !== "code");
   const sum = summarize(groups);
-  if (!sum) return null;
-  if (seen.length < 2)
-    return (
+  if (seen.length === 0 && resolved === 0)
+    return sum ? (
       <p className="rel__line">
         <b>{titled(sum.text)}</b>
-        {sum.fresh && <span>Nothing the live site shows today is edited or removed.</span>}
       </p>
-    );
+    ) : null;
   return (
     <ul className="rel__tiles" aria-label="What this release changes">
+      {resolved > 0 && (
+        <li>
+          <button type="button" className={`rel__tile${settled ? " is-settled" : ""}`} onClick={onComments} aria-label={`${resolved} comment${resolved === 1 ? "" : "s"} resolved. Show comments.`}>
+            <ChatCheck size={14} className="rel__tile-icon" />
+            <b>{resolved}</b>
+            <span>{resolved === 1 ? "Comment" : "Comments"}</span>
+            <span className="mono rel__tile-word">Resolved</span>
+          </button>
+        </li>
+      )}
       {seen.map((g) => {
-        const all = [...g.content, ...g.code];
-        const fresh = all.every((c) => c.status === "added");
+        const Icon = TILE_ICON[g.key];
+        const n = countChanges(g.content, g.code);
+        const word = tileWord(g);
         return (
           <li key={g.key}>
-            <button type="button" className="rel__tile" onClick={(e) => onGo(g.key, e.currentTarget)} aria-label={`${countChanges(g.content, g.code)}${fresh ? " new" : ""} in ${g.label}. Show them.`}>
-              <b>{countChanges(g.content, g.code)}</b>
+            <button type="button" className="rel__tile" onClick={(e) => onGo(g.key, e.currentTarget)} aria-label={`${g.label}: ${n} ${word.toLowerCase()}. Show them.`}>
+              <Icon size={14} className="rel__tile-icon" />
+              <b>{n}</b>
               <span>{g.label}</span>
-              {fresh && <span className="mono rel__tile-new">New</span>}
+              <span className="mono rel__tile-word">{word}</span>
             </button>
           </li>
         );
@@ -765,7 +779,7 @@ export function ReleaseView({ slug }: { slug: string }) {
         <li className="is-warn">
           <span className={canEdit ? "rel__said" : undefined}>
             <Alert size={14} className="rel__alert" />
-            The live site has {report.live.files} newer change{report.live.files === 1 ? "" : "s"} this release doesn’t have yet.
+            {report.live.files} newer change{report.live.files === 1 ? "" : "s"} on the live site.
           </span>
           {canEdit && (
             <button type="button" className="btn btn--mini rel__bring" disabled={bringing} onClick={() => void bringLive()}>
@@ -820,35 +834,23 @@ export function ReleaseView({ slug }: { slug: string }) {
         </li>
       ),
     });
-  if (report && report.conversation.total > 0)
-    statuses.push(
-      report.conversation.open > 0
-        ? {
-            key: "comments",
-            done: false,
-            node: (
-              <li className="is-warn is-link">
-                {/* The row itself opens the comments: no button inside it says so twice. */}
-                <button type="button" className="rel__go" onClick={back} aria-label={`${report.conversation.open} of ${report.conversation.total} comments still open. Show comments.`}>
-                  <span className="rel__dot" aria-hidden="true" />
-                  {report.conversation.open} of {report.conversation.total} comments still open.
-                </button>
-              </li>
-            ),
-          }
-        : {
-            key: "comments",
-            done: true,
-            node: (
-              <li className="is-ok">
-                <span>
-                  <Check size={14} className="rel__glyph" />
-                  {report.conversation.total === 1 ? "The comment is resolved." : `All ${report.conversation.total} comments resolved.`}
-                </span>
-              </li>
-            ),
-          },
-    );
+  // Resolved comments are a tile; one still open is a line with its way there.
+  if (report && report.conversation.open > 0)
+    statuses.push({
+      key: "comments",
+      done: false,
+      node: (
+        <li className="is-warn">
+          <span className="rel__said">
+            <ChatIcon size={14} className="rel__alert" />
+            {report.conversation.open} comment{report.conversation.open === 1 ? "" : "s"} still open.
+          </span>
+          <button type="button" className="btn btn--mini rel__bring" onClick={back}>
+            Open
+          </button>
+        </li>
+      ),
+    });
 
   // The bar's and the foot's hairlines show while the review runs on under them.
   const edges = useScrollEdges([report]);
@@ -901,9 +903,9 @@ export function ReleaseView({ slug }: { slug: string }) {
         {report && (
           <div className="rel__body">
             {/* One card on the whole release: what it changes, what is done and what is still open, and the agent's summary for the asking. */}
-            {(statuses.length > 0 || groups.length > 0 || (!canPublish && !published)) && (
+            {(statuses.length > 0 || groups.length > 0 || report.conversation.total > 0 || (!canPublish && !published)) && (
               <div className="rel__over">
-                <Tiles groups={groups} onGo={go} />
+                <Tiles groups={groups} resolved={report.conversation.total - report.conversation.open} settled={report.conversation.open === 0} onGo={go} onComments={back} />
                 {(statuses.length > 0 || (!canPublish && !published)) && (
                   <ul className="rel__status">
                     {/* What's done first, then what is still open. */}

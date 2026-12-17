@@ -8,10 +8,7 @@ or a route; this file says so when one does.
 
 - Review release lists a release's changes by what they are, not by
   file: Pages, Content, Media, Styles, Components, and Behind the scenes for code
-  and setup, each under a heading that opens and closes it, with one line
-  on top that counts them ("8 new pages, 11 new entries and 52 new
-  media files") and says when nothing the live site shows today is edited or
-  removed. A change is named as a person would say it (a page by its
+  and setup, each under a heading that opens and closes it. A change is named as a person would say it (a page by its
   address's last word, an entry by its title, a picture by its file's own
   name), and its file, line counts and commits open from its name. Four or
   more entries of one collection fold into one row, and so do four or
@@ -19,6 +16,15 @@ or a route; this file says so when one does.
   The report's `code` changes carry `group` (`page`, `content`, `media`,
   `style`, `component`, `code`), an optional `note`, `collection`, `bytes` and `url`,
   and `label` no longer starts with "Page", "Component" or "Styles".
+- Review release opens on one card about the whole release. A row of
+  tiles in the release's colour counts each kind with a word for what
+  happened to it (New, Updated, Removed, or Changes for a mix), and a
+  tile goes to its group; the row scrolls sideways when the tiles don't
+  fit. Resolved comments are the first tile, filled with the release's
+  colour once every comment is resolved. What still needs doing is a line
+  with its button: live changes to bring in (a warning icon and
+  "Update", which was "Bring in live changes") and comments still open
+  ("Open").
 - Review release can summarize a release: a button named for the site's
   agent writes two or three sentences on what is in it, from the same
   list of changes, on the writer's quick model. It is written only when

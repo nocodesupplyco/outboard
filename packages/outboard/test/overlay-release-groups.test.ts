@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { byCollection, fileSize, groupChanges, summarize } from "../src/overlay/release-groups.js";
+import { byCollection, fileSize, groupChanges, summarize, tileWord } from "../src/overlay/release-groups.js";
 import type { CodeChange, ContentChange } from "../src/server/types.js";
 
 const code = (file: string, group: CodeChange["group"], status: CodeChange["status"] = "added", more: Partial<CodeChange> = {}): CodeChange => ({ file, label: file, group, status, added: 1, removed: 0, subjects: [], threads: [], by: [], ...more });
@@ -23,6 +23,14 @@ describe("the review by kind", () => {
     expect(summarize(mixed)).toEqual({ text: "2 pages, 1 style change and 1 new component.", fresh: false });
     expect(summarize(groupChanges([], [code("lock.ts", "code")]))).toEqual({ text: "1 new change behind the scenes.", fresh: false });
     expect(summarize([])).toBeNull();
+  });
+
+  it("says what happened to a group in a word", () => {
+    const word = (code_: CodeChange[], content: ContentChange[] = []) => tileWord(groupChanges(content, code_)[0]!);
+    expect(word([code("a", "page"), code("b", "page")])).toBe("New");
+    expect(word([code("a", "page", "modified")], [entry("pages/pricing", "page")])).toBe("Updated");
+    expect(word([code("a", "page", "deleted")])).toBe("Removed");
+    expect(word([code("a", "page"), code("b", "page", "modified"), code("c", "page", "deleted")])).toBe("Changes");
   });
 
   it("keeps a collection's entries together, and reads a size", () => {

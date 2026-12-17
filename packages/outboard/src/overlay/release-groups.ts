@@ -59,6 +59,15 @@ export function summarize(groups: ChangeGroup[]): { text: string; fresh: boolean
   return { text: `${text}.`, fresh: seen.length > 0 && seen.every((g) => [...g.content, ...g.code].every((c) => c.status === "added")) };
 }
 
+/** What happened to a group, in a word: New, Updated or Removed when all of it is one of those, else Changes. */
+export function tileWord(g: ChangeGroup): "New" | "Updated" | "Removed" | "Changes" {
+  const all = [...g.content, ...g.code].map((c) => c.status);
+  if (all.every((s) => s === "added")) return "New";
+  if (all.every((s) => s === "deleted")) return "Removed";
+  if (all.every((s) => s !== "added" && s !== "deleted")) return "Updated";
+  return "Changes";
+}
+
 /** 216126 → "211 KB"; 11100000 → "10.6 MB". */
 export function fileSize(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`;
