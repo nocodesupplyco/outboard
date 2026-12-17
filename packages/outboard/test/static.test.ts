@@ -77,7 +77,7 @@ describe("a static site's release view", () => {
     await cobie.json("PATCH", "/outboard/api/text", { page: "/", before: "Bread worth getting up early for.", after: "Bread worth waking for." });
     const words = (await cobie.json("GET", "/outboard/api/releases/spring/changes")).body;
     expect(words.content).toEqual([
-      expect.objectContaining({ file: "www/index.html", title: "Page /", kind: "page", path: "/", status: "modified", items: [{ label: "Heading", change: "changed", before: "Bread worth getting up early for.", after: "Bread worth waking for." }], by: ["Cobie Moss"] }),
+      expect.objectContaining({ file: "www/index.html", title: "Home", kind: "page", path: "/", status: "modified", items: [{ label: "Heading", change: "changed", before: "Bread worth getting up early for.", after: "Bread worth waking for." }], by: ["Cobie Moss"] }),
     ]);
     expect(words.code).toEqual([]);
     // A new section is markup too.
@@ -85,7 +85,7 @@ describe("a static site's release view", () => {
     await store.commit("outboard/spring", [{ path: "www/about.html", content: new TextEncoder().encode(`${html}<section class="team"><h2>Our bakers</h2></section>`) }], "Team section (#1)", { name: "Claude", email: "claude@outboard.local" });
     const both = (await cobie.json("GET", "/outboard/api/releases/spring/changes")).body;
     expect(both.content.find((c: { file: string }) => c.file === "www/about.html").items).toEqual([{ label: "Heading", change: "added", after: "Our bakers" }]);
-    expect(both.code).toEqual([expect.objectContaining({ file: "www/about.html", label: "Page /about", threads: [1] })]);
+    expect(both.code).toEqual([expect.objectContaining({ file: "www/about.html", label: "About", group: "page", threads: [1] })]);
   });
 });
 

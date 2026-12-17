@@ -1550,6 +1550,7 @@ when the release changed the corpus.
 | `POST /outboard/api/releases/:slug/discard` | Discard changes: `{ files? }` — the named files, or every one without `files`, put back as the live site had them where the release left it (a new file removed), in one commit on the release's branch as the person; Outboard's own files never move. `{ release, files }`; 403 without `edit`; 409 when a named file isn't in the release or nothing is left. `{ files: [file], part }` discards one change inside a JSON entry: `part` as the report's item names it, only that value put back, the entry's other changes kept; 409 when the release no longer has that part |
 | `POST /outboard/api/releases/:slug/move` | Move changes: `{ files, to }` — the files as the release has them committed on release `to` (`main`: general updates, where they draft on a hosted store), then put back in this one as `discard` does; two commits as the person. `{ release, to, files }`; 403 without `edit`; 400 for the same release; 409 when `to` changed one of the files too (nothing moves), when general updates go live as made, or when `to` is published |
 | `GET /outboard/api/releases/:slug/changes?thread=n` | The same, only for commits whose subject names `#n` (a thread's own changes), without `conversation` and `check` |
+| `POST /outboard/api/releases/:slug/summary` | `{ summary }` — the release in two or three sentences, written now by the writer's quick model (the default agent's `quickModel` when it names one) from the list of changes: names, changed words and commit subjects, never a file's path or contents. Nothing is saved; the overlay keeps it in the browser until the release's changes move. Offered where the session carries `summaries` (a role that edits or publishes, the writer set up). 403 for another role; 503 without the writer; 409 when nothing has changed; 429 past six a minute; 502 when the writer declines or fails |
 | `POST /outboard/api/releases/:slug/publish` | `{ release, active, note?, commit }` — `commit`: the live branch's head after it, what the live site builds next; 403 without `publish`; 409 with `{ error, check }` while the corpus check finds errors; 409 on a merge conflict, naming the files both changed (nothing published). With `Accept: application/x-ndjson` it answers as it goes: a line `{ "step" }` as each step begins — `check`, `save` (the release marked published; for General updates, the publish recorded), `merge`, `switch` (a checkout back on the live branch) — then `{ "done": <the answer> }`, or `{ "status", "error", "check"? }` for a refusal; no cookie is set, since a published release in it reads as general feedback |
 | `GET /outboard/api/published?commit=` | Where a publish is on its way to the live site: `{ state: "live" }` once the live site (outboard.json's address, else this deployment) serves the commit or one after it, or a commit that differs from it only in Outboard's own files, which build nothing; `built` when the host's build finished and the live site doesn't serve it yet; `building`, with `startedAt` and `typicalMs` (how long the live branch's last finished build took); `waiting` before the host reports a build; `failed`. A store whose host reports no builds and a live site that says nothing of its commit: `live`. The overlay takes a `waiting` of more than a few seconds, on a host that reports no build (a token that can't read its checks), as the build under way from the merge, measured against how long this browser's last publish took |
 | `POST /outboard/api/releases/:slug/undo` | Undo a published release: `{ before? }` starts a release, `Undo “<name>”` — or with `before: true`, `Roll back to before “<name>”` — from the base it published into, its draft one commit as the person that takes the publish back (three-way, so changes published since stay) or puts every file as it was just before it published. Outboard's own files never move. The new `Release` (201), active as a new release is, its proposed change opened after. 403 without `edit`; 409 when it never published, when its publish can't be found, when a later change edited the same lines (undo alone: roll back instead), or when nothing would change — and then no release is left behind |
@@ -1562,9 +1563,22 @@ when the release changed the corpus.
   matched by `id`, text runs read as text, a page's `meta` as "Page title".
   `DiffItem = { label, change: added | removed | changed, before?, after? }`,
   e.g. `{ label: "Hero section · Subtitle", change: "changed", before, after }`.
-- `CodeChange = { file, label, status, added, removed, path?, subjects,
-  threads, by }` — `label` names the file for a person ("Page /careers",
-  "Component SiteNav", "Styles site"); `path` is the page to preview.
+- `CodeChange = { file, label, note?, group, collection?, bytes?, url?,
+  status, added, removed, path?, subjects, threads, by }` — `label` names
+  the change for a person: a page by its address's last word ("Careers",
+  "Home"), a file that draws many pages by their folder ("Blog pages"), an
+  entry of the site's own content by its title, anything else by its
+  file's name, never its path. `note` says what kind of thing it is where
+  the name doesn't ("Component", "Styles", "Setup"). `group` is where the
+  release view lists it: `page`, `content` (a file under a `content/`
+  folder, with its `collection`), `media` (a picture or other file the site
+  serves, with its `bytes` and, under `public/` or the pages folder, the
+  `url` it is served at), `style` (stylesheets, fonts), `component` (components and layouts) or
+  `code`. `path` is the page to preview.
+- The release view lists changes by kind: Pages (page entries and `page`),
+  Content (other entries and `content`), Media, Styles, Components, and Behind the
+  scenes (`code`), which starts closed. Four or more entries of one
+  collection, or four or more media files, are one row that opens.
 - `CorpusCheck = { errors, warnings, problems }`: the validator over the
   release's corpus (the working tree when its branch is checked out, else
   the branch's corpus files in a scratch directory).
@@ -2093,7 +2107,7 @@ script is the site's own tag.
 ### The release view on a static site
 
 A changed `.html` file reads as content: `{ kind: "page", entry: null,
-title: <its title before the suffix, else "Page /path">, path, items }`,
+title: <its title before the suffix, else the page's name>, path, items }`,
 where items are its blocks — `Page title`, `Page description`, then each
 `Heading`, `Paragraph`, `List item`, `Quote`, `Caption`, `Table cell`,
 `Term`, `Description`, `Summary`, `Option`, and a `Link`, `Button` or
