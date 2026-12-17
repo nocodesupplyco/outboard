@@ -1630,6 +1630,15 @@ button.stage__zoom:hover { color: var(--ink); background: var(--hud-active); }
   position: fixed; left: 0; top: 0; z-index: calc(var(--z) - 2); pointer-events: none;
   border-radius: calc(var(--u) * 2.5); border: 1.5px dashed var(--edge-control); background: color-mix(in oklab, var(--ink) 3%, transparent);
 }
+/* Where a dragged block would land: one line in the gap, ringed so it reads on any page; and the block's name by the pointer. */
+.move-line { position: fixed; left: 0; top: 0; z-index: calc(var(--z) - 1); pointer-events: none; border-radius: 999px; background: var(--accent); box-shadow: 0 0 0 2px var(--paper); }
+.move-chip {
+  position: fixed; left: 0; top: 0; z-index: calc(var(--z) + 1); pointer-events: none;
+  display: inline-flex; align-items: center; gap: calc(var(--u) * 1); height: calc(var(--u) * 8); max-width: 240px; padding: 0 calc(var(--ui) * 2.5) 0 calc(var(--ui) * 1.5);
+  border-radius: var(--rseg); background: var(--accent); color: var(--accent-ink); font-weight: var(--wt); font-size: var(--ts, 11px); white-space: nowrap;
+  box-shadow: 0 0 0 1px var(--paper), 0 6px 16px color-mix(in oklab, var(--shade, #000) 24%, transparent);
+}
+.move-chip span { overflow: hidden; text-overflow: ellipsis; }
 .move-ring { border-radius: calc(var(--u) * 1.5); }
 :host([data-moving]) .hover:not(.move-ring) { display: none !important; }
 .move-bar__step { min-width: var(--h); padding: 0; justify-content: center; }

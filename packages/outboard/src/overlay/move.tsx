@@ -13,8 +13,10 @@
 // a card's description) a move is a request for @Claude: not here yet.
 //
 // How: the block under the pointer shows a Move tab at its corner. Drag it,
-// and the block lifts and its siblings make room as it passes them; drop,
-// and it saves. Press it (or tap it on a phone, where a drag would fight
+// and the block dims where it stands while a label follows the pointer and
+// one line marks the gap it would land in; nothing on the page moves until
+// the drop, which saves. A list taller than the window is shrunk into view
+// for the drag, the page scrolls near an edge, and Escape puts it back. Press it (or tap it on a phone, where a drag would fight
 // the scroll) and the block is picked: arrows on a small bar, or the arrow
 // keys, step it, and Done or Escape puts it down. From a field, ⌥ with an
 // arrow moves the block it's in. Holding ⌥, the pointer is an open
@@ -101,7 +103,7 @@ function nameOf(el: HTMLElement): string {
 }
 
 /** Move `unit` to `to` among its list's units, sliding the others to their new places. */
-function place(list: List, unit: HTMLElement, to: number, still?: HTMLElement): boolean {
+function place(list: List, unit: HTMLElement, to: number, slide = true): boolean {
   const from = list.units.indexOf(unit);
   if (from < 0 || to < 0 || to >= list.units.length || to === from) return false;
   const before = new Map(list.units.map((el) => [el, el.getBoundingClientRect()]));
@@ -112,10 +114,8 @@ function place(list: List, unit: HTMLElement, to: number, still?: HTMLElement): 
   if (anchor) list.parentEl.insertBefore(unit, anchor);
   else next[to - 1]!.after(unit);
   list.units = next;
-  if (!prefersReducedMotion()) {
+  if (slide && !prefersReducedMotion()) {
     for (const el of next) {
-      // The block being dragged is hidden in its place: it lands at once, so its place can be marked.
-      if (el === still) continue;
       const was = before.get(el)!;
       const now = el.getBoundingClientRect();
       const dx = was.left - now.left;
@@ -173,6 +173,8 @@ function MoveLayerView() {
   const tabRef = useRef<HTMLButtonElement>(null);
   const ringRef = useRef<HTMLDivElement>(null);
   const slotRef = useRef<HTMLDivElement>(null);
+  const lineRef = useRef<HTMLDivElement>(null);
+  const chipRef = useRef<HTMLDivElement>(null);
   const barRef = useRef<HTMLDivElement>(null);
   const lists = useRef<List[]>([]);
   const state = useRef({ hover, picked, dragging, alt });
@@ -434,116 +436,141 @@ function MoveLayerView() {
     beginDrag(target, e.nativeEvent, btn, (ev) => ({ x: ev.clientX, y: ev.clientY }));
   };
 
-  /** A drag of `target` that started with `e`, its moves heard on `source`; `toTop` gives a move in the overlay's window. From the tab, a press without a drag picks the block; with ⌥ on the page it does nothing. */
+  /** A drag of `target` that started with `e`, its moves heard on `source`; `toTop` gives a move in the overlay's window. Nothing on the page moves until the drop: the block dims where it stands, a label follows the pointer and one line marks the gap it would land in. From the tab, a press without a drag picks the block; with ⌥ on the page it does nothing. */
   const beginDrag = (target: { list: List; unit: HTMLElement }, e: PointerEvent, source: EventTarget, toTop: (ev: PointerEvent) => { x: number; y: number }) => {
     const fromTab = source instanceof HTMLButtonElement;
-    const { doc } = page();
+    const { doc, win } = page();
+    const { list, unit } = target;
     const start = toTop(e);
-    let ghost: HTMLElement | null = null;
-    let grab = { x: 0, y: 0 };
+    const from = list.units.indexOf(unit);
+    let last = start;
     let moved = false;
+    let frame = 0;
+    let to = from;
+    let across = list.across;
+    let zoom: Zoom | null = null;
+    let opacity = "";
+    const onPage = (at: { x: number; y: number }) => {
+      const off = page().offset();
+      return { x: (at.x - off.x) / off.scale, y: (at.y - off.y) / off.scale };
+    };
     const lift = () => {
       moved = true;
       setDragging(true);
       setPicked(null);
-      const unit = target.unit;
-      const r = unit.getBoundingClientRect();
-      const off = page().offset();
-      grab = { x: (start.x - off.x) / off.scale - r.left, y: (start.y - off.y) / off.scale - r.top };
-      ghost = unit.cloneNode(true) as HTMLElement;
-      ghost.removeAttribute("id");
-      for (const el of Array.from(ghost.querySelectorAll("[id]"))) el.removeAttribute("id");
-      Object.assign(ghost.style, {
-        position: "fixed",
-        left: "0",
-        top: "0",
-        width: `${r.width}px`,
-        height: `${r.height}px`,
-        margin: "0",
-        zIndex: "2147483000",
-        pointerEvents: "none",
-        boxSizing: "border-box",
-        background: pageBackground(doc),
-        borderRadius: "8px",
-        boxShadow: "0 0 0 1px rgba(0,0,0,.08), 0 18px 40px rgba(0,0,0,.18)",
-        transform: `translate(${r.left}px, ${r.top}px)`,
-        transition: "box-shadow 120ms",
-      });
-      doc.body.appendChild(ghost);
-      unit.style.setProperty("visibility", "hidden");
-      showSlot(unit);
+      const rects = list.units.map((el) => el.getBoundingClientRect());
+      across = isAcross(rects);
+      opacity = unit.style.opacity;
+      unit.style.opacity = "0.35";
+      const chip = chipRef.current;
+      if (chip) {
+        chip.lastElementChild!.textContent = nameOf(unit);
+        chip.style.display = "";
+      }
+      // A list taller than the window is seen whole while one of its blocks moves.
+      if (!across && rects[rects.length - 1]!.bottom - rects[0]!.top > win.innerHeight) zoom = zoomOut(doc, win, onPage(start).y);
+      frame = requestAnimationFrame(tick);
     };
-    const showSlot = (unit: HTMLElement) => {
+    // Each frame, moving or not: the page scrolls near an edge, and the line and the label follow.
+    const tick = () => {
+      frame = requestAnimationFrame(tick);
+      const { x, y } = onPage(last);
+      const edge = 60;
+      const by = y < edge ? -Math.ceil((edge - y) / 5) : y > win.innerHeight - edge ? Math.ceil((y - (win.innerHeight - edge)) / 5) : 0;
+      if (by) {
+        const max = zoom ? zoom.max : Infinity;
+        const next = Math.max(0, Math.min(max, win.scrollY + Math.max(-14, Math.min(14, by))));
+        if (next !== win.scrollY) win.scrollTo(0, next);
+      }
+      const rects = list.units.map((el) => el.getBoundingClientRect());
+      const gap = nearestGap(rects, across, x, y);
+      to = gap.index > from ? gap.index - 1 : gap.index;
+      const off = page().offset();
+      const chip = chipRef.current;
+      if (chip) chip.style.transform = `translate(${Math.round(Math.min(last.x + u(14), window.innerWidth - chip.offsetWidth - u(4)))}px, ${Math.round(Math.min(last.y + u(12), window.innerHeight - chip.offsetHeight - u(4)))}px)`;
       const slot = slotRef.current;
-      if (!slot) return;
-      const r = onTop(unit.getBoundingClientRect(), page().offset());
-      slot.style.display = "";
-      slot.style.transform = `translate(${r.left}px, ${r.top}px)`;
-      slot.style.width = `${r.width}px`;
-      slot.style.height = `${r.height}px`;
+      if (slot) {
+        const r = onTop(rects[from]!, off);
+        slot.style.display = "";
+        slot.style.transform = `translate(${r.left}px, ${r.top}px)`;
+        slot.style.width = `${r.width}px`;
+        slot.style.height = `${r.height}px`;
+      }
+      const line = lineRef.current;
+      if (!line) return;
+      if (to === from) {
+        line.style.display = "none";
+        return;
+      }
+      const w = u(3);
+      const r = across ? onTop({ left: gap.at, top: gap.lo, width: 0, height: gap.hi - gap.lo }, off) : onTop({ left: gap.lo, top: gap.at, width: gap.hi - gap.lo, height: 0 }, off);
+      line.style.display = "";
+      line.style.transform = across ? `translate(${Math.round(r.left - w / 2)}px, ${Math.round(r.top)}px)` : `translate(${Math.round(r.left)}px, ${Math.round(Math.max(off.y + u(2), Math.min(r.top - w / 2, window.innerHeight - w - u(2))))}px)`;
+      line.style.width = across ? `${w}px` : `${Math.round(r.width)}px`;
+      line.style.height = across ? `${Math.round(r.height)}px` : `${w}px`;
     };
     const onMove = (raw: Event) => {
       const ev = raw as PointerEvent;
       if (ev.pointerId !== e.pointerId) return;
-      const at = toTop(ev);
-      const dx = at.x - start.x;
-      const dy = at.y - start.y;
-      if (!moved) {
-        if (Math.hypot(dx, dy) < 5) return;
-        lift();
-      }
-      const off = page().offset();
-      const x = (at.x - off.x) / off.scale;
-      const y = (at.y - off.y) / off.scale;
-      if (ghost) ghost.style.transform = `translate(${x - grab.x}px, ${y - grab.y}px) rotate(-1deg)`;
-      // The sibling under the pointer gives up its place.
-      const list = target.list;
-      for (let i = 0; i < list.units.length; i++) {
-        const el = list.units[i]!;
-        if (el === target.unit) continue;
-        const r = el.getBoundingClientRect();
-        if (x >= r.left && x <= r.right && y >= r.top && y <= r.bottom) {
-          // Past its middle, along the list's own direction.
-          const mid = list.across ? r.left + r.width / 2 : r.top + r.height / 2;
-          const at = list.across && Math.abs(r.top - target.unit.getBoundingClientRect().top) < 4 ? x : list.across ? x : y;
-          const from = list.units.indexOf(target.unit);
-          if ((i > from && at > mid - (list.across ? r.width / 4 : r.height / 4)) || (i < from && at < mid + (list.across ? r.width / 4 : r.height / 4)) || !list.across) {
-            if (place(list, target.unit, i, target.unit)) showSlot(target.unit);
-          }
-          break;
-        }
-      }
-      // Near the window's edge, the page scrolls along.
-      const { win } = page();
-      const edge = 60;
-      if (y < edge) win.scrollBy(0, -12);
-      else if (y > win.innerHeight - edge) win.scrollBy(0, 12);
+      last = toTop(ev);
+      if (!moved && Math.hypot(last.x - start.x, last.y - start.y) >= 5) lift();
     };
-    const end = (raw: Event) => {
-      if ((raw as PointerEvent).pointerId !== e.pointerId) return;
+    const wins = win === window ? [window] : [window, win];
+    const finish = (drop: boolean) => {
       source.removeEventListener("pointermove", onMove, true);
       source.removeEventListener("pointerup", end, true);
-      source.removeEventListener("pointercancel", end, true);
+      source.removeEventListener("pointercancel", cancel, true);
+      for (const w of wins) w.removeEventListener("keydown", onEscape, true);
       if (!moved) {
-        if (!fromTab) return;
+        if (!fromTab || !drop) return;
         // A press without a drag picks the block: arrows and the bar step it.
         setPicked(target);
         setHover(null);
-        announce(`${nameOf(target.unit)} picked. Arrow keys move it, Return puts it down.`);
+        announce(`${nameOf(unit)} picked. Arrow keys move it, Return puts it down.`);
         return;
       }
-      ghost?.remove();
-      target.unit.style.removeProperty("visibility");
-      if (slotRef.current) slotRef.current.style.display = "none";
+      cancelAnimationFrame(frame);
+      unit.style.opacity = opacity;
+      for (const ref of [slotRef, lineRef, chipRef]) if (ref.current) ref.current.style.display = "none";
+      const change = drop && to !== from;
+      const zoomed = !!zoom;
+      zoom?.undo(!change);
+      zoom = null;
       setDragging(false);
       setHover(target);
-      const list = target.list;
-      announce(`${nameOf(target.unit)}: place ${list.units.indexOf(target.unit) + 1} of ${list.units.length}.`);
-      commit(list, true, target.unit);
+      if (!change) {
+        if (!drop) announce(`${nameOf(unit)} is back where it was.`);
+        return;
+      }
+      // From the shrunk page there is nowhere to slide from: the block is put in place and brought to the middle of the window.
+      place(list, unit, to, !zoomed);
+      if (zoomed) {
+        try {
+          unit.scrollIntoView({ block: unit.getBoundingClientRect().height > win.innerHeight ? "start" : "center", behavior: "instant" });
+        } catch {
+          /* a page that won't scroll */
+        }
+      }
+      if (!prefersReducedMotion()) unit.animate([{ opacity: 0.35 }, { opacity: 1 }], { duration: 320, easing: "ease-out" });
+      announce(`${nameOf(unit)}: place ${to + 1} of ${list.units.length}.`);
+      commit(list, true, unit);
+    };
+    const end = (raw: Event) => {
+      if ((raw as PointerEvent).pointerId === e.pointerId) finish(true);
+    };
+    const cancel = (raw: Event) => {
+      if ((raw as PointerEvent).pointerId === e.pointerId) finish(false);
+    };
+    const onEscape = (ev: KeyboardEvent) => {
+      if (ev.key !== "Escape") return;
+      ev.preventDefault();
+      ev.stopPropagation();
+      finish(false);
     };
     source.addEventListener("pointermove", onMove, true);
     source.addEventListener("pointerup", end, true);
-    source.addEventListener("pointercancel", end, true);
+    source.addEventListener("pointercancel", cancel, true);
+    for (const w of wins) w.addEventListener("keydown", onEscape, true);
   };
   beginRef.current = beginDrag;
 
@@ -556,6 +583,11 @@ function MoveLayerView() {
   return (
     <>
       <div ref={slotRef} className="move-slot" style={{ display: "none" }} aria-hidden="true" />
+      <div ref={lineRef} className="move-line" style={{ display: "none" }} aria-hidden="true" />
+      <div ref={chipRef} className="move-chip" style={{ display: "none" }} aria-hidden="true">
+        <Grip />
+        <span />
+      </div>
       <div ref={ringRef} className="hover move-ring" style={{ display: "none" }} aria-hidden="true" />
       <button
         ref={tabRef}
@@ -575,14 +607,7 @@ function MoveLayerView() {
           }
         }}
       >
-        <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-          <circle cx="9" cy="5" r="1.7" />
-          <circle cx="15" cy="5" r="1.7" />
-          <circle cx="9" cy="12" r="1.7" />
-          <circle cx="15" cy="12" r="1.7" />
-          <circle cx="9" cy="19" r="1.7" />
-          <circle cx="15" cy="19" r="1.7" />
-        </svg>
+        <Grip />
         <span>Move</span>
       </button>
       {picked && (
@@ -609,14 +634,98 @@ function MoveLayerView() {
   );
 }
 
-/** The page's own background for the lifted copy; a transparent body falls to the root's, then white. */
-function pageBackground(doc: Document): string {
-  const clear = (c: string) => !c || c === "transparent" || /rgba\([^)]*,\s*0\)$/.test(c);
-  for (const el of [doc.body, doc.documentElement]) {
-    const c = getComputedStyle(el).backgroundColor;
-    if (!clear(c)) return c;
+/** The six dots that say a thing can be dragged. */
+const Grip = () => (
+  <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+    <circle cx="9" cy="5" r="1.7" />
+    <circle cx="15" cy="5" r="1.7" />
+    <circle cx="9" cy="12" r="1.7" />
+    <circle cx="15" cy="12" r="1.7" />
+    <circle cx="9" cy="19" r="1.7" />
+    <circle cx="15" cy="19" r="1.7" />
+  </svg>
+);
+
+interface Box {
+  left: number;
+  top: number;
+  right: number;
+  bottom: number;
+}
+
+/** Laid out side by side, as drawn now: the first two share a row. */
+export const isAcross = (rects: Box[]): boolean => rects.length > 1 && Math.abs(rects[0]!.top - rects[1]!.top) < 4 && rects[0]!.left !== rects[1]!.left;
+
+/** The gap among a list's boxes nearest a point: `index` is the box it sits before (the list's length: after the last), `at` where its line is drawn along the list's direction, `lo` to `hi` the line's reach across it. A row that wraps has a gap at the end of one row and the start of the next. */
+export function nearestGap(rects: Box[], across: boolean, x: number, y: number): { index: number; at: number; lo: number; hi: number } {
+  let best = { index: 0, at: 0, lo: 0, hi: 0 };
+  let near = Infinity;
+  const tryGap = (index: number, at: number, r: Box) => {
+    const lo = across ? r.top : r.left;
+    const hi = across ? r.bottom : r.right;
+    // Along the list, how far the point is from the gap; across a row, also how far off that row it is.
+    const d = across ? Math.hypot(x - at, Math.max(lo - y, 0, y - hi)) : Math.abs(y - at);
+    if (d < near) {
+      near = d;
+      best = { index, at, lo, hi };
+    }
+  };
+  for (let i = 0; i <= rects.length; i++) {
+    const a = rects[i - 1];
+    const b = rects[i];
+    if (!across) tryGap(i, a && b ? (a.bottom + b.top) / 2 : b ? b.top : a!.bottom, (b ?? a)!);
+    else if (a && b && Math.abs(a.top - b.top) < 4) tryGap(i, (a.right + b.left) / 2, b);
+    else {
+      // Where the row wraps, the same place in the order is the end of one row and the start of the next.
+      if (a) tryGap(i, a.right + 6, a);
+      if (b) tryGap(i, b.left - 6, b);
+    }
   }
-  return "#fff";
+  return best;
+}
+
+interface Zoom {
+  /** The furthest the page scrolls while it is shrunk. */
+  max: number;
+  /** Back to full size; `back` returns the page to where it was scrolled. */
+  undo(back: boolean): void;
+}
+
+/** Shrinks the page about its top so a long list is seen whole (or as much of it as stays legible), keeping what was under the pointer near it. Everything in the body shrinks but the overlay's own element; null when the page already fits. */
+export function zoomOut(doc: Document, win: Window, pointerY: number): Zoom | null {
+  const height = doc.documentElement.scrollHeight;
+  const vh = win.innerHeight;
+  const z = Math.max(0.35, vh / height);
+  if (z > 0.9) return null;
+  const scrolled = win.scrollY;
+  const cx = doc.documentElement.clientWidth / 2;
+  const parts: { el: HTMLElement; transform: string; origin: string; transition: string }[] = [];
+  for (const el of Array.from(doc.body.children)) {
+    if (!(el instanceof HTMLElement) || el === host() || el.getClientRects().length === 0) continue;
+    // What is pinned to the window stays as it is.
+    if (getComputedStyle(el).position === "fixed") continue;
+    const r = el.getBoundingClientRect();
+    parts.push({ el, transform: el.style.transform, origin: el.style.transformOrigin, transition: el.style.transition });
+    el.style.transformOrigin = `${cx - r.left}px ${-(r.top + scrolled)}px`;
+    if (!prefersReducedMotion()) el.style.transition = "transform 160ms cubic-bezier(.2,.7,.2,1)";
+    el.style.transform = `scale(${z})`;
+  }
+  if (!parts.length) return null;
+  const max = Math.max(0, height * z - vh);
+  win.scrollTo(0, Math.max(0, Math.min(max, (scrolled + pointerY) * z - pointerY)));
+  return {
+    max,
+    undo(back) {
+      for (const p of parts) {
+        p.el.style.transition = "none";
+        p.el.style.transform = p.transform;
+        p.el.style.transformOrigin = p.origin;
+        void p.el.offsetWidth;
+        p.el.style.transition = p.transition;
+      }
+      if (back) win.scrollTo(0, scrolled);
+    },
+  };
 }
 
 /** Its own store reads draw it, not the app's. */
