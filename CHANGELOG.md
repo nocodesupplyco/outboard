@@ -20,8 +20,7 @@ or a route; this file says so when one does.
   tiles in the release's colour counts each kind with a word for what
   happened to it (New, Updated, Removed, or Changes for a mix), and a
   tile goes to its group. Up to three tiles share the row evenly; with
-  four or more the row scrolls sideways. Resolved comments are the first tile, filled with the release's
-  colour once every comment is resolved. What still needs doing is a line
+  four or more the row scrolls sideways. Resolved comments are the first tile. What still needs doing is a line
   with its button: live changes to bring in (a warning icon and
   "Update", which was "Bring in live changes") and comments still open
   ("Open").

@@ -524,7 +524,7 @@ const TILE_ICON = { pages: PageIcon, content: StackIcon, media: ImageIcon, style
 
 /** The release in a row of tiles: resolved comments first, then each kind with its count and what happened to it.
  *  A tile goes to its group; the row scrolls sideways when there are more than fit. */
-function Tiles({ groups, resolved, settled, onGo, onComments }: { groups: ChangeGroup[]; resolved: number; settled: boolean; onGo: (key: GroupKey, from: HTMLElement) => void; onComments: () => void }) {
+function Tiles({ groups, resolved, onGo, onComments }: { groups: ChangeGroup[]; resolved: number; onGo: (key: GroupKey, from: HTMLElement) => void; onComments: () => void }) {
   const seen = groups.filter((g) => g.key !== "code");
   const sum = summarize(groups);
   if (seen.length === 0 && resolved === 0)
@@ -537,7 +537,7 @@ function Tiles({ groups, resolved, settled, onGo, onComments }: { groups: Change
     <ul className="rel__tiles" aria-label="What this release changes">
       {resolved > 0 && (
         <li>
-          <button type="button" className={`rel__tile${settled ? " is-settled" : ""}`} onClick={onComments} aria-label={`${resolved} comment${resolved === 1 ? "" : "s"} resolved. Show comments.`}>
+          <button type="button" className="rel__tile" onClick={onComments} aria-label={`${resolved} comment${resolved === 1 ? "" : "s"} resolved. Show comments.`}>
             <ChatCheck size={14} className="rel__tile-icon" />
             <b>{resolved}</b>
             <span>{resolved === 1 ? "Comment" : "Comments"}</span>
@@ -905,7 +905,7 @@ export function ReleaseView({ slug }: { slug: string }) {
             {/* One card on the whole release: what it changes, what is done and what is still open, and the agent's summary for the asking. */}
             {(statuses.length > 0 || groups.length > 0 || report.conversation.total > 0 || (!canPublish && !published)) && (
               <div className="rel__over">
-                <Tiles groups={groups} resolved={report.conversation.total - report.conversation.open} settled={report.conversation.open === 0} onGo={go} onComments={back} />
+                <Tiles groups={groups} resolved={report.conversation.total - report.conversation.open} onGo={go} onComments={back} />
                 {(statuses.length > 0 || (!canPublish && !published)) && (
                   <ul className="rel__status">
                     {/* What's done first, then what is still open. */}

@@ -1745,10 +1745,6 @@ button.stage__zoom:hover { color: var(--ink); background: var(--hud-active); }
 .rel__tile > span { font-size: var(--ts); line-height: var(--lhs); font-weight: var(--wts); color: var(--ink); white-space: nowrap; }
 .rel__tile > .rel__tile-word { font-size: var(--tm); line-height: var(--lhm); color: color-mix(in oklab, var(--rel) 55%, var(--ink)); }
 .rel__tile-icon { position: absolute; top: calc(var(--u) * 2.5); right: calc(var(--u) * 2.5); color: color-mix(in oklab, var(--rel) 55%, var(--ink)); opacity: 0.75; }
-/* Every comment resolved: the tile takes the release's colour whole. */
-.rel__tile.is-settled { background: var(--rel); border-color: transparent; }
-.rel__tile.is-settled > b, .rel__tile.is-settled > span, .rel__tile.is-settled > .rel__tile-word, .rel__tile.is-settled > .rel__tile-icon { color: var(--paper); opacity: 1; }
-@media (hover: hover) { .rel__tile.is-settled:hover { background: color-mix(in oklab, var(--rel) 88%, var(--ink)); } }
 .rel__line { display: grid; gap: 2px; }
 .rel__line > span { color: var(--muted); font-size: var(--ts); line-height: var(--lhs); font-weight: var(--wts); }
 /* Inside the card a status is a line, not a card of its own: hairlines between them. */
