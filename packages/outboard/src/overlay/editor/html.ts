@@ -303,3 +303,114 @@ export function listHtml(items: Block[], links: LinkAttrs = {}): string {
   };
   return list(0);
 }
+
+// ------------------------------------------------- elements, whatever they hold
+
+const VOID = new Set(["area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "source", "track", "wbr"]);
+
+/** One top-level element (or comment) of a run of HTML: its span and its tag's name. */
+export interface HtmlElement {
+  from: number;
+  to: number;
+  name: string;
+}
+
+/** A run of HTML as its top-level elements, whatever they hold. `"open"`
+ *  when it ends inside one (Markdown ends a piece of HTML at a blank line;
+ *  the element may go on after it); null when it isn't elements one after
+ *  another: words between them, or a closing tag with nothing to close. */
+export function splitHtml(src: string): HtmlElement[] | "open" | null {
+  const out: HtmlElement[] = [];
+  let i = space(src, 0);
+  while (i < src.length) {
+    const from = i;
+    if (src.startsWith("<!--", i)) {
+      const end = src.indexOf("-->", i + 4);
+      if (end < 0) return "open";
+      i = end + 3;
+      out.push({ from, to: i, name: "!" });
+      i = space(src, i);
+      continue;
+    }
+    const first = tagAt(src, i);
+    if (!first || first.close) return null;
+    i += first.length;
+    if (!VOID.has(first.name) && !src.slice(from, i).endsWith("/>")) {
+      const stack = [first.name];
+      while (stack.length > 0) {
+        const top = stack[stack.length - 1]!;
+        // A script's or a style's text is not markup.
+        if (top === "script" || top === "style") {
+          const end = src.toLowerCase().indexOf(`</${top}`, i);
+          if (end < 0) return "open";
+          i = end;
+        }
+        const lt = src.indexOf("<", i);
+        if (lt < 0) return "open";
+        if (src.startsWith("<!--", lt)) {
+          const end = src.indexOf("-->", lt + 4);
+          if (end < 0) return "open";
+          i = end + 3;
+          continue;
+        }
+        const tag = tagAt(src, lt);
+        if (!tag) {
+          i = lt + 1;
+          continue;
+        }
+        i = lt + tag.length;
+        if (tag.close) {
+          // A closing tag ends its element and any left open inside it (`<li>`, `<p>`); one that matches nothing is passed over.
+          const at = stack.lastIndexOf(tag.name);
+          if (at >= 0) stack.length = at;
+        } else if (!VOID.has(tag.name) && !src.slice(lt, i).endsWith("/>")) stack.push(tag.name);
+      }
+    }
+    out.push({ from, to: i, name: first.name });
+    i = space(src, i);
+  }
+  return out.length ? out : null;
+}
+
+/** What an element of HTML the editor keeps as written is, in a word, for its card. */
+export function htmlLabel(html: string, name: string): string {
+  if (htmlImage(html)) return "Image";
+  if (name === "table") return "Table";
+  if (name === "iframe" || name === "video" || name === "audio" || /<(iframe|video|audio)\b/i.test(html)) return "Embed";
+  return "HTML";
+}
+
+/** The one picture an element of HTML is: an `<img>` alone or in its
+ *  wrappers (a figure, a link, a CMS's own divs), with a caption or
+ *  without. Null when it holds anything else to read. */
+export function htmlImage(html: string): { src: string; alt: string; caption: string } | null {
+  if (!/^\s*<(img|figure|picture|a|div|p)\b/i.test(html)) return null;
+  const imgs = html.match(/<img\b/gi);
+  if (!imgs || imgs.length !== 1 || /<(iframe|video|audio|svg|script|style|table|form)\b/i.test(html)) return null;
+  let caption = "";
+  const rest = html.replace(/<figcaption\b[^>]*>([\s\S]*?)<\/figcaption>/i, (_, inner: string) => {
+    caption = inner;
+    return "";
+  });
+  const words = (text: string) => (decode(text.replace(/<[^>]*>/g, " ")) ?? "").replace(/[\s\u200b-\u200d\ufeff]+/g, " ").trim();
+  if (words(rest) !== "") return null;
+  const tag = tagAt(html, html.search(/<img\b/i));
+  if (!tag) return null;
+  let src = "";
+  let alt = "";
+  for (const m of tag.attrs.matchAll(ATTR)) {
+    const name = m[1]!.toLowerCase();
+    const value = decode(m[2] ?? m[3] ?? m[4] ?? "") ?? "";
+    if (name === "src") src = value.trim();
+    else if (name === "alt") alt = value.trim();
+  }
+  // Webflow's placeholder for "alt text comes from the asset": not words to show.
+  if (alt === "__wf_reserved_inherit") alt = "";
+  return src ? { src, alt, caption: words(caption) } : null;
+}
+
+/** The words an element of HTML holds, for its card; empty when it holds none (a rule, an empty wrapper). */
+export function htmlWords(html: string): string {
+  const text = html.replace(/<(script|style)\b[\s\S]*?<\/\1\s*>/gi, " ").replace(/<!--[\s\S]*?-->/g, " ").replace(/<[^>]*>/g, " ");
+  return (decode(text) ?? text).replace(/[\s\u200b-\u200d\ufeff]+/g, " ").trim();
+}

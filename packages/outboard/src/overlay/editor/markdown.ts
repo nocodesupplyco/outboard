@@ -7,8 +7,8 @@
 // everything else as a raw block holding its source verbatim: a table, an
 // image, an embed, a bound group, a directive. HTML of the plain kind (a
 // CMS's rich text: paragraphs, headings, lists, links) reads as the blocks
-// it is and an edited one is written back as HTML (html.ts); any other HTML
-// stays raw. The writer gives back
+// it is and an edited one is written back as HTML (html.ts); any other
+// element stays raw, one block an element, a picture drawn as the picture. The writer gives back
 // the exact source of every unit the person did not touch (a list is one
 // unit), with the gaps between them as they were, so opening and saving a
 // page changes only what was edited. What it writes for an edited block
@@ -16,7 +16,7 @@
 // its escaping (convention 10), list nesting by the parent marker's width,
 // numbering from 1, one blank line between blocks.
 
-import { blockHtml, type LinkAttrs, listHtml, readHtml } from "./html.js";
+import { blockHtml, htmlLabel, type LinkAttrs, listHtml, readHtml, splitHtml } from "./html.js";
 import { type Block, type Mark, MARK_ORDER, newKey, normalize, type Origin, type Run } from "./model.js";
 
 // ---------------------------------------------------------------- inline
@@ -352,17 +352,33 @@ export function parseMarkdown(text: string): Parsed {
       end++;
     const para = lines.slice(n, end + 1);
     const first = para[0]!;
-    // HTML the editor can show: each element a unit of its own.
-    const html = /^\s*<[a-zA-Z]/.test(first) ? readHtml(para.join("\n"), links) : null;
-    if (html) {
-      for (const h of html) {
-        const u = units.length;
-        units.push({ from: starts[n]! + h.from, to: starts[n]! + h.to });
-        h.blocks.forEach((b, index) => blocks.push({ key: newKey(), ...b, origin: { unit: u, index, size: h.blocks.length } }));
+    // HTML: each element a unit of its own, read as the blocks it is when
+    // it is plain, kept as written when it holds more. An element left
+    // open at a blank line goes on through the HTML that follows it.
+    if (/^\s*<[a-zA-Z!]/.test(first)) {
+      let last = end;
+      let split = splitHtml(lines.slice(n, last + 1).join("\n"));
+      while (split === "open" && last - n < 400) {
+        let k = last + 1;
+        while (k < lines.length && blank(k)) k++;
+        if (k >= lines.length || !/^\s*</.test(lines[k]!)) break;
+        last = k;
+        while (last + 1 < lines.length && !blank(last + 1)) last++;
+        split = splitHtml(lines.slice(n, last + 1).join("\n"));
       }
-      fromHtml += html.length;
-      n = end + 1;
-      continue;
+      if (split && split !== "open") {
+        const text = lines.slice(n, last + 1).join("\n");
+        for (const el of split) {
+          const html = text.slice(el.from, el.to);
+          const made = readHtml(html, links)?.[0]?.blocks ?? [{ type: "raw" as const, runs: [], text: html, label: htmlLabel(html, el.name) }];
+          const u = units.length;
+          units.push({ from: starts[n]! + el.from, to: starts[n]! + el.to });
+          made.forEach((b, index) => blocks.push({ key: newKey(), ...b, origin: { unit: u, index, size: made.length } }));
+        }
+        fromHtml += split.length;
+        n = last + 1;
+        continue;
+      }
     }
     const raw =
       /^\s*\|/.test(first) || // a table

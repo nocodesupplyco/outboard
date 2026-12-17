@@ -12,8 +12,12 @@ or a route; this file says so when one does.
   each plain element is now the paragraph, heading or list it is, and an
   edited or added one is written back as HTML, so the file keeps its
   format and untouched elements stay byte for byte. An element carrying
-  more than the editor holds (a class, a figure, an image, an embed)
-  stays a raw block as before.
+  more than the editor holds (a class, an embed, a wrapper) is kept as
+  written, one block an element however many blank lines it spans, and
+  its card says the words it holds in place of its source.
+- A picture written in HTML shows as the picture: an `<img>` alone or in
+  its wrappers (a `<figure>`, a link, a CMS's own `<div>`s), with its
+  `<figcaption>` or alt text beneath it, and its source kept as written.
 
 ## 0.1.8 (2026-12-16)
 

@@ -1926,6 +1926,7 @@ button.stage__zoom:hover { color: var(--ink); background: var(--hud-active); }
 .kbe__doc > .kb-hr.is-picked { border-radius: 2px; }
 .kb-raw__label { font: 400 var(--tm)/var(--lhm) var(--font-mono); letter-spacing: 0.04em; text-transform: uppercase; color: var(--faint); }
 .kb-raw__src { margin: 0; font: 400 11px/17px var(--font-mono); color: var(--muted); white-space: pre-wrap; overflow: hidden; max-height: calc(17px * 4); -webkit-mask-image: linear-gradient(to bottom, #000 60%, transparent); mask-image: linear-gradient(to bottom, #000 60%, transparent); }
+.kb-raw__src--words { font: 400 var(--tm)/var(--lhm) var(--font-sans); max-height: calc(var(--lhm) * 3); }
 
 /* The selection bar: just above the selection, or just below it when the selection is near the top. It fades in: it sits over words the eye is on. */
 .kbe-bar {
