@@ -65,7 +65,7 @@ export async function releaseChanges(input: ChangesInput): Promise<ReleaseChange
     } else {
       const label = codeLabel(f.path, input.pagesDir);
       // A picture has a size, not lines.
-      const picture = label.group === "image";
+      const picture = label.group === "media";
       const counts = picture ? { added: 0, removed: 0, bytes: (after ?? before)?.length ?? 0 } : lineCounts(before, after);
       // An entry of the site's own content is named by its title.
       if (label.group === "content" && /\.(md|mdx|markdown)$/.test(f.path)) label.label = str(parseMarkdown(dec.decode(after ?? before ?? new Uint8Array())).title) ?? label.label;
@@ -441,12 +441,12 @@ export function codeLabel(file: string, pagesDir?: string): CodeLabel {
     const pub = /(?:^|\/)public\/(.+)$/.exec(file);
     const url = pub ? `/${pub[1]!}` : inPages ? `/${dir === "" ? file : file.slice(dir.length + 1)}` : undefined;
     // An uploader's ids ahead of the name say nothing to a person.
-    return { label: base.replace(/^(?:[0-9a-f]{16,}[_-])+/i, ""), group: "image", ...(url ? { url } : {}) };
+    return { label: base.replace(/^(?:[0-9a-f]{16,}[_-])+/i, ""), group: "media", ...(url ? { url } : {}) };
   }
   // "Styles", not "Styles styles", when the file's name says only that.
-  if (/\.(css|scss|sass|less)$/.test(base)) return /^(style|styles|stylesheet)$/i.test(stem) ? { label: "Styles", group: "design" } : { label: words(stem), note: "Styles", group: "design" };
-  if (/\.(woff2?|ttf|otf)$/i.test(base)) return { label: base, note: "Font", group: "design" };
-  if (/(^|\/)(components|layouts)\//.test(file)) return { label: stem, note: /layouts\//.test(file) ? "Layout" : "Component", group: "design" };
+  if (/\.(css|scss|sass|less)$/.test(base)) return /^(style|styles|stylesheet)$/i.test(stem) ? { label: "Styles", group: "style" } : { label: words(stem), note: "Styles", group: "style" };
+  if (/\.(woff2?|ttf|otf)$/i.test(base)) return { label: base, note: "Font", group: "style" };
+  if (/(^|\/)(components|layouts)\//.test(file)) return { label: stem, note: /layouts\//.test(file) ? "Layout" : "Component", group: "component" };
   // The site's own content: a folder of entries under `content/`.
   const entry = /(?:^|\/)content\/([^/]+)\/(?:.+\/)?[^/]+\.(md|mdx|markdown|json|ya?ml)$/.exec(file);
   if (entry) return { label: words(stem), note: words(entry[1]!), group: "content", collection: entry[1]! };

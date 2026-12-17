@@ -1571,14 +1571,14 @@ when the release changed the corpus.
   file's name, never its path. `note` says what kind of thing it is where
   the name doesn't ("Component", "Styles", "Setup"). `group` is where the
   release view lists it: `page`, `content` (a file under a `content/`
-  folder, with its `collection`), `image` (a picture or other file the site
+  folder, with its `collection`), `media` (a picture or other file the site
   serves, with its `bytes` and, under `public/` or the pages folder, the
-  `url` it is served at), `design` (styles, components, layouts, fonts) or
+  `url` it is served at), `style` (stylesheets, fonts), `component` (components and layouts) or
   `code`. `path` is the page to preview.
 - The release view lists changes by kind: Pages (page entries and `page`),
-  Content (other entries and `content`), Images, Design, and Behind the
+  Content (other entries and `content`), Media, Styles, Components, and Behind the
   scenes (`code`), which starts closed. Four or more entries of one
-  collection, or four or more pictures, are one row that opens.
+  collection, or four or more media files, are one row that opens.
 - `CorpusCheck = { errors, warnings, problems }`: the validator over the
   release's corpus (the working tree when its branch is checked out, else
   the branch's corpus files in a scratch directory).

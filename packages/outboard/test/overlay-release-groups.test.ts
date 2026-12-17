@@ -9,18 +9,18 @@ describe("the review by kind", () => {
   it("gathers changes into the groups a reviewer reads, code last, empty ones left out", () => {
     const groups = groupChanges(
       [entry("pages/pricing", "page"), entry("claims/claims", "claims")],
-      [code("lock.ts", "code"), code("a.jpg", "image"), code("calendar.astro", "page"), code("allred.md", "content", "added", { collection: "archive" })],
+      [code("lock.ts", "code"), code("a.jpg", "media"), code("calendar.astro", "page"), code("allred.md", "content", "added", { collection: "archive" })],
     );
-    expect(groups.map((g) => [g.key, g.content.length + g.code.length])).toEqual([["pages", 2], ["content", 2], ["images", 1], ["code", 1]]);
+    expect(groups.map((g) => [g.key, g.content.length + g.code.length])).toEqual([["pages", 2], ["content", 2], ["media", 1], ["code", 1]]);
     expect(groups[0]!.label).toBe("Pages");
     expect(groups.at(-1)!.label).toBe("Behind the scenes");
   });
 
   it("says what the release is in one sentence, and whether anything existing changes", () => {
-    const fresh = groupChanges([], [code("a", "page"), code("b", "page"), code("c", "content"), code("d", "image"), code("e", "image"), code("package.json", "code", "modified")]);
-    expect(summarize(fresh)).toEqual({ text: "2 new pages, 1 new entry and 2 new pictures.", fresh: true });
-    const mixed = groupChanges([entry("pages/pricing", "page")], [code("a", "page"), code("site.css", "design", "modified")]);
-    expect(summarize(mixed)).toEqual({ text: "2 pages and 1 design change.", fresh: false });
+    const fresh = groupChanges([], [code("a", "page"), code("b", "page"), code("c", "content"), code("d", "media"), code("e", "media"), code("package.json", "code", "modified")]);
+    expect(summarize(fresh)).toEqual({ text: "2 new pages, 1 new entry and 2 new media files.", fresh: true });
+    const mixed = groupChanges([entry("pages/pricing", "page")], [code("a", "page"), code("site.css", "style", "modified"), code("Nav.astro", "component")]);
+    expect(summarize(mixed)).toEqual({ text: "2 pages, 1 style change and 1 new component.", fresh: false });
     expect(summarize(groupChanges([], [code("lock.ts", "code")]))).toEqual({ text: "1 new change behind the scenes.", fresh: false });
     expect(summarize([])).toBeNull();
   });

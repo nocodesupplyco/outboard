@@ -41,7 +41,7 @@ describe("POST /outboard/api/releases/:slug/summary", () => {
     const digest = asked[0]!.digest;
     expect(digest).toContain("Pages (1): Calendar at /redesign/calendar, new");
     expect(digest).toContain("Content (1): Allred (Archive), new");
-    expect(digest).toContain("Pictures (1): allred-desktop.webp, new");
+    expect(digest).toContain("Media (1): allred-desktop.webp, new");
     expect(digest).toContain("- Home redesign: older work and Calendar (#2)");
     expect(digest).not.toMatch(/src\/|public\/|Reply on #2/);
     expect(await store.head("outboard/home-redesign")).toBe(before);

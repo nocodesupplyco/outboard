@@ -18,7 +18,7 @@ import { GENERAL_NAME, releaseHue, wordDiff } from "./format.js";
 import { pagePath, samePage } from "./page.js";
 import { store, useApp } from "./store.js";
 import { byCollection, fileSize, FOLD_AT, groupChanges, summarize, titled, type ChangeGroup } from "./release-groups.js";
-import { Check, ChevronDown, ChevronLeft, ChevronRight, CodeIcon, Eye, FolderIcon, GithubLogo, ImageIcon, More, PageIcon, PaletteIcon, QuoteIcon, Refresh, Robot, StackIcon, Trash } from "./ui/icons.js";
+import { Check, ChevronDown, ChevronLeft, ChevronRight, CodeIcon, Eye, FolderIcon, GithubLogo, ImageIcon, LayoutIcon, More, PageIcon, PaletteIcon, QuoteIcon, Refresh, Robot, StackIcon, Trash } from "./ui/icons.js";
 import { Loading, Menu, Tip, type MenuItem } from "./ui/primitives.js";
 
 export type ReleaseReport = ReleaseChanges & { conversation: { total: number; open: number }; check: CorpusCheck | null; live?: { files: number } };
@@ -330,7 +330,7 @@ export function ContentList({ scope, items, self, files, actions }: { scope: str
   );
 }
 
-const CODE_ICON = { page: PageIcon, content: StackIcon, image: ImageIcon, design: PaletteIcon, code: CodeIcon } as const;
+const CODE_ICON = { page: PageIcon, content: StackIcon, media: ImageIcon, style: PaletteIcon, component: LayoutIcon, code: CodeIcon } as const;
 
 /** A picture as the site serves it, small; a blank tile where it can't be shown from here. */
 function Thumb({ c }: { c: CodeChange }) {
@@ -348,7 +348,7 @@ function CodeRow({ scope, c, self, actions }: { scope: string; c: CodeChange; se
     <li className="chg__entry">
       <div className="chg__head">
         <span className="chg__icon" aria-hidden="true">
-          {c.group === "image" ? <Thumb c={c} /> : <Glyph />}
+          {c.group === "media" ? <Thumb c={c} /> : <Glyph />}
         </span>
         <div className="chg__name">
           <button type="button" className="chg__line chg__toggle" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
@@ -357,7 +357,7 @@ function CodeRow({ scope, c, self, actions }: { scope: string; c: CodeChange; se
             <ChevronDown size={12} className="chg__chev" aria-hidden="true" />
           </button>
           <Meta
-            parts={[c.path ? <span className="is-path">{c.path}</span> : c.group === "image" && c.bytes ? fileSize(c.bytes) : c.note && <span className="chg__note">{c.note}</span>]}
+            parts={[c.path ? <span className="is-path">{c.path}</span> : c.group === "media" && c.bytes ? fileSize(c.bytes) : c.note && <span className="chg__note">{c.note}</span>]}
             refs={threadRefs(scope, c.threads, self)}
           />
         </div>
@@ -368,7 +368,7 @@ function CodeRow({ scope, c, self, actions }: { scope: string; c: CodeChange; se
         <div className="chg__detail">
           <span className="chg__meta chg__where">
             {c.file}
-            {c.group !== "image" && c.status !== "deleted" && (
+            {c.group !== "media" && c.status !== "deleted" && (
               <>
                 {" · "}
                 <Lines c={c} />
@@ -430,7 +430,7 @@ function Fold({ scope, title, noun, items, pictures = false, actions }: { scope:
           <ChangeMenu files={items.map((c) => c.file)} title={title} actions={actions} several />
         </div>
         {pictures && !open && (
-          <button type="button" className="chg__strip" onClick={() => setOpen(true)} aria-label={`Show all ${items.length} pictures`}>
+          <button type="button" className="chg__strip" onClick={() => setOpen(true)} aria-label={`Show all ${items.length} files`}>
             {shown.map((c) => (
               <Thumb key={c.file} c={c} />
             ))}
@@ -463,8 +463,8 @@ function Group({ scope, group, files, actions, closed = false }: { scope: string
       {open && (
         <>
           {group.content.length > 0 && <ContentList scope={scope} items={group.content} files={files} actions={actions} />}
-          {group.key === "images" && group.code.length >= FOLD_AT ? (
-            <Fold scope={scope} title={`${group.code.length} pictures`} noun={["picture", "pictures"]} items={group.code} pictures actions={actions} />
+          {group.key === "media" && group.code.length >= FOLD_AT ? (
+            <Fold scope={scope} title={`${group.code.length} files`} noun={["file", "files"]} items={group.code} pictures actions={actions} />
           ) : group.key === "content" ? (
             byCollection(group.code).map(([collection, items]) =>
               collection && items.length >= FOLD_AT ? <Fold key={collection} scope={scope} title={titled(collection)} noun={["entry", "entries"]} items={items} actions={actions} /> : <CodeList key={collection} scope={scope} items={items} actions={actions} />,
@@ -912,7 +912,7 @@ export function ReleaseView({ slug }: { slug: string }) {
                       </button>
                     ))}
                 </div>
-                {/* By what they are to a reader: pages, content, pictures, the design; code last, closed. */}
+                {/* By what they are to a reader: pages, content, media, styles, components; code last, closed. */}
                 <Groups scope={slug} content={shown.content} code={pages.code} files={pages.files} actions={actions} />
               </section>
             )}

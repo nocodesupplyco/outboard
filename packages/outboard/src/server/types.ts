@@ -696,8 +696,8 @@ export interface CodeChange {
   /** What kind of thing it is, where the name doesn't say: "Component", "Setup". */
   note?: string;
   /** What it is to a reviewer: a page, an entry of the site's own content, a picture
-   *  or file the site serves, the design (styles, components, layouts, fonts), or code. */
-  group: "page" | "content" | "image" | "design" | "code";
+   *  or other file the site serves, its styles (stylesheets, fonts), a component or layout, or code. */
+  group: "page" | "content" | "media" | "style" | "component" | "code";
   /** A content entry's collection, by its folder: "archive". */
   collection?: string;
   /** A picture's size, and where the site serves it when it does. */

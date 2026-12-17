@@ -20,7 +20,7 @@ export interface SummaryRequest {
 export type Summarizer = (req: SummaryRequest) => Promise<string>;
 
 const MAX_DIGEST = 12_000;
-const KIND = { page: "Pages", content: "Content", image: "Pictures", design: "Design", code: "Code and setup" } as const;
+const KIND = { page: "Pages", content: "Content", media: "Media", style: "Styles", component: "Components", code: "Code and setup" } as const;
 const trim = (s: string, max: number) => (s.length <= max ? s : `${s.slice(0, max - 1)}…`);
 const STATUS = { added: "new", modified: "edited", deleted: "removed" } as const;
 
@@ -36,7 +36,7 @@ export function releaseDigest(changes: ReleaseChanges): string {
     const items = changes.code.filter((c) => c.group === group);
     if (items.length === 0) continue;
     // Many of one thing read as a count and a few names.
-    const names = items.slice(0, group === "image" ? 6 : 30).map((c) => `${c.label}${c.note ? ` (${c.note})` : ""}${c.path ? ` at ${c.path}` : ""}, ${STATUS[c.status]}`);
+    const names = items.slice(0, group === "media" ? 6 : 30).map((c) => `${c.label}${c.note ? ` (${c.note})` : ""}${c.path ? ` at ${c.path}` : ""}, ${STATUS[c.status]}`);
     lines.push(`${label} (${items.length}): ${names.join("; ")}${items.length > names.length ? `; and ${items.length - names.length} more` : ""}`);
   }
   const said = [...new Set(changes.commits.map((c) => c.subject))].filter((s) => !/^(Merge |Bring the live site|Arrange the pages|Comment #|Reply on #|Resolve #|Tag #|Start “)/.test(s) && !/started on #\d+$/.test(s));

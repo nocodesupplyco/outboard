@@ -77,11 +77,11 @@ describe("plain-language changes", () => {
     expect(codeLabel("src/pages/index.astro")).toEqual({ label: "Home", path: "/", group: "page" });
     expect(codeLabel("src/pages/redesign/first-loaf.astro")).toMatchObject({ label: "First loaf", path: "/redesign/first-loaf" });
     expect(codeLabel("src/pages/blog/[slug].astro")).toEqual({ label: "Blog pages", note: "One layout for /blog/[slug]", group: "page" });
-    expect(codeLabel("src/components/SiteNav.astro")).toEqual({ label: "SiteNav", note: "Component", group: "design" });
-    expect(codeLabel("src/styles/site.css")).toEqual({ label: "Site", note: "Styles", group: "design" });
+    expect(codeLabel("src/components/SiteNav.astro")).toEqual({ label: "SiteNav", note: "Component", group: "component" });
+    expect(codeLabel("src/styles/site.css")).toEqual({ label: "Site", note: "Styles", group: "style" });
     expect(codeLabel("src/content/archive/why-ux.md")).toEqual({ label: "Why ux", note: "Archive", group: "content", collection: "archive" });
-    expect(codeLabel("public/images/63d295455931112ca24ec120_5f544cc1bd87eb40e59d10e3_screen1.jpeg")).toEqual({ label: "screen1.jpeg", group: "image", url: "/images/63d295455931112ca24ec120_5f544cc1bd87eb40e59d10e3_screen1.jpeg" });
-    expect(codeLabel("src/assets/logo.svg")).toEqual({ label: "logo.svg", group: "image" });
+    expect(codeLabel("public/images/63d295455931112ca24ec120_5f544cc1bd87eb40e59d10e3_screen1.jpeg")).toEqual({ label: "screen1.jpeg", group: "media", url: "/images/63d295455931112ca24ec120_5f544cc1bd87eb40e59d10e3_screen1.jpeg" });
+    expect(codeLabel("src/assets/logo.svg")).toEqual({ label: "logo.svg", group: "media" });
     expect(codeLabel("package.json")).toEqual({ label: "Packages", note: "package.json", group: "code" });
     expect(codeLabel("docs/content.md")).toEqual({ label: "Content", note: "Notes", group: "code" });
     expect(codeLabel("astro.config.mjs")).toMatchObject({ note: "Setup", group: "code" });
@@ -90,8 +90,8 @@ describe("plain-language changes", () => {
     expect(codeLabel("public/blog/first-loaf.html", "public")).toEqual({ label: "First loaf", path: "/blog/first-loaf", group: "page" });
     expect(codeLabel("public/blog/index.html", "public")).toEqual({ label: "Blog", path: "/blog", group: "page" });
     expect(codeLabel("index.html", "")).toEqual({ label: "Home", path: "/", group: "page" });
-    expect(codeLabel("public/styles.css", "public")).toEqual({ label: "Styles", group: "design" });
-    expect(codeLabel("www/img/loaf.jpg", "www")).toMatchObject({ group: "image", url: "/img/loaf.jpg" });
+    expect(codeLabel("public/styles.css", "public")).toEqual({ label: "Styles", group: "style" });
+    expect(codeLabel("www/img/loaf.jpg", "www")).toMatchObject({ group: "media", url: "/img/loaf.jpg" });
     expect(threadRefs("Claude: hero subtitle (#3, #12) #3")).toEqual([3, 12]);
     expect(lineCounts(enc("a\nb\nc"), enc("a\nB\nc\nd"))).toEqual({ added: 2, removed: 1 });
   });
