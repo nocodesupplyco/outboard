@@ -33,6 +33,8 @@ export interface Session {
   corpus: boolean;
   /** Edit mode offers suggested rewrites: the person edits, and the writer is set up. */
   rewrites?: boolean;
+  /** The release view offers a summary: the person edits or publishes, and the writer is set up. */
+  summaries?: boolean;
   /** For an admin: Outboard can email someone their sign-in link (a mailer is set up). */
   mail?: boolean;
   /** The store is hosted (no checkout): each person picks their own release, and a release's pages render on its preview. */
@@ -281,6 +283,8 @@ export function createApi(base: string) {
     editComment: (scope: string, n: number, id: string, body: string) => call<Thread>("PATCH", `${t(scope, n)}/comments/${id}`, { body }),
     deleteComment: (scope: string, n: number, id: string) => call<Thread | { ok: true; deleted: true }>("DELETE", `${t(scope, n)}/comments/${id}`),
     createRelease: (name: string) => call<Release>("POST", "/api/releases", { name }),
+    /** The release in a few sentences, written now by the writer. */
+    releaseSummary: (slug: string) => call<{ summary: string }>("POST", `/api/releases/${encodeURIComponent(slug)}/summary`, {}),
     releaseChanges: <T extends number | undefined = undefined>(slug: string, thread?: T) =>
       call<T extends number ? ReleaseChanges : ReleaseReport>("GET", `/api/releases/${encodeURIComponent(slug)}/changes${thread !== undefined ? `?thread=${thread}` : ""}`),
     /** Every page in a release — changed, commented on, added by hand — and how many changes no one page shows. */

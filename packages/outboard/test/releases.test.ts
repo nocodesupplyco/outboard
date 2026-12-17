@@ -72,16 +72,26 @@ describe("plain-language changes", () => {
   it("names entries, files and threads the way a person would", () => {
     expect(entryIdOf("pages/pricing/content.json")).toBe("pages/pricing");
     expect(entryIdOf("posts/one-plan.md")).toBe("posts/one-plan");
-    expect(codeLabel("apps/site/src/pages/careers.astro")).toEqual({ label: "Page /careers", path: "/careers" });
-    expect(codeLabel("src/pages/index.astro")).toEqual({ label: "Page /", path: "/" });
-    expect(codeLabel("src/pages/blog/[slug].astro").label).toBe("Page template /blog/[slug]");
-    expect(codeLabel("src/components/SiteNav.astro").label).toBe("Component SiteNav");
-    expect(codeLabel("src/styles/site.css").label).toBe("Styles site");
+    // A change is named as a person would say it, and sits in the group a reviewer reads it in.
+    expect(codeLabel("apps/site/src/pages/careers.astro")).toEqual({ label: "Careers", path: "/careers", group: "page" });
+    expect(codeLabel("src/pages/index.astro")).toEqual({ label: "Home", path: "/", group: "page" });
+    expect(codeLabel("src/pages/redesign/first-loaf.astro")).toMatchObject({ label: "First loaf", path: "/redesign/first-loaf" });
+    expect(codeLabel("src/pages/blog/[slug].astro")).toEqual({ label: "Blog pages", note: "One layout for /blog/[slug]", group: "page" });
+    expect(codeLabel("src/components/SiteNav.astro")).toEqual({ label: "SiteNav", note: "Component", group: "design" });
+    expect(codeLabel("src/styles/site.css")).toEqual({ label: "Site", note: "Styles", group: "design" });
+    expect(codeLabel("src/content/archive/why-ux.md")).toEqual({ label: "Why ux", note: "Archive", group: "content", collection: "archive" });
+    expect(codeLabel("public/images/63d295455931112ca24ec120_5f544cc1bd87eb40e59d10e3_screen1.jpeg")).toEqual({ label: "screen1.jpeg", group: "image", url: "/images/63d295455931112ca24ec120_5f544cc1bd87eb40e59d10e3_screen1.jpeg" });
+    expect(codeLabel("src/assets/logo.svg")).toEqual({ label: "logo.svg", group: "image" });
+    expect(codeLabel("package.json")).toEqual({ label: "Packages", note: "package.json", group: "code" });
+    expect(codeLabel("docs/content.md")).toEqual({ label: "Content", note: "Notes", group: "code" });
+    expect(codeLabel("astro.config.mjs")).toMatchObject({ note: "Setup", group: "code" });
+    expect(codeLabel("src/lib/lock.ts")).toEqual({ label: "lock.ts", note: "Script", group: "code" });
     // A static site's pages folder says each page's path.
-    expect(codeLabel("public/blog/first-loaf.html", "public")).toEqual({ label: "Page /blog/first-loaf", path: "/blog/first-loaf" });
-    expect(codeLabel("public/blog/index.html", "public")).toEqual({ label: "Page /blog", path: "/blog" });
-    expect(codeLabel("index.html", "")).toEqual({ label: "Page /", path: "/" });
-    expect(codeLabel("public/styles.css", "public").label).toBe("Styles");
+    expect(codeLabel("public/blog/first-loaf.html", "public")).toEqual({ label: "First loaf", path: "/blog/first-loaf", group: "page" });
+    expect(codeLabel("public/blog/index.html", "public")).toEqual({ label: "Blog", path: "/blog", group: "page" });
+    expect(codeLabel("index.html", "")).toEqual({ label: "Home", path: "/", group: "page" });
+    expect(codeLabel("public/styles.css", "public")).toEqual({ label: "Styles", group: "design" });
+    expect(codeLabel("www/img/loaf.jpg", "www")).toMatchObject({ group: "image", url: "/img/loaf.jpg" });
     expect(threadRefs("Claude: hero subtitle (#3, #12) #3")).toEqual([3, 12]);
     expect(lineCounts(enc("a\nb\nc"), enc("a\nB\nc\nd"))).toEqual({ added: 2, removed: 1 });
   });
@@ -118,7 +128,7 @@ describe("plain-language changes", () => {
         expect.objectContaining({ label: "Order", change: "changed", before: "Hero section, Section “Open roles”", after: "Section “Open roles”, Hero section" }),
       ]),
     );
-    expect(changes.code).toEqual([expect.objectContaining({ file: "src/pages/careers.astro", label: "Page /careers", path: "/careers", status: "added", added: 2, threads: [2] })]);
+    expect(changes.code).toEqual([expect.objectContaining({ file: "src/pages/careers.astro", label: "Careers", group: "page", path: "/careers", status: "added", added: 2, threads: [2] })]);
     // A thread's own changes: only the commits that name it.
     const none = await releaseChanges({ store, release, base: "main", outboardRoot: "outboard", corpusPath: "outboard/content", thread: 5 });
     expect(none.content.length + none.code.length).toBe(0);
@@ -142,7 +152,7 @@ describe("the release view and Publish", () => {
     expect(report.status).toBe(200);
     expect(report.body.content[0]).toMatchObject({ kind: "claims", title: "Claims", by: ["Ana Ruiz"] });
     expect(report.body.content[0].items).toContainEqual(expect.objectContaining({ label: "Claim “The Team plan costs $12 per seat per month” · Value", change: "changed", before: "$12", after: "$14" }));
-    expect(report.body.code[0]).toMatchObject({ label: "Page /pricing", added: 1, removed: 1 });
+    expect(report.body.code[0]).toMatchObject({ label: "Pricing", group: "page", added: 1, removed: 1 });
     expect(report.body.conversation).toEqual({ total: 0, open: 0 });
     expect(report.body.check).toMatchObject({ errors: 0 });
     // The Pages panel's Draft tab: the pages it changed by path; the claim, which no one page shows, as site-wide.

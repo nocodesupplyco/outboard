@@ -1,0 +1,33 @@
+import { describe, expect, it } from "vitest";
+import { byCollection, fileSize, groupChanges, summarize } from "../src/overlay/release-groups.js";
+import type { CodeChange, ContentChange } from "../src/server/types.js";
+
+const code = (file: string, group: CodeChange["group"], status: CodeChange["status"] = "added", more: Partial<CodeChange> = {}): CodeChange => ({ file, label: file, group, status, added: 1, removed: 0, subjects: [], threads: [], by: [], ...more });
+const entry = (file: string, kind: ContentChange["kind"], status: ContentChange["status"] = "modified"): ContentChange => ({ file, entry: file, title: file, kind, status, items: [], threads: [], by: [] });
+
+describe("the review by kind", () => {
+  it("gathers changes into the groups a reviewer reads, code last, empty ones left out", () => {
+    const groups = groupChanges(
+      [entry("pages/pricing", "page"), entry("claims/claims", "claims")],
+      [code("lock.ts", "code"), code("a.jpg", "image"), code("calendar.astro", "page"), code("allred.md", "content", "added", { collection: "archive" })],
+    );
+    expect(groups.map((g) => [g.key, g.content.length + g.code.length])).toEqual([["pages", 2], ["content", 2], ["images", 1], ["code", 1]]);
+    expect(groups[0]!.label).toBe("Pages");
+    expect(groups.at(-1)!.label).toBe("Behind the scenes");
+  });
+
+  it("says what the release is in one sentence, and whether anything existing changes", () => {
+    const fresh = groupChanges([], [code("a", "page"), code("b", "page"), code("c", "content"), code("d", "image"), code("e", "image"), code("package.json", "code", "modified")]);
+    expect(summarize(fresh)).toEqual({ text: "2 new pages, 1 new entry and 2 new pictures.", fresh: true });
+    const mixed = groupChanges([entry("pages/pricing", "page")], [code("a", "page"), code("site.css", "design", "modified")]);
+    expect(summarize(mixed)).toEqual({ text: "2 pages and 1 design change.", fresh: false });
+    expect(summarize(groupChanges([], [code("lock.ts", "code")]))).toEqual({ text: "1 new change behind the scenes.", fresh: false });
+    expect(summarize([])).toBeNull();
+  });
+
+  it("keeps a collection's entries together, and reads a size", () => {
+    const by = byCollection([code("a", "content", "added", { collection: "archive" }), code("b", "content"), code("c", "content", "added", { collection: "archive" })]);
+    expect(by.map(([c, items]) => [c, items.length])).toEqual([["archive", 2], ["", 1]]);
+    expect([fileSize(900), fileSize(216126), fileSize(11_100_000)]).toEqual(["900 B", "211 KB", "10.6 MB"]);
+  });
+});

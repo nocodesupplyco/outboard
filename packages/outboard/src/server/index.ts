@@ -28,6 +28,7 @@ import { signInPage } from "./signin.js";
 import { gitStore, gitToplevel, StoreChangedError, StoreConflictError, type RepoStore, type StoreChange } from "./store.js";
 import { defaultBackgroundTagger, keywordTagger, tagRequestFor, type Tagger } from "./tagging.js";
 import { defaultRewriter, MAX_REWRITE_ASK, MAX_REWRITE_TEXT, type RewriteKind, type Rewriter } from "./rewrites.js";
+import { defaultSummarizer, releaseDigest, type Summarizer } from "./summary.js";
 import { defaultFollower, followerOf, followRequest, keywordFollower, queueFollow, type Follower } from "./follow.js";
 import { dueSlot } from "./schedule.js";
 import { dueInThread, handoffTo, mayBeDue, type TaskEvent } from "./triggers.js";
@@ -131,6 +132,8 @@ export interface OutboardOptions {
   /** Edit mode's suggested rewrites. Default: the writer's quick model
    *  when the writer is set up; null turns suggestions off. */
   rewriter?: Rewriter | null;
+  /** Writes a release's summary in the release view. Default: the writer when it is set up, else none. */
+  summarizer?: Summarizer | null;
   /** Whether a reply that names no agent still asks the thread's agent for
    *  something. Default: the writer when it is set up, else none (a
    *  keyword rule then runs inline). */
@@ -578,6 +581,8 @@ export function createOutboard(options: OutboardOptions = {}): Outboard {
   // Edit mode's suggested rewrites: one quick call each, a few a minute per person.
   const rewriter = options.rewriter === undefined ? defaultRewriter() : options.rewriter;
   const rewriteLog = new Map<string, number[]>();
+  const summarizer = options.summarizer === undefined ? defaultSummarizer() : options.summarizer;
+  const summaryLog = new Map<string, number[]>();
   const presence = new PresenceBoard();
   // Pages Outboard reads itself carry its pass through a release preview's lock:
   // a cookie good for ten minutes at the one origin it names, so
@@ -1886,6 +1891,8 @@ export function createOutboard(options: OutboardOptions = {}): Outboard {
         corpus: r.corpus !== null,
         // Whether Edit mode offers suggested rewrites: to a role that edits, with a writer.
         ...(rewriter && role.edit ? { rewrites: true } : {}),
+        // Whether the release view offers a summary: to a role that edits or publishes, with a writer.
+        ...(summarizer && (role.edit || role.publish) ? { summaries: true } : {}),
         // Whether Settings › People can email someone their link.
         ...(isAdmin ? { mail: !!r.mailer } : {}),
         ...(settings.config.theme ? { theme: settings.config.theme } : {}),
@@ -2408,7 +2415,7 @@ export function createOutboard(options: OutboardOptions = {}): Outboard {
     }
     // The release view (contracts §7): its changes in plain language, the
     // conversation, and the corpus check a publish has to pass.
-    const releaseRoute = /^\/api\/releases\/([^/]+)\/(changes|publish|update|discard|move|pages)$/.exec(sub);
+    const releaseRoute = /^\/api\/releases\/([^/]+)\/(changes|summary|publish|update|discard|move|pages)$/.exec(sub);
     if (releaseRoute) {
       const slug = scopeParam(decodeURIComponent(releaseRoute[1]!));
       const release = await svc.readRelease(slug);
@@ -2472,6 +2479,29 @@ export function createOutboard(options: OutboardOptions = {}): Outboard {
         // A proposed change opens off the commit's path: until one is seen, the next read looks again.
         const cacheable = etag !== null && (pr !== null || !svc.store.proposals);
         return json({ ...changes, release: { ...changes.release, pr }, conversation: conversationOf(threads, slug === "main" ? { ...release, ...(draftSince !== undefined ? { draftSince } : {}) } : null), check: checked, live: { files: ahead.length } }, 200, cacheable ? { ETag: etag, "Cache-Control": "no-cache" } : { "Cache-Control": "no-store" });
+      }
+      // The release in a few sentences, written when someone asks: from the
+      // list of changes the view shows, by the writer's quick model. Nothing is saved.
+      if (releaseRoute[2] === "summary" && method === "POST") {
+        if (!role.edit && !role.publish) return fail(403, "Your role can’t ask for a release’s summary.");
+        if (!summarizer) return fail(503, `A summary needs the writer: ${needs("writer")}.`);
+        const now = Date.now();
+        const recent = (summaryLog.get(user.handle) ?? []).filter((t) => now - t < 60_000);
+        if (recent.length >= 6) return fail(429, "That’s a lot of summaries at once. Wait a minute, then try again.");
+        recent.push(now);
+        summaryLog.set(user.handle, recent);
+        prune(summaryLog, now, 60_000);
+        const changes = await releaseChanges({ store: svc.store, release, base: await svc.baseOf(release), outboardRoot: svc.root, corpusPath: r.corpus?.repoPath ?? null, ...(options.pagesDir !== undefined ? { pagesDir: options.pagesDir } : {}) });
+        if (changes.content.length + changes.code.length === 0) return fail(409, "Nothing has changed in this release yet.");
+        const agent = defaultAgent(settings.config.agents);
+        const model = agent?.quickModel && agent.quickModel !== "off" ? agent.quickModel : undefined;
+        try {
+          const summary = await summarizer({ name: release.name, digest: releaseDigest(changes), ...(model ? { model } : {}) });
+          if (!summary) return fail(502, "No summary came back. Try again.");
+          return json({ summary }, 200, { "Cache-Control": "no-store" });
+        } catch (e) {
+          return fail(502, e instanceof Error && e.name === "WriterDeclined" ? "The writer declined to summarize this release." : "Couldn’t write a summary just now. Try again.");
+        }
       }
       // Bring In Live Changes: the live site merged into the release.
       if (releaseRoute[2] === "update" && method === "POST") {

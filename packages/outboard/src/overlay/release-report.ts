@@ -12,14 +12,20 @@ import { getApi } from "./actions.js";
 import type { ReleaseReport } from "./release.js";
 import { useApp } from "./store.js";
 
-const KEY = "outboard.releaseReport";
+/** `.2`: a change carries its group; a report remembered without them is read again. */
+const KEY = "outboard.releaseReport.2";
 /** Releases remembered: the few someone reviews in turn. */
 const KEEP = 4;
 
 interface Kept {
   report: ReleaseReport;
   etag: string | null;
+  /** The summary someone asked for, kept while the changes it was written from stand. */
+  summary?: string;
 }
+
+/** What a summary was written from: each change, its state and its size. */
+const changesOf = (r: ReleaseReport) => JSON.stringify([r.content.map((c) => [c.file, c.status, c.items.length]), r.code.map((c) => [c.file, c.status, c.added, c.removed, c.bytes ?? 0])]);
 
 const known = new Map<string, Kept>();
 let stored = false;
@@ -54,6 +60,20 @@ export function peekReport(slug: string): ReleaseReport | null {
   return known.get(slug)?.report ?? null;
 }
 
+/** The summary kept for a release's changes as they stand, if one was asked for. */
+export function peekSummary(slug: string): string | null {
+  fromStorage();
+  return known.get(slug)?.summary ?? null;
+}
+
+/** Keep a summary with the report it was written from. */
+export function keepSummary(slug: string, summary: string): void {
+  const had = known.get(slug);
+  if (!had) return;
+  remember(slug, { ...had, summary });
+  for (const l of listeners) l();
+}
+
 /** Check a release's report against the server; asks made while one is out share it. Rejects with the server's reason. */
 export function loadReport(slug: string): Promise<ReleaseReport> {
   const out = reading.get(slug);
@@ -65,7 +85,7 @@ export function loadReport(slug: string): Promise<ReleaseReport> {
       const had = known.get(slug);
       if (res === null && had) return had.report;
       if (res === null) throw new Error("Couldn’t read the release.");
-      remember(slug, res);
+      remember(slug, { ...res, ...(had?.summary && changesOf(had.report) === changesOf(res.report) ? { summary: had.summary } : {}) });
       for (const l of listeners) l();
       return res.report;
     })

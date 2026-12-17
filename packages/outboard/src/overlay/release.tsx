@@ -13,11 +13,12 @@ import { announce, awaitBuild, draftMessage, flash, getApi, openThread, previewC
 import { publishRelease } from "./publishing.js";
 import { ApiError } from "./api.js";
 import { useEscape, useScrollEdges } from "./layers.js";
-import { loadReport, useReleaseReport } from "./release-report.js";
+import { keepSummary, loadReport, peekSummary, useReleaseReport } from "./release-report.js";
 import { GENERAL_NAME, releaseHue, wordDiff } from "./format.js";
 import { pagePath, samePage } from "./page.js";
 import { store, useApp } from "./store.js";
-import { Check, ChevronDown, ChevronLeft, CodeIcon, Eye, GithubLogo, More, PageIcon, QuoteIcon, Refresh, Robot, StackIcon, Trash } from "./ui/icons.js";
+import { byCollection, fileSize, FOLD_AT, groupChanges, summarize, titled, type ChangeGroup } from "./release-groups.js";
+import { Check, ChevronDown, ChevronLeft, ChevronRight, CodeIcon, Eye, FolderIcon, GithubLogo, ImageIcon, More, PageIcon, PaletteIcon, QuoteIcon, Refresh, Robot, StackIcon, Trash } from "./ui/icons.js";
 import { Loading, Menu, Tip, type MenuItem } from "./ui/primitives.js";
 
 export type ReleaseReport = ReleaseChanges & { conversation: { total: number; open: number }; check: CorpusCheck | null; live?: { files: number } };
@@ -94,21 +95,21 @@ function threadRefs(scope: string, all: number[], self?: number): ReactNode {
  *  or discard it. Either applies at once, the commits after. */
 export interface ChangeActions {
   targets: { slug: string; name: string; dot: string }[];
-  move: (file: string, to: string) => void;
-  discard: (file: string) => void;
+  move: (files: string[], to: string) => void;
+  discard: (files: string[]) => void;
   /** One change inside an entry: the rest of the entry stays. */
   discardPart?: (file: string, part: string) => void;
 }
 
 /** Discarding alone needs no menu: a trash button, and a confirmation before the change goes. */
-function confirmDiscard(file: string, title: string, actions: ChangeActions, several = false): void {
+function confirmDiscard(files: string[], title: string, actions: ChangeActions, several = false): void {
   store.set({
     modal: {
       kind: "confirm",
       title: `Discard “${title}”?`,
       message: several ? "Every change here leaves the release, and the page goes back to what the live site shows." : "This change leaves the release, and the page goes back to what the live site shows.",
       confirm: "Discard",
-      run: () => actions.discard(file),
+      run: () => actions.discard(files),
     },
   });
 }
@@ -152,7 +153,7 @@ function PartDiscard({ file, part, title, actions }: { file: string; part: strin
   );
 }
 
-function ChangeMenu({ file, title, actions, several = false }: { file: string; title: string; actions?: ChangeActions; several?: boolean }) {
+function ChangeMenu({ files, title, actions, several = false }: { files: string[]; title: string; actions?: ChangeActions; several?: boolean }) {
   const [open, setOpen] = useState(false);
   const btn = useRef<HTMLButtonElement | null>(null);
   if (!actions) return null;
@@ -161,7 +162,7 @@ function ChangeMenu({ file, title, actions, several = false }: { file: string; t
     return (
       <Tip text={discardLabel} prefer="bottom">
         {(tip) => (
-          <button {...tip} type="button" className="icon-btn chg__menu chg__discard" aria-label={several ? `Discard all changes to ${title}` : `Discard ${title}`} onClick={() => confirmDiscard(file, title, actions, several)}>
+          <button {...tip} type="button" className="icon-btn chg__menu chg__discard" aria-label={several ? `Discard all changes to ${title}` : `Discard ${title}`} onClick={() => confirmDiscard(files, title, actions, several)}>
             <Trash />
           </button>
         )}
@@ -169,9 +170,9 @@ function ChangeMenu({ file, title, actions, several = false }: { file: string; t
     );
   const items: MenuItem[] = [
     ...(actions.targets.length > 0
-      ? [{ kind: "label" as const, label: "Move to" }, ...actions.targets.map((t): MenuItem => ({ label: t.name, dot: t.dot, onSelect: () => actions.move(file, t.slug) })), { kind: "separator" as const }]
+      ? [{ kind: "label" as const, label: "Move to" }, ...actions.targets.map((t): MenuItem => ({ label: t.name, dot: t.dot, onSelect: () => actions.move(files, t.slug) })), { kind: "separator" as const }]
       : []),
-    { label: discardLabel, destructive: true, onSelect: () => actions.discard(file) },
+    { label: discardLabel, destructive: true, onSelect: () => actions.discard(files) },
   ];
   return (
     <>
@@ -296,7 +297,7 @@ export function ContentList({ scope, items, self, files, actions }: { scope: str
                 <Meta parts={[c.path && <span className="is-path">{c.path}</span>, markup && <Lines c={markup} />]} refs={threadRefs(scope, c.threads, self)} />
               </div>
               <Preview scope={scope} path={c.path} threads={c.threads} />
-              <ChangeMenu file={c.file} title={c.title} actions={actions} several={groups.length > 1} />
+              <ChangeMenu files={[c.file]} title={c.title} actions={actions} several={groups.length > 1} />
             </div>
             {groups.length > 1 ? (
               <ul className="chg__parts">
@@ -329,35 +330,212 @@ export function ContentList({ scope, items, self, files, actions }: { scope: str
   );
 }
 
-export function CodeList({ scope, items, self, actions }: { scope: string; items: CodeChange[]; self?: number; actions?: ChangeActions }) {
+const CODE_ICON = { page: PageIcon, content: StackIcon, image: ImageIcon, design: PaletteIcon, code: CodeIcon } as const;
+
+/** A picture as the site serves it, small; a blank tile where it can't be shown from here. */
+function Thumb({ c }: { c: CodeChange }) {
+  const [ok, setOk] = useState(!!c.url && c.status !== "deleted");
+  return <span className="chg__thumb">{ok && <img src={c.url} alt="" loading="lazy" decoding="async" onError={() => setOk(false)} />}</span>;
+}
+
+/** One change that isn't corpus content: its name, and what it is in a word. The file,
+ *  its line counts and the commits that touched it are a tap away, on the name. */
+function CodeRow({ scope, c, self, actions }: { scope: string; c: CodeChange; self?: number; actions?: ChangeActions }) {
+  const [open, setOpen] = useState(false);
+  const Glyph = CODE_ICON[c.group] ?? CodeIcon;
+  const subjects = [...new Set(c.subjects)].slice(-4);
   return (
-    <ul className="chg">
-      {items.map((c) => (
-        <li key={c.file} className="chg__entry">
-          <div className="chg__head">
-            <span className="chg__icon" aria-hidden="true">
-              <CodeIcon />
-            </span>
-            <div className="chg__name">
-              <span className="chg__line">
-                <span className="chg__title">{c.label}</span>
-                <STATUS_TAG status={c.status} />
-              </span>
-              <Meta parts={[<span className="is-path">{c.file}</span>, c.status !== "deleted" && <Lines c={c} />]} refs={threadRefs(scope, c.threads, self)} />
-            </div>
-            <Preview scope={scope} path={c.path} threads={c.threads} />
-            <ChangeMenu file={c.file} title={c.label} actions={actions} />
-          </div>
-          {c.subjects.length > 0 && (
+    <li className="chg__entry">
+      <div className="chg__head">
+        <span className="chg__icon" aria-hidden="true">
+          {c.group === "image" ? <Thumb c={c} /> : <Glyph />}
+        </span>
+        <div className="chg__name">
+          <button type="button" className="chg__line chg__toggle" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
+            <span className="chg__title">{c.label}</span>
+            <STATUS_TAG status={c.status} />
+            <ChevronDown size={12} className="chg__chev" aria-hidden="true" />
+          </button>
+          <Meta
+            parts={[c.path ? <span className="is-path">{c.path}</span> : c.group === "image" && c.bytes ? fileSize(c.bytes) : c.note && <span className="chg__note">{c.note}</span>]}
+            refs={threadRefs(scope, c.threads, self)}
+          />
+        </div>
+        <Preview scope={scope} path={c.path} threads={c.threads} />
+        <ChangeMenu files={[c.file]} title={c.label} actions={actions} />
+      </div>
+      {open && (
+        <div className="chg__detail">
+          <span className="chg__meta chg__where">
+            {c.file}
+            {c.group !== "image" && c.status !== "deleted" && (
+              <>
+                {" · "}
+                <Lines c={c} />
+              </>
+            )}
+          </span>
+          {subjects.length > 0 && (
             <ul className="chg__subjects">
-              {[...new Set(c.subjects)].slice(-4).map((s) => (
+              {subjects.map((s) => (
                 <li key={s}>{s}</li>
               ))}
             </ul>
           )}
-        </li>
+        </div>
+      )}
+    </li>
+  );
+}
+
+export function CodeList({ scope, items, self, actions }: { scope: string; items: CodeChange[]; self?: number; actions?: ChangeActions }) {
+  return (
+    <ul className="chg">
+      {items.map((c) => (
+        <CodeRow key={c.file} scope={scope} c={c} self={self} actions={actions} />
       ))}
     </ul>
+  );
+}
+
+/** Many of one thing as one row (a collection's entries, a release's pictures), the rows themselves inside it. */
+function Fold({ scope, title, noun, items, pictures = false, actions }: { scope: string; title: string; noun: [one: string, many: string]; items: CodeChange[]; pictures?: boolean; actions?: ChangeActions }) {
+  const [open, setOpen] = useState(false);
+  const fresh = items.every((c) => c.status === "added");
+  const bytes = items.reduce((n, c) => n + (c.bytes ?? 0), 0);
+  const shown = items.slice(0, 5);
+  return (
+    <ul className="chg">
+      <li className="chg__entry">
+        <div className="chg__head">
+          <span className="chg__icon" aria-hidden="true">
+            {pictures ? <ImageIcon /> : <FolderIcon />}
+          </span>
+          <div className="chg__name">
+            <button type="button" className="chg__line chg__toggle" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
+              <span className="chg__title">{title}</span>
+              {fresh && <STATUS_TAG status="added" />}
+              <ChevronDown size={12} className="chg__chev" aria-hidden="true" />
+            </button>
+            <span className="chg__meta">
+              {pictures ? (
+                fileSize(bytes)
+              ) : (
+                <span className="chg__note">
+                  {items.length} {items.length === 1 ? noun[0] : noun[1]}
+                </span>
+              )}
+            </span>
+          </div>
+          <ChangeMenu files={items.map((c) => c.file)} title={title} actions={actions} several />
+        </div>
+        {pictures && !open && (
+          <button type="button" className="chg__strip" onClick={() => setOpen(true)} aria-label={`Show all ${items.length} pictures`}>
+            {shown.map((c) => (
+              <Thumb key={c.file} c={c} />
+            ))}
+            {items.length > shown.length && <span className="chg__thumb chg__thumb--more mono">+{items.length - shown.length}</span>}
+          </button>
+        )}
+        {open && (
+          <div className="chg__fold">
+            <CodeList scope={scope} items={items} actions={actions} />
+          </div>
+        )}
+      </li>
+    </ul>
+  );
+}
+
+/** One group of the review: its name and count on a row that opens and closes it. */
+function Group({ scope, group, files, actions, closed = false }: { scope: string; group: ChangeGroup; files: Map<string, CodeChange>; actions?: ChangeActions; closed?: boolean }) {
+  const [open, setOpen] = useState(!closed);
+  const count = countChanges(group.content, group.code);
+  const id = `rel-g-${group.key}`;
+  return (
+    <section className="rel__kind" aria-labelledby={id}>
+      <h4 className="rel__kindh">
+        <button type="button" id={id} className="rel__kindb" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
+          <ChevronRight size={12} className="chg__chev" aria-hidden="true" />
+          {group.label} <span className="nav__count">{count}</span>
+        </button>
+      </h4>
+      {open && (
+        <>
+          {group.content.length > 0 && <ContentList scope={scope} items={group.content} files={files} actions={actions} />}
+          {group.key === "images" && group.code.length >= FOLD_AT ? (
+            <Fold scope={scope} title={`${group.code.length} pictures`} noun={["picture", "pictures"]} items={group.code} pictures actions={actions} />
+          ) : group.key === "content" ? (
+            byCollection(group.code).map(([collection, items]) =>
+              collection && items.length >= FOLD_AT ? <Fold key={collection} scope={scope} title={titled(collection)} noun={["entry", "entries"]} items={items} actions={actions} /> : <CodeList key={collection} scope={scope} items={items} actions={actions} />,
+            )
+          ) : (
+            group.code.length > 0 && <CodeList scope={scope} items={group.code} actions={actions} />
+          )}
+        </>
+      )}
+    </section>
+  );
+}
+
+/** The agent's few sentences on the release: written when asked, shown until the changes move. */
+function Summary({ slug }: { slug: string }) {
+  const agent = useApp((s) => (s.session?.summaries ? (s.session.agents[0]?.name ?? "Agent") : null));
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const text = peekSummary(slug);
+  if (!agent) return null;
+  if (text)
+    return (
+      <span className="rel__said-by">
+        <span className="rel__by">
+          <Robot size={12} aria-hidden="true" />
+          {agent}’s summary
+        </span>
+        {text}
+      </span>
+    );
+  const ask = async () => {
+    setBusy(true);
+    setError(null);
+    try {
+      const { summary } = await getApi().releaseSummary(slug);
+      keepSummary(slug, summary);
+      announce(`${agent}’s summary: ${summary}`);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Couldn’t write a summary just now. Try again.");
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <>
+      <button type="button" className="btn btn--mini rel__ask" disabled={busy} aria-busy={busy} onClick={() => void ask()}>
+        <Robot size={12} aria-hidden="true" />
+        {busy ? "Writing…" : `${agent} summary`}
+      </button>
+      {error && <span role="alert">{error}</span>}
+    </>
+  );
+}
+
+/** The release's changes by what they are to a reader, a sentence on the whole first. */
+function Groups({ scope, content, code, files, actions }: { scope: string; content: ContentChange[]; code: CodeChange[]; files: Map<string, CodeChange>; actions?: ChangeActions }) {
+  const groups = groupChanges(content, code);
+  const sum = summarize(groups);
+  return (
+    <>
+      {sum && (
+        <p className="rel__sum">
+          <b>{titled(sum.text)}</b>
+          {sum.fresh && <span>Nothing the live site shows today is edited or removed.</span>}
+          <Summary slug={scope} />
+        </p>
+      )}
+      {groups.map((g) => (
+        <Group key={g.key} scope={scope} group={g} files={files} actions={actions} closed={g.key === "code" && groups.length > 1} />
+      ))}
+    </>
   );
 }
 
@@ -510,9 +688,9 @@ export function ReleaseView({ slug }: { slug: string }) {
     canEdit && !published
       ? {
           targets,
-          discard: (file) => void drop([file]),
+          discard: (files) => void drop(files),
           discardPart: (file, part) => void dropPart(file, part),
-          move: (file, to) => void drop([file], targets.find((t) => t.slug === to)),
+          move: (files, to) => void drop(files, targets.find((t) => t.slug === to)),
         }
       : undefined;
   // What publishes is the build: Publish waits while the newest change builds.
@@ -734,9 +912,8 @@ export function ReleaseView({ slug }: { slug: string }) {
                       </button>
                     ))}
                 </div>
-                {/* Content first, then code: each says which by its icon. */}
-                {shown.content.length > 0 && <ContentList scope={slug} items={shown.content} files={pages.files} actions={actions} />}
-                {pages.code.length > 0 && <CodeList scope={slug} items={pages.code} actions={actions} />}
+                {/* By what they are to a reader: pages, content, pictures, the design; code last, closed. */}
+                <Groups scope={slug} content={shown.content} code={pages.code} files={pages.files} actions={actions} />
               </section>
             )}
           </div>

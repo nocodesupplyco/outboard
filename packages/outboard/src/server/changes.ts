@@ -2,8 +2,8 @@
 // view lists every change, grouped into content and code. Content is the corpus: each changed entry is walked
 // field by field — blocks matched by id, text runs read as text —
 // so a change reads "Hero section · Subtitle: ‘…’ → ‘…’", never as JSON.
-// Code is every other file, named for what it is to a person ("Page
-// /careers", "Styles") with its line counts. Outboard's own files (threads,
+// Code is every other file, named for what it is to a person ("Careers",
+// "Styles") and put in the group a reviewer reads it in, with its line counts. Outboard's own files (threads,
 // the release record) are the conversation, counted apart.
 
 import { pageBlocks, pageWordChanges } from "./markup.js";
@@ -63,8 +63,12 @@ export async function releaseChanges(input: ChangesInput): Promise<ReleaseChange
       const c = describeContent(rel, before && dec.decode(before), after && dec.decode(after), input);
       content.push({ ...c, file: f.path, status: f.status, threads: refs(f.path), by: who(f.path) });
     } else {
-      const counts = lineCounts(before, after);
       const label = codeLabel(f.path, input.pagesDir);
+      // A picture has a size, not lines.
+      const picture = label.group === "image";
+      const counts = picture ? { added: 0, removed: 0, bytes: (after ?? before)?.length ?? 0 } : lineCounts(before, after);
+      // An entry of the site's own content is named by its title.
+      if (label.group === "content" && /\.(md|mdx|markdown)$/.test(f.path)) label.label = str(parseMarkdown(dec.decode(after ?? before ?? new Uint8Array())).title) ?? label.label;
       // A page's HTML holds its words on a site without a corpus:
       // they read as content, and the file as code only if its markup changed.
       if (/\.html?$/i.test(f.path)) {
@@ -75,7 +79,8 @@ export async function releaseChanges(input: ChangesInput): Promise<ReleaseChange
         }
         if (!words.markup && words.items.length > 0) continue;
       }
-      code.push({ file: f.path, label: label.label, ...(label.path ? { path: label.path } : {}), status: f.status, ...counts, subjects: (byFile.get(f.path) ?? []).map((c) => c.subject), threads: refs(f.path), by: who(f.path) });
+      const { label: name, ...what } = label;
+      code.push({ file: f.path, label: name, ...what, status: f.status, ...counts, subjects: (byFile.get(f.path) ?? []).map((c) => c.subject), threads: refs(f.path), by: who(f.path) });
     }
   }
   return {
@@ -386,34 +391,69 @@ function putBack(a: unknown, b: unknown, steps: string[]): unknown {
 // ---------------------------------------------------------------------------
 // Code
 
-/** What a file is to a person. Pages under a `pages/` directory name their route. */
-export function codeLabel(file: string, pagesDir?: string): { label: string; path?: string } {
+export interface CodeLabel {
+  label: string;
+  note?: string;
+  path?: string;
+  group: CodeChange["group"];
+  collection?: string;
+  url?: string;
+}
+
+/** "/redesign/first-loaf" → "First loaf"; "/" → "Home". */
+function pageName(route: string): string {
+  const leaf = route.split("/").filter(Boolean).pop();
+  return leaf ? words(leaf) : "Home";
+}
+const words = (stem: string) => cap(stem.replace(/[-_.]+/g, " ").trim());
+const IMAGE = /\.(png|jpe?g|webp|gif|svg|avif|ico|mp4|webm|mov|pdf)$/i;
+
+/** What a file is to a person, and which group of the review it sits in.
+ *  Pages name themselves by their address's last word; the rest by their file's name, never its path. */
+export function codeLabel(file: string, pagesDir?: string): CodeLabel {
+  const base = file.split("/").pop() ?? file;
+  const stem = base.replace(/\.[^.]+$/, "");
   // A static site's page: its path is its place in the pages folder.
   const dir = (pagesDir ?? "").replace(/^\.?\/+|\/+$/g, "").replace(/^\.$/, "");
-  if (pagesDir !== undefined && /\.html?$/i.test(file) && (dir === "" || file.startsWith(`${dir}/`))) {
+  const inPages = pagesDir !== undefined && (dir === "" || file.startsWith(`${dir}/`));
+  if (inPages && /\.html?$/i.test(file)) {
     const rel = (dir === "" ? file : file.slice(dir.length + 1)).replace(/\.html?$/i, "");
     const route = `/${rel.replace(/(^|\/)index$/, "")}`.replace(/\/$/, "") || "/";
-    return { label: `Page ${route}`, path: route };
+    return { label: pageName(route), path: route, group: "page" };
   }
   const page = /(?:^|\/)src\/pages\/(.+)\.(astro|md|mdx|html|tsx?|jsx?)$/.exec(file) ?? /(?:^|\/)(?:app|pages)\/(.+)\/page\.(tsx|jsx|ts|js)$/.exec(file);
   if (page) {
-    let route = `/${page[1]!}`.replace(/\/index$/, "") || "/";
-    if (route === "") route = "/";
-    const dynamic = /\[/.test(route);
-    return dynamic ? { label: `Page template ${route}` } : { label: `Page ${route}`, path: route };
+    const route = `/${page[1]!}`.replace(/\/index$/, "") || "/";
+    // One file that draws many pages: named for the folder they sit in.
+    if (/\[/.test(route)) {
+      const parent = route.split("/").filter((s) => s && !s.includes("[")).pop();
+      return { label: parent ? `${words(parent)} pages` : "Pages", note: `One layout for ${route}`, group: "page" };
+    }
+    return { label: pageName(route), path: route, group: "page" };
   }
   const html = /(?:^|\/)([^/]+)\.html$/.exec(file);
   if (html) {
-    const route = html[1] === "index" ? `/${file.replace(/(?:^|\/)index\.html$/, "").split("/").slice(1).join("/")}` : `/${html[1]}`;
-    return { label: `Page ${route === "/" || route === "" ? "/" : route}`, path: route || "/" };
+    const route = (html[1] === "index" ? `/${file.replace(/(?:^|\/)index\.html$/, "").split("/").slice(1).join("/")}` : `/${html[1]}`) || "/";
+    return { label: pageName(route), path: route, group: "page" };
   }
-  const base = file.split("/").pop() ?? file;
-  const stem = base.replace(/\.[^.]+$/, "");
+  if (IMAGE.test(base)) {
+    // Where the site serves it: its place under the public folder, or the pages folder.
+    const pub = /(?:^|\/)public\/(.+)$/.exec(file);
+    const url = pub ? `/${pub[1]!}` : inPages ? `/${dir === "" ? file : file.slice(dir.length + 1)}` : undefined;
+    // An uploader's ids ahead of the name say nothing to a person.
+    return { label: base.replace(/^(?:[0-9a-f]{16,}[_-])+/i, ""), group: "image", ...(url ? { url } : {}) };
+  }
   // "Styles", not "Styles styles", when the file's name says only that.
-  if (/\.(css|scss|sass|less)$/.test(base)) return { label: /^(style|styles|stylesheet)$/i.test(stem) ? "Styles" : `Styles ${stem}` };
-  if (/(^|\/)(components|layouts)\//.test(file)) return { label: `${/layouts\//.test(file) ? "Layout" : "Component"} ${stem}` };
-  if (/\.(png|jpe?g|webp|gif|svg|avif|ico)$/.test(base)) return { label: `Image ${base}` };
-  return { label: file };
+  if (/\.(css|scss|sass|less)$/.test(base)) return /^(style|styles|stylesheet)$/i.test(stem) ? { label: "Styles", group: "design" } : { label: words(stem), note: "Styles", group: "design" };
+  if (/\.(woff2?|ttf|otf)$/i.test(base)) return { label: base, note: "Font", group: "design" };
+  if (/(^|\/)(components|layouts)\//.test(file)) return { label: stem, note: /layouts\//.test(file) ? "Layout" : "Component", group: "design" };
+  // The site's own content: a folder of entries under `content/`.
+  const entry = /(?:^|\/)content\/([^/]+)\/(?:.+\/)?[^/]+\.(md|mdx|markdown|json|ya?ml)$/.exec(file);
+  if (entry) return { label: words(stem), note: words(entry[1]!), group: "content", collection: entry[1]! };
+  if (/^(package(-lock)?\.json|pnpm-lock\.yaml|yarn\.lock|bun\.lockb?)$/.test(base) || /\.tgz$/.test(base)) return { label: "Packages", note: base, group: "code" };
+  if (/\.(md|mdx|markdown|txt)$/i.test(base)) return { label: words(stem), note: "Notes", group: "code" };
+  if (/\.config\.[cm]?[jt]s$|^(tsconfig.*|wrangler|outboard|vercel|netlify)\.(jsonc?|toml)$|^\.[^/]+$/.test(base)) return { label: base, note: "Setup", group: "code" };
+  return { label: base, note: /\.[cm]?[jt]sx?$/.test(base) ? "Script" : "File", group: "code" };
 }
 
 /** Lines added and removed between two texts (an LCS over lines, bounded). */

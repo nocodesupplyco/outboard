@@ -6,6 +6,24 @@ or a route; this file says so when one does.
 
 ## 0.1.8 (2026-12-16)
 
+- Review release lists a release's changes by what they are, not by
+  file: Pages, Content, Images, Design, and Behind the scenes for code
+  and setup, each under a heading that opens and closes it, with one line
+  on top that counts them ("8 new pages, 11 new entries and 52 new
+  pictures") and says when nothing the live site shows today is edited or
+  removed. A change is named as a person would say it (a page by its
+  address's last word, an entry by its title, a picture by its file's own
+  name), and its file, line counts and commits open from its name. Four or
+  more entries of one collection fold into one row, and so do four or
+  more pictures, with a strip of thumbnails. Code and setup start closed.
+  The report's `code` changes carry `group` (`page`, `content`, `image`,
+  `design`, `code`), an optional `note`, `collection`, `bytes` and `url`,
+  and `label` no longer starts with "Page", "Component" or "Styles".
+- Review release can summarize a release: a button named for the site's
+  agent writes two or three sentences on what is in it, from the same
+  list of changes, on the writer's quick model. It is written only when
+  asked and kept in the browser until the release's changes move. It
+  shows to people who edit or publish, on a site with the writer set up.
 - Fixed: on a phone, the canvas could still crash the tab after a few
   pages had been picked. A phone's browser holds a desktop page shown
   small at its full size, and doesn't give that memory back when one page

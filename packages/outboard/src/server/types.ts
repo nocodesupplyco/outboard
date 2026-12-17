@@ -691,8 +691,18 @@ export interface ContentChange {
 
 export interface CodeChange {
   file: string;
-  /** "Page /careers", "Component SiteNav", "Styles". */
+  /** What a person would call it: "Careers", "SiteNav", "Styles", an entry's title. */
   label: string;
+  /** What kind of thing it is, where the name doesn't say: "Component", "Setup". */
+  note?: string;
+  /** What it is to a reviewer: a page, an entry of the site's own content, a picture
+   *  or file the site serves, the design (styles, components, layouts, fonts), or code. */
+  group: "page" | "content" | "image" | "design" | "code";
+  /** A content entry's collection, by its folder: "archive". */
+  collection?: string;
+  /** A picture's size, and where the site serves it when it does. */
+  bytes?: number;
+  url?: string;
   status: "added" | "modified" | "deleted";
   added: number;
   removed: number;
