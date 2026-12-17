@@ -204,6 +204,8 @@ export interface State {
   elsewhere: string | null;
   /** The site shown as the other kind of device; null shows it as this one. */
   preview: Preview | null;
+  /** The canvas a touch device's preview was opened from, by a tap on a page: its Back returns to it. */
+  behind: CanvasState | null;
   /** The canvas: pages side by side, the one being worked in, and where to go next. */
   canvas: CanvasState | null;
   /** The active release's pages: Pages lists them first, the canvas lays them out. */
@@ -228,6 +230,8 @@ export interface CanvasState {
   focus: { id: string; nonce: number; thread?: string } | null;
   /** The device preview it was opened from, shown again when it closes. */
   from?: Preview | null;
+  /** The page being looked at when it opened: a phone's canvas opens on it. */
+  here?: string;
 }
 
 type Listener = () => void;
@@ -429,6 +433,7 @@ export const store = createStore<State>({
   elsewhere: null,
   preview: null,
   canvas: null,
+  behind: null,
   releasePages: null,
 });
 

@@ -65,11 +65,10 @@ export function layoutCanvas(pages: CanvasPage[], heightOf: (path: string) => nu
 export const CANVAS_MIN_ZOOM = 0.02;
 export const CANVAS_MAX_ZOOM = 2;
 /**
- * A phone stops at 100%: a live page is drawn at the zoom's scale
- * times the screen's density, and at 200% on a 3× phone that is six device
- * pixels to each of the page's — more than a phone's tab is given.
+ * A touch device shows pictures, never the pages themselves (canvas.tsx), and
+ * a picture is a third of a desktop wide: past half size it is only blur.
  */
-export const CANVAS_MAX_ZOOM_PHONE = 1;
+export const CANVAS_MAX_ZOOM_TOUCH = 0.5;
 
 export function clampZoom(z: number, max = CANVAS_MAX_ZOOM): number {
   return Math.min(max, Math.max(CANVAS_MIN_ZOOM, z));
@@ -91,6 +90,16 @@ export function fitWidth(box: Box, view: Size, margin = 48): Camera {
   return { z, x: (view.width - box.width * z) / 2 - box.x * z, y: margin - box.y * z };
 }
 
+/**
+ * What a phone's canvas opens on: one page across its width — the one being
+ * looked at when the canvas opened, when the canvas holds it, else the first —
+ * with the rest a swipe away. Null when there are no pages.
+ */
+export function firstLook(layout: Layout, here: string | undefined, same: (a: string, b: string) => boolean): Box | null {
+  const tile = (here !== undefined && layout.tiles.find((t) => same(t.path, here))) || layout.tiles[0];
+  return tile ? { x: tile.x, y: 0, width: tile.width, height: layout.bounds.height } : null;
+}
+
 /** A box on screen, in the view's own pixels. */
 export function onScreen(t: Box, c: Camera): { left: number; top: number; width: number; height: number } {
   return { left: t.x * c.z + c.x, top: t.y * c.z + c.y, width: t.width * c.z, height: t.height * c.z };
@@ -109,9 +118,6 @@ export function visiblePart(t: Box, c: Camera, view: Size): Box | null {
 
 /** As wide on screen as a page needs to be for it to be worth running rather than showing its picture. */
 export const LEGIBLE = 360;
-/** On a phone, a page across the screen's width runs live: there's no picture to show instead. */
-export const LEGIBLE_PHONE = 280;
-
 /**
  * Which pages run live: the active one; then those on screen large enough
  * to read, nearest the middle first; then — at most `warm` at once, so
@@ -161,21 +167,6 @@ export function chooseLive(tiles: Tile[], c: Camera, view: Size, opts: { cap: nu
 }
 
 /**
- * On a phone one page runs at a time: a desktop page at its full length
- * loads every picture on it, and two of those beside the site itself is more
- * memory than a phone gives a tab — the browser closes it. So the page worked
- * in keeps the frame only while it is the one being looked at: on screen, and
- * no other readable page nearer the middle. Otherwise that page takes it,
- * and this one loads again on the way back.
- */
-export function holdOnPhone(tiles: Tile[], c: Camera, view: Size, active: string | null, legible = LEGIBLE_PHONE): string | null {
-  const t = active ? tiles.find((x) => x.id === active) : undefined;
-  if (!t || !showing(t, c, view)) return null;
-  const [nearest] = chooseLive(tiles, c, view, { cap: 1, warm: 0, legible, active: null, fresh: () => true, previous: [] });
-  return !nearest || nearest === t.id ? t.id : null;
-}
-
-/**
  * Which pages stay live while the camera moves: every page already
  * running that is still on screen, and the page worked in. Nothing starts
  * loading mid-gesture, and nothing on screen is let go of either —
@@ -192,4 +183,11 @@ export function holdLive(tiles: Tile[], c: Camera, view: Size, previous: string[
 export function showing(t: Box, c: Camera, view: Size): boolean {
   const r = onScreen(t, c);
   return r.left < view.width && r.left + r.width > 0 && r.top < view.height && r.top + r.height > 0;
+}
+
+/** Where a step of `by` lands among `count` pages from `at` (-1: not among them); it wraps. */
+export function stepFrom(at: number, by: 1 | -1, count: number): number {
+  if (count < 1) return -1;
+  if (at < 0) return by > 0 ? 0 : count - 1;
+  return (at + by + count) % count;
 }

@@ -103,6 +103,21 @@ describe("the handoff to a release's preview", () => {
     const plain = (await preview.handle(new Request(`${PREVIEW}/outboard/api/session`, { headers: { cookie: cookies.filter((c) => !c.startsWith("outboard_release")).join("; ") } })))!;
     expect((await plain.json()).scope).toBe("q1");
 
+    // A release without the page being left: its homepage, not a 404. A page it can't ask about stays as asked.
+    const again = new URL((await cobie.json("POST", "/outboard/api/releases/q1/activate", { path: "/only-live" })).body.go);
+    const asked: string[] = [];
+    const without = testOutboard({
+      store: deployment(store, { "outboard/q1": { url: PREVIEW, current: true, state: "ready" } }, "outboard/q1"),
+      siteFetch: (async (input: string | URL | Request) => {
+        asked.push(String(input instanceof Request ? input.url : input));
+        return new Response("Not found", { status: 404 });
+      }) as typeof fetch,
+    }).outboard;
+    const home = (await without.handle(new Request(again)))!;
+    expect(home.status).toBe(303);
+    expect(home.headers.get("location")).toBe("/");
+    expect(asked).toContain(`${PREVIEW}/only-live`);
+
     // The token is good only at the origin it names.
     const replayed = (await site.handle(new Request(`${ORIGIN}/outboard/auth/callback${callback.search}`)))!;
     expect(replayed.headers.get("location")).toMatch(/\?error=expired/);

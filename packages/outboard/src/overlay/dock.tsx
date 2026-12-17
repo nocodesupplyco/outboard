@@ -24,6 +24,7 @@ import { Menu, type MenuItem } from "./ui/primitives.js";
 import { dockBox, Pill, useMenuSide, type PillPart } from "./pill.js";
 import { DockNotice } from "./notice.js";
 import { PresenceStack } from "./presence.js";
+import { PageStepper } from "./pager.js";
 
 const LABEL = { live: "Live", draft: "Draft", building: "Building", failed: "Build failed", publishing: "Publishing" } as const;
 
@@ -185,10 +186,13 @@ export function DockHead() {
       <span className="dock__end">
         {/* Who else is in Outboard, in any release, and agents at work here: on the dock's top, not one panel's head. */}
         <PresenceStack />
-        <span className={`state state--${state}`} aria-hidden="true">
-          {(state === "building" || state === "publishing") && <span className="state__dot" />}
-          <span className="state__t">{label}</span>
-        </span>
+        {/* A draft with pages to step through shows them in the badge's place; the review, which lists them, gets the badge back. */}
+        <PageStepper off={state !== "draft" || reviewing}>
+          <span className={`state state--${state}`} aria-hidden="true">
+            {(state === "building" || state === "publishing") && <span className="state__dot" />}
+            <span className="state__t">{label}</span>
+          </span>
+        </PageStepper>
         {showPublish && (
           <button type="button" className="publish" onClick={() => openRelease(scope)}>
             Review

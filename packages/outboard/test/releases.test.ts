@@ -485,6 +485,10 @@ describe("a release's pages", () => {
     const out = await cobie.json("POST", "/outboard/api/releases/spring/pages", { remove: ["/pricing", "/careers"] });
     expect(out.body).toEqual({ pages: [], added: [], removed: ["/careers", "/pricing"] });
     expect((await cobie.json("GET", "/outboard/api/releases/spring/changes?pages=1")).body.pages.map((p: { path: string }) => p.path)).toEqual(["/about", "/pricing"]);
+    // A page only a resolved comment names is no longer the release's.
+    const about = (await cobie.json("GET", "/outboard/api/threads")).body.threads.find((t: { page: { path: string } }) => t.page.path === "/about");
+    expect((await cobie.json("PATCH", `/outboard/api/threads/spring/${about.number}`, { resolved: true })).status).toBe(200);
+    expect((await cobie.json("GET", "/outboard/api/releases/spring/changes?pages=1")).body.pages.map((p: { path: string }) => p.path)).toEqual(["/pricing"]);
     // Publishing and deleting keep the list on the release's file.
     await cobie.json("POST", "/outboard/api/releases/spring/pages", { add: ["/team"] });
     expect((await cobie.json("POST", "/outboard/api/releases/spring/publish", {})).status).toBe(200);

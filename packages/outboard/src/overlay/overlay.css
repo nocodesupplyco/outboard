@@ -227,6 +227,24 @@ b, strong { font-weight: var(--wt); }
 /* An open dropdown's caret points up, flipped at once. */
 .dock__rel[aria-expanded="true"] svg, .pill__chev[aria-expanded="true"] svg { transform: rotate(180deg); }
 .dock__end { display: flex; align-items: center; gap: var(--uf); flex: none; }
+/* Through the release's pages, in the Draft badge's shape: an arrow at each end, the count between. */
+.state.pager { padding: 0; gap: 0; }
+.pager__btn { display: grid; place-items: center; align-self: stretch; width: calc(var(--row) + 2px); color: inherit; position: relative; transition: background var(--motion-micro); }
+.pager__btn:first-child { border-radius: var(--rseg) 0 0 var(--rseg); }
+.pager__btn:last-child { border-radius: 0 var(--rseg) var(--rseg) 0; }
+@media (hover: hover) { .pager__btn:hover { background: color-mix(in oklab, var(--rel) 16%, transparent); } }
+.pager__btn:active { background: color-mix(in oklab, var(--rel) 22%, transparent); }
+.pager__btn:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.pager__at { min-width: 3ch; text-align: center; font-variant-numeric: tabular-nums; }
+/* A finger's reach: each arrow's target runs past the badge, up, down and outward. */
+@media (pointer: coarse) {
+  .pager__btn::after { content: ""; position: absolute; top: -9px; bottom: -9px; left: 0; right: 0; }
+  .pager__btn:first-child::after { left: -8px; }
+  .pager__btn:last-child::after { right: -2px; }
+}
+.pager__btn:focus-visible { outline: 2px solid var(--accent); }
+.pager__at { min-width: 3ch; text-align: center; font-size: var(--tm); font-variant-numeric: tabular-nums; color: color-mix(in oklab, var(--rel) 55%, var(--ink)); }
+@media (pointer: coarse) { .pager__btn::after { content: ""; position: absolute; inset: -8px -3px; } }
 /* What just happened: a bar of its own — a lifted paper card,
    like the panel's — at the top of the dock's shell, above the release row.
    A mark in a circle leads (green check, red info: the card itself stays the

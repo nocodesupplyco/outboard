@@ -611,6 +611,18 @@ export function createOutboard(options: OutboardOptions = {}): Outboard {
     headers.set("cookie", `${had ? `${had}; ` : ""}${pass.name}=${pass.value}`);
     return plainFetch(input as RequestInfo, { ...init, headers });
   }) as typeof fetch;
+  /** Whether this deployment says, plainly, that it has no such page: a 404. Anything else, a failure to ask included, is not "gone". */
+  const gone = async (origin: string, path: string): Promise<boolean> => {
+    const page = path.split(/[?#]/)[0]!;
+    if (page === "/" || page === basePath || page.startsWith(`${basePath}/`)) return false;
+    try {
+      const res = await passFetch(`${origin}${page}`, { headers: { Accept: "text/html", "X-Outboard-Crawl": "1" }, redirect: "follow", signal: AbortSignal.timeout(4000) });
+      await res.body?.cancel();
+      return res.status === 404;
+    } catch {
+      return false;
+    }
+  };
   const withPass = (c: Capturer): Capturer => {
     const cookies = async (url: string) => {
       const pass = await passCookie(url);
@@ -1558,7 +1570,9 @@ export function createOutboard(options: OutboardOptions = {}): Outboard {
         const loc = `${basePath || "/"}?error=${payload ? "unknown" : "expired"}&next=${encodeURIComponent(fallbackNext)}`;
         return new Response(null, { status: 303, headers: { Location: loc, "Cache-Control": "no-store" } });
       }
-      const headers = new Headers({ Location: safeNext(payload.next), "Cache-Control": "no-store" });
+      // Switched to a release that has no such page: its homepage, never a 404.
+      const next = safeNext(payload.next);
+      const headers = new Headers({ Location: handoff && (await gone(forwarded ? url.origin : (options.localUrl ?? url.origin), next)) ? "/" : next, "Cache-Control": "no-store" });
       await startSession(req, r, user, headers, handoff?.from);
       if (handoff && !r.service.store.switchTo && isScope(handoff.scope)) headers.append("Set-Cookie", releaseCookieFor(url, handoff.scope));
       return new Response(null, { status: 303, headers });
@@ -2561,7 +2575,8 @@ export function createOutboard(options: OutboardOptions = {}): Outboard {
       const path = safeNext(typeof body.path === "string" ? body.path : "/");
       const target = await elsewhere(svc.store, await svc.rendersOn(scope), siteUrl, url.origin);
       const token = target ? await r.signer.sign({ typ: "handoff", email: user.email, next: path, aud: target, scope, from: url.origin, exp: Date.now() + HANDOFF_TTL_MS }) : null;
-      const go = target && token ? `${target}${basePath}/auth/callback?token=${encodeURIComponent(token)}` : null;
+      // Here already (a local checkout): the page may not be in the release switched to.
+      const go = target && token ? `${target}${basePath}/auth/callback?token=${encodeURIComponent(token)}` : !target && (await gone(forwarded ? url.origin : (options.localUrl ?? url.origin), path)) ? "/" : null;
       return json({ active: scope, go }, 200, releaseCookie(scope));
     }
 

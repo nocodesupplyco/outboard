@@ -6,7 +6,7 @@
 
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
-import { chooseLive, clampZoom, CANVAS_MAX_ZOOM, CANVAS_MAX_ZOOM_PHONE, CANVAS_MIN_ZOOM, fitBox, fitWidth, GAP, holdLive, holdOnPhone, layoutCanvas, LEGIBLE, LEGIBLE_PHONE, onScreen, showing, tileId, TILE_WIDTH, VIEWPORT, visiblePart } from "../src/overlay/canvas-layout.js";
+import { chooseLive, clampZoom, CANVAS_MAX_ZOOM, CANVAS_MAX_ZOOM_TOUCH, CANVAS_MIN_ZOOM, firstLook, fitBox, fitWidth, GAP, holdLive, layoutCanvas, LEGIBLE, onScreen, showing, tileId, TILE_WIDTH, VIEWPORT, visiblePart } from "../src/overlay/canvas-layout.js";
 import { freezeValue } from "../src/overlay/fullpage.js";
 
 const pages = Array.from({ length: 8 }, (_, i) => ({ path: i ? `/p${i}` : "/", title: `Page ${i}` }));
@@ -44,7 +44,7 @@ describe("the camera", () => {
     expect(clampZoom(0)).toBe(CANVAS_MIN_ZOOM);
     expect(clampZoom(99)).toBe(CANVAS_MAX_ZOOM);
     // A phone stops at 100%.
-    expect(clampZoom(99, CANVAS_MAX_ZOOM_PHONE)).toBe(1);
+    expect(clampZoom(99, CANVAS_MAX_ZOOM_TOUCH)).toBe(0.5);
   });
 
   it("shows the row's whole width with its top at the top, whatever its length", () => {
@@ -101,30 +101,20 @@ describe("on a phone", () => {
   const { tiles } = layoutCanvas(pages, tall);
   const view = { width: 390, height: 664 };
 
-  it("runs the page across the screen live: its first look fits one page, not the row", () => {
-    const first = fitWidth({ ...layoutCanvas(pages, tall).bounds, width: TILE_WIDTH }, view, 16);
-    const across = onScreen(tiles[0]!, first).width;
-    expect(across).toBeLessThan(LEGIBLE);
-    expect(across).toBeGreaterThanOrEqual(LEGIBLE_PHONE);
-    expect(chooseLive(tiles, first, view, { cap: 2, warm: 1, legible: LEGIBLE_PHONE, active: null, fresh: () => true, previous: [] })).toEqual([tileId("/")]);
-    expect(chooseLive(tiles, first, view, { cap: 2, warm: 1, active: null, fresh: () => true, previous: [] })).toEqual([]);
-  });
-
-  it("runs one page at a time: the one looked at, though another is the page worked in", () => {
-    const first = fitWidth({ ...layoutCanvas(pages, tall).bounds, width: TILE_WIDTH }, view, 16);
-    const live = (c: typeof first, active: string | null, previous: string[] = []) =>
-      chooseLive(tiles, c, view, { cap: 1, warm: 1, legible: LEGIBLE_PHONE, active: holdOnPhone(tiles, c, view, active), fresh: () => false, previous });
-    // The first page across the screen, and worked in: it alone, with the next page's edge on screen and still to be loaded.
-    expect(live(first, tileId("/"))).toEqual([tileId("/")]);
-    // Swiped most of the way to the second page: it takes the frame from the page worked in.
-    const second = { ...first, x: first.x - (TILE_WIDTH + GAP) * first.z * 0.8 };
-    expect(showing(tiles[0]!, second, view)).toBe(true);
-    expect(holdOnPhone(tiles, second, view, tileId("/"))).toBeNull();
-    expect(live(second, tileId("/"), [tileId("/")])).toEqual([tileId("/p1")]);
-    // From far out nothing is readable: the page worked in keeps it while it shows.
-    const far = fitWidth(layoutCanvas(pages, tall).bounds, view, 16);
-    expect(holdOnPhone(tiles, far, view, tileId("/p1"))).toBe(tileId("/p1"));
-    expect(live(far, tileId("/p1"))).toEqual([tileId("/p1")]);
+  it("opens on one page across the screen: the one being looked at, else the first", () => {
+    const layout = layoutCanvas(pages, tall);
+    const same = (a: string, b: string) => a === b;
+    // Nothing was being looked at that the canvas holds: the first page.
+    expect(firstLook(layout, undefined, same)).toMatchObject({ x: 0, width: TILE_WIDTH });
+    expect(firstLook(layout, "/elsewhere", same)).toMatchObject({ x: 0, width: TILE_WIDTH });
+    // The third page was: the camera fits it, at the row's top.
+    const third = firstLook(layout, pages[2]!.path, same)!;
+    expect(third).toMatchObject({ x: tiles[2]!.x, y: 0, width: TILE_WIDTH });
+    const c = fitWidth(third, view, 16);
+    expect(onScreen(tiles[2]!, c).left).toBeCloseTo(16);
+    expect(onScreen(tiles[2]!, c).width).toBeCloseTo(view.width - 32);
+    // No pages, nothing to open on.
+    expect(firstLook(layoutCanvas([]), "/", same)).toBeNull();
   });
 
   it("from far out, loads one page at a time to measure it, and keeps it until it has loaded", () => {
@@ -132,7 +122,7 @@ describe("on a phone", () => {
     const far = fitWidth(layoutCanvas(pages, tall).bounds, view, 16);
     const loaded = new Set<string>();
     // As the canvas asks on a phone: no new page to measure while one runs.
-    const look = (previous: string[]) => chooseLive(tiles, far, view, { cap: 1, warm: previous.length ? 0 : 1, legible: LEGIBLE_PHONE, active: null, fresh: (id) => loaded.has(id), previous });
+    const look = (previous: string[]) => chooseLive(tiles, far, view, { cap: 1, warm: previous.length ? 0 : 1, active: null, fresh: (id) => loaded.has(id), previous });
     let live = look([]);
     expect(live).toHaveLength(1);
     const first = live[0]!;

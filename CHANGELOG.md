@@ -4,10 +4,33 @@ What changed in `@nocodesupplyco/outboard`, newest first. While Outboard
 is 0.x, a minor version (0.1 to 0.2) may change a file format, an option
 or a route; this file says so when one does.
 
-## 0.1.7 (2026-12-13)
+## 0.1.8 (2026-12-16)
 
+- Fixed: on a phone, the canvas could still crash the tab after a few
+  pages had been picked. A phone's browser holds a desktop page shown
+  small at its full size, and doesn't give that memory back when one page
+  is swapped for the next. A touch device now holds one desktop page at a
+  time, a screen tall: its view menu offers Mobile and Desktop, a saved
+  Canvas view opens as Desktop there, and the arrows about Draft step
+  through the release's pages. A desktop's canvas is unchanged.
+- A draft release with two or more pages shows previous and next arrows
+  about a count ("3/6") where its Draft badge was, on the dock's top. They
+  step through the release's pages in every view: the page itself, the
+  Desktop and Mobile previews, and the canvas, where a step goes to the
+  next page's tile. On a page the release doesn't hold, Draft sits between
+  the arrows and either one enters the release. The badge is plain Draft
+  again while the review is open.
+- Fixed: switching to a release that doesn't have the page you were on
+  showed its 404. It now opens that release's homepage.
+- Fixed: a release listed a page that only a resolved comment named, so a
+  page since removed from the release still counted and opened its 404.
+- Fixed: going from the canvas to a page it doesn't hold could open the
+  canvas again on the page that loaded.
 - The page on screen is easier to find in Pages: its row is filled, the
   way the dock marks its open tool, where it was a faint raised card.
+
+## 0.1.7 (2026-12-13)
+
 - Fixed: on a phone, zooming the canvas out until no page was big enough
   to read could crash the tab. With a page on screen still to be measured,
   the canvas started loading it, let go of it on the next frame and started

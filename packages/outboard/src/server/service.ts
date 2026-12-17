@@ -501,8 +501,8 @@ export class OutboardService {
   }
 
   /** Every page in a release (arranged by `order`): those it added, changed or removed
-   *  (`changed`, from its diff), those commented on in it — on general
-   *  updates, those with an open comment — and those added by hand. Changed
+   *  (`changed`, from its diff), those with an open comment, and those
+   *  added by hand. Changed
    *  and commented pages by path, then hand-added ones in the order they
    *  were added. `own` is Outboard's base path: its pages are never listed. */
   async pagesInRelease(slug: string, changed: ReadonlyMap<string, ReleasePage["status"]>, own: string): Promise<ReleasePage[]> {
@@ -523,7 +523,10 @@ export class OutboardService {
     const derived = [...out.values()].sort((a, b) => a.path.localeCompare(b.path));
     for (const path of kept) at(path).kept = true;
     const extra = kept.filter((p) => !derived.some((d) => d.path === p)).map((p) => out.get(p)!);
-    return arrange([...derived, ...extra], order).filter((p) => p.path !== own && !p.path.startsWith(`${own}/`));
+    // A page only a resolved comment names is no longer the release's: nothing of it changed
+    // (or it was taken out again), and listing it would step onto a page that may be gone.
+    const held = (p: ReleasePage) => p.status !== null || p.kept || p.comments > 0;
+    return arrange([...derived, ...extra], order).filter((p) => held(p) && p.path !== own && !p.path.startsWith(`${own}/`));
   }
 
   /** Add pages to a release, or take hand-added ones out, in one commit.

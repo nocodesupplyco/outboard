@@ -9,7 +9,12 @@
 // row ends in Add a page, and a page added by hand can be taken out again.
 //
 // Performance is the budget, not the layout: at most a handful of frames
-// run at once (one on a phone), chosen by canvas-layout.ts › chooseLive.
+// run at once, chosen by canvas-layout.ts › chooseLive — and on a touch
+// device none at all. There the canvas is a board of the pages' pictures,
+// and a tap opens the page: a desktop page drawn small is drawn in full by a
+// phone's browser first, at three device pixels to each of its own, every
+// layer of it, and it doesn't give that memory back when the page goes — one
+// page ran, the second ended the tab.
 // Everything is drawn at the size it shows: tiles are laid out in
 // screen pixels at each zoom and the world is only ever moved, never scaled,
 // so the browser never holds a picture of the whole row at desktop size —
@@ -21,16 +26,16 @@
 // only while the canvas is still, to measure it and take a fresh picture.
 
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { activateTile, apiBase, closeCanvas, openThread } from "./actions.js";
+import { activateTile, apiBase, closeCanvas, openFromCanvas, openThread } from "./actions.js";
 import { recall, remember, type Tone } from "./canvas-cache.js";
 import { captureDoc } from "./capture.js";
-import { CANVAS_MAX_ZOOM, CANVAS_MAX_ZOOM_PHONE, chooseLive, clampZoom, fitWidth, holdLive, holdOnPhone, layoutCanvas, LEGIBLE, LEGIBLE_PHONE, onScreen, showing, TILE_WIDTH, VIEWPORT, visiblePart, type CanvasPage, type Tile } from "./canvas-layout.js";
+import { CANVAS_MAX_ZOOM, CANVAS_MAX_ZOOM_TOUCH, chooseLive, clampZoom, firstLook, fitWidth, holdLive, layoutCanvas, LEGIBLE, onScreen, showing, TILE_WIDTH, VIEWPORT, visiblePart, type CanvasPage, type Tile } from "./canvas-layout.js";
 import { pageTitle, useIndex } from "./content.js";
 import type { Camera, Size } from "./device.js";
 import { freezeViewport, measurePage } from "./fullpage.js";
 import { prefersReducedMotion, useCoarse, useEscape } from "./layers.js";
 import { normalizePath } from "./list.js";
-import { setFramePage } from "./page.js";
+import { samePage, setFramePage } from "./page.js";
 import type { Stage } from "./device.js";
 import { addToRelease, movePage, removeFromRelease, useReleasePages } from "./release-pages.js";
 import { store, useApp } from "./store.js";
@@ -48,8 +53,6 @@ const recalled = new Set<string>();
 /** One picture at a time: each rasterises a whole page. */
 let queue: Promise<unknown> = Promise.resolve();
 
-/** On a phone, how long after one page is let go of before another loads just to be measured. */
-const BREATHER = 600;
 /** Room the canvas keeps clear above (its bar and the pages' names). */
 const TOP = 72;
 /** The widest picture a tile keeps: a third of a desktop, sharp until the page goes live. */
@@ -77,10 +80,11 @@ export function Canvas({ stage, bottom }: { stage: Stage; bottom: number }) {
   const adding = canvas.release && canEdit && rel.on;
   const layout = useMemo(() => layoutCanvas(pages, (p) => heights.get(key(p)), adding), [pages, adding, version, scope]); // eslint-disable-line react-hooks/exhaustive-deps
   const room = { width: view.width, height: view.height - TOP - bottom };
-  const maxZ = coarse ? CANVAS_MAX_ZOOM_PHONE : CANVAS_MAX_ZOOM;
+  const maxZ = coarse ? CANVAS_MAX_ZOOM_TOUCH : CANVAS_MAX_ZOOM;
   const fitAll = (): Camera => {
-    // A phone starts on the first page across its width, live, the rest a swipe away; a wider screen shows the whole row.
-    const first = coarse && layout.tiles.length > 1 ? { ...layout.bounds, width: TILE_WIDTH } : layout.bounds;
+    // A phone starts on one page across its width — the one that was being looked at —
+    // with the rest a swipe away; a wider screen shows the whole row.
+    const first = (coarse && layout.tiles.length > 1 && firstLook(layout, canvas.here, samePage)) || layout.bounds;
     const margin = coarse ? 16 : 48;
     const c = fitWidth(first, room, margin);
     return { ...c, y: c.y + TOP - margin };
@@ -118,11 +122,7 @@ export function Canvas({ stage, bottom }: { stage: Stage; bottom: number }) {
   };
   useEffect(() => () => clearTimeout(rest.current), []);
   const [live, setLive] = useState<string[]>([]);
-  /** When a phone last let go of a running page, and the timer that looks again after its breather. */
-  const letGo = useRef(-BREATHER);
-  const breather = useRef(0);
-  useEffect(() => () => clearTimeout(breather.current), []);
-  const legible = coarse ? LEGIBLE_PHONE : LEGIBLE;
+  const legible = LEGIBLE;
   const [ready, setReady] = useState<string[]>([]);
   const frames = useRef(new Map<string, HTMLIFrameElement>());
   const root = useRef<HTMLDivElement>(null);
@@ -202,30 +202,29 @@ export function Canvas({ stage, bottom }: { stage: Stage; bottom: number }) {
     if (!f.thread) flyTo(toTile(t));
   }, [canvas.focus?.nonce]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  /** The page worked in, while it holds a frame: always on a desktop; on a phone, while it's the one looked at. */
-  const holding = !active ? null : coarse ? holdOnPhone(layout.tiles, cam, view, active.id, legible) : active.id;
   // Which tiles run live. At rest, those chooseLive picks; while the camera moves, those already
   // running that are still on screen: none starts, and none is let go of under the finger.
+  // On a touch device none runs at all: the canvas is the pages' pictures (see the top of this file).
   useEffect(() => {
-    // A phone runs one page at a time (canvas-layout.ts › holdOnPhone): two full-length desktop
-    // pages beside the site itself is more memory than its tab is given. So there a page loads
-    // to be measured only when none is running: it never takes the frame from a page on screen.
-    // And not straight after one was let go of: the browser gets a moment to give that page's
-    // memory back before the next one asks for its own.
-    const rested = performance.now() - letGo.current >= BREATHER;
-    const chosen = chooseLive(layout.tiles, cam, view, { cap: coarse ? 1 : 4, warm: coarse ? (live.length || !rested ? 0 : 1) : 2, legible, active: holding, fresh: (id) => fresh.has(key(id.slice(id.indexOf(":") + 1))), previous: live });
+    if (coarse) return;
+    const holding = active?.id ?? null;
+    const chosen = chooseLive(layout.tiles, cam, view, { cap: 4, warm: 2, legible, active: holding, fresh: (id) => fresh.has(key(id.slice(id.indexOf(":") + 1))), previous: live });
     const next = still ? chosen : holdLive(layout.tiles, cam, view, live, holding);
     if (next.length !== live.length || next.some((id, i) => id !== live[i])) {
-      if (coarse && live.some((id) => !next.includes(id))) {
-        letGo.current = performance.now();
-        // Look again once it has rested: nothing else may draw the canvas until then.
-        clearTimeout(breather.current);
-        breather.current = window.setTimeout(bump, BREATHER + 20);
-      }
       setLive(next);
       setReady((r) => r.filter((id) => next.includes(id)));
     }
   }); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // A phone's canvas marks the page it opened on: where you were, among the rest.
+  const marked = useRef(false);
+  useEffect(() => {
+    if (!coarse || marked.current || canvas.active || !canvas.here) return;
+    const t = layout.tiles.find((x) => samePage(x.path, canvas.here!));
+    if (!t) return;
+    marked.current = true;
+    activateTile(t.id);
+  }, [layout.tiles.length]); // eslint-disable-line react-hooks/exhaustive-deps
 
   /** The page Outboard works on is the active tile: pins, comments and Edit mode, with the camera standing in for scrolling. */
   const bindActive = (t: Tile, f: HTMLIFrameElement) => {
@@ -355,15 +354,6 @@ export function Canvas({ stage, bottom }: { stage: Stage; bottom: number }) {
       }
     }
     if (fresh.has(k)) return;
-    // A phone measures, and takes no picture: rasterising a page holds the browser for seconds.
-    // Its length and tone are remembered, so the row opens at its shape and in its colours.
-    if (coarse) {
-      fresh.add(k);
-      setTimeout(() => {
-        if (f.isConnected) void remember(k, { url: pictures.get(k) ?? "", height: heights.get(k) ?? VIEWPORT, ...(tones.get(k) ? { tone: tones.get(k) } : {}), at: Date.now() });
-      }, 1600);
-      return;
-    }
     // Its picture, taken one at a time while the canvas is still.
     queue = queue.then(async () => {
       if (!f.isConnected || fresh.has(k)) return;
@@ -485,6 +475,12 @@ export function Canvas({ stage, bottom }: { stage: Stage; bottom: number }) {
     if (pr.slot) return setPicking(true);
     // A tap: on a tile, work in it where it was tapped; on the surface, let go of it.
     if (!pr.tile) return activateTile(null);
+    // On a touch device the tile is the page's picture: the tap opens the page.
+    if (coarse) {
+      const path = layout.tiles.find((x) => x.id === pr.tile)?.path;
+      if (path) openFromCanvas(path);
+      return;
+    }
     activateTile(pr.tile);
     const t = layout.tiles.find((x) => x.id === pr.tile);
     if (t && onScreen(t, camRef.current).width < LEGIBLE_FOR_REVEAL) {
@@ -511,7 +507,7 @@ export function Canvas({ stage, bottom }: { stage: Stage; bottom: number }) {
   /** A page on its way and on screen: the one tapped, or one big enough to read, still loading. */
   const waiting = (t: Tile) => {
     const isActive = active?.id === t.id;
-    const on = live.includes(t.id) ? !ready.includes(t.id) && (isActive || t.width * cam.z >= legible / 2) : holding === t.id;
+    const on = live.includes(t.id) ? !ready.includes(t.id) && (isActive || t.width * cam.z >= legible / 2) : !coarse && isActive;
     return on && showing(t, cam, view);
   };
   const siteTone = (() => {
@@ -567,7 +563,8 @@ export function Canvas({ stage, bottom }: { stage: Stage; bottom: number }) {
                     onLoad={(e) => onLoad(t, e.currentTarget)}
                   />
                 )}
-                {!isActive && <div className="tile__catch" data-tile={t.id} />}
+                {/* On a touch device every tile takes the tap, the marked one too. */}
+                {(coarse || !isActive) && <div className="tile__catch" data-tile={t.id} />}
               </div>
             );
           })}
