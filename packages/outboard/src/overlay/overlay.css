@@ -1740,8 +1740,8 @@ button.stage__zoom:hover { color: var(--ink); background: var(--hud-active); }
 .rel__tile { position: relative; display: grid; gap: 1px; width: 100%; padding: calc(var(--u) * 2.5) calc(var(--ui) * 2.5); border-radius: var(--r); text-align: left; background: color-mix(in oklab, var(--rel) 13%, var(--paper)); border: 1px solid color-mix(in oklab, var(--rel) 26%, transparent); transition: background var(--motion-micro); }
 @media (hover: hover) { .rel__tile:hover { background: color-mix(in oklab, var(--rel) 20%, var(--paper)); } }
 .rel__tile:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
-/* The count is the app's largest text, not a size of its own. */
-.rel__tile > b { font-size: var(--t); line-height: var(--lh); font-weight: var(--wt); font-variant-numeric: tabular-nums; color: color-mix(in oklab, var(--rel) 55%, var(--ink)); }
+/* The count stands as tall as the icon across from it, with air before the label. */
+.rel__tile > b { font-size: calc(var(--t) * 1.4); line-height: 1; margin-bottom: calc(var(--u) * 1.5); letter-spacing: -0.01em; font-weight: var(--wt); font-variant-numeric: tabular-nums; color: color-mix(in oklab, var(--rel) 55%, var(--ink)); }
 .rel__tile > span { font-size: var(--ts); line-height: var(--lhs); font-weight: var(--wts); color: var(--ink); white-space: nowrap; }
 .rel__tile > .rel__tile-word { font-size: var(--tm); line-height: var(--lhm); color: color-mix(in oklab, var(--rel) 55%, var(--ink)); }
 .rel__tile-icon { position: absolute; top: calc(var(--u) * 2.5); right: calc(var(--u) * 2.5); color: color-mix(in oklab, var(--rel) 55%, var(--ink)); opacity: 0.75; }
