@@ -782,11 +782,11 @@ export function ReleaseView({ slug }: { slug: string }) {
         <li className="is-warn">
           <span className={canEdit ? "rel__said" : undefined}>
             <Alert size={14} className="rel__alert" />
-            {report.live.files} newer change{report.live.files === 1 ? "" : "s"} on the live site
+            {report.live.files} update{report.live.files === 1 ? "" : "s"} on the live site
           </span>
           {canEdit && (
             <button type="button" className="btn btn--mini rel__bring" disabled={bringing} onClick={() => void bringLive()}>
-              {bringing ? "Updating…" : "Update"}
+              {bringing ? "Syncing…" : "Sync"}
             </button>
           )}
         </li>
