@@ -4,6 +4,21 @@ What changed in `@nocodesupplyco/outboard`, newest first. While Outboard
 is 0.x, a minor version (0.1 to 0.2) may change a file format, an option
 or a route; this file says so when one does.
 
+## Unreleased
+
+- The content editor shows a body written in HTML as formatted text. A
+  Markdown file whose body is a CMS's rich text (`<p>`, `<h2>`, lists,
+  quotes, links, bold and italic) opened as a stack of raw "HTML" boxes;
+  each plain element is now the paragraph, heading or list it is, and an
+  edited or added one is written back as HTML, so the file keeps its
+  format and untouched elements stay byte for byte. An element carrying
+  more than the editor holds (a class, an embed, a wrapper) is kept as
+  written, one block an element however many blank lines it spans, and
+  its card says the words it holds in place of its source.
+- A picture written in HTML shows as the picture: an `<img>` alone or in
+  its wrappers (a `<figure>`, a link, a CMS's own `<div>`s), with its
+  `<figcaption>` or alt text beneath it, and its source kept as written.
+
 ## 0.1.8 (2026-12-16)
 
 - Review release lists a release's changes by what they are, not by

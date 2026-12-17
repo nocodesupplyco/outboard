@@ -5,7 +5,10 @@
 // The reader knows what the editor shows — headings, paragraphs, lists,
 // quotes, code, rules, and bold, italic, code and links inline — and keeps
 // everything else as a raw block holding its source verbatim: a table, an
-// image, an embed, a bound group, HTML, a directive. The writer gives back
+// image, an embed, a bound group, a directive. HTML of the plain kind (a
+// CMS's rich text: paragraphs, headings, lists, links) reads as the blocks
+// it is and an edited one is written back as HTML (html.ts); any other
+// element stays raw, one block an element, a picture drawn as the picture. The writer gives back
 // the exact source of every unit the person did not touch (a list is one
 // unit), with the gaps between them as they were, so opening and saving a
 // page changes only what was edited. What it writes for an edited block
@@ -13,6 +16,7 @@
 // its escaping (convention 10), list nesting by the parent marker's width,
 // numbering from 1, one blank line between blocks.
 
+import { blockHtml, htmlLabel, type LinkAttrs, listHtml, readHtml, splitHtml } from "./html.js";
 import { type Block, type Mark, MARK_ORDER, newKey, normalize, type Origin, type Run } from "./model.js";
 
 // ---------------------------------------------------------------- inline
@@ -207,6 +211,10 @@ export interface Source {
   text: string;
   /** Each unit's span in it, by unit number. */
   units: { from: number; to: number }[];
+  /** The body is written in HTML more than in Markdown: what's edited or added is written as HTML too. */
+  html?: boolean;
+  /** What its HTML links carry besides an address, by address. */
+  links?: LinkAttrs;
 }
 
 export interface Parsed {
@@ -271,6 +279,8 @@ export function parseMarkdown(text: string): Parsed {
     made.forEach((b, index) => blocks.push({ key: newKey(), ...b, origin: { unit: u, index, size: made.length } satisfies Origin }));
   };
   const blank = (n: number) => /^\s*$/.test(lines[n] ?? "");
+  const links: LinkAttrs = {};
+  let fromHtml = 0;
   let n = 0;
   while (n < lines.length) {
     const line = lines[n]!;
@@ -342,6 +352,34 @@ export function parseMarkdown(text: string): Parsed {
       end++;
     const para = lines.slice(n, end + 1);
     const first = para[0]!;
+    // HTML: each element a unit of its own, read as the blocks it is when
+    // it is plain, kept as written when it holds more. An element left
+    // open at a blank line goes on through the HTML that follows it.
+    if (/^\s*<[a-zA-Z!]/.test(first)) {
+      let last = end;
+      let split = splitHtml(lines.slice(n, last + 1).join("\n"));
+      while (split === "open" && last - n < 400) {
+        let k = last + 1;
+        while (k < lines.length && blank(k)) k++;
+        if (k >= lines.length || !/^\s*</.test(lines[k]!)) break;
+        last = k;
+        while (last + 1 < lines.length && !blank(last + 1)) last++;
+        split = splitHtml(lines.slice(n, last + 1).join("\n"));
+      }
+      if (split && split !== "open") {
+        const text = lines.slice(n, last + 1).join("\n");
+        for (const el of split) {
+          const html = text.slice(el.from, el.to);
+          const made = readHtml(html, links)?.[0]?.blocks ?? [{ type: "raw" as const, runs: [], text: html, label: htmlLabel(html, el.name) }];
+          const u = units.length;
+          units.push({ from: starts[n]! + el.from, to: starts[n]! + el.to });
+          made.forEach((b, index) => blocks.push({ key: newKey(), ...b, origin: { unit: u, index, size: made.length } }));
+        }
+        fromHtml += split.length;
+        n = last + 1;
+        continue;
+      }
+    }
     const raw =
       /^\s*\|/.test(first) || // a table
       /^\s*!\[[^\]]*\]\([^)]*\)\s*$/.test(para.join(" ")) || // an image alone
@@ -355,7 +393,8 @@ export function parseMarkdown(text: string): Parsed {
     else unit(n, end, [{ type: "p", runs: parseInline(para.map((l, i) => hardBreak(l.replace(/^ {1,3}/, "").replace(/[ \t]+$/, ""), i < para.length - 1)).join("\n")) }]);
     n = end + 1;
   }
-  return { blocks, source: { text: src, units } };
+  const html = fromHtml > 0 && fromHtml * 2 >= units.length;
+  return { blocks, source: { text: src, units, ...(html ? { html } : {}), ...(Object.keys(links).length ? { links } : {}) } };
 }
 
 /** A list as flat items with levels; `complex` when it holds what an item
@@ -556,9 +595,9 @@ export function serializeMarkdown(blocks: Block[], source?: Source): string {
     const u = intact(g);
     let text: string;
     if (u !== null) text = source!.text.slice(source!.units[u]!.from, source!.units[u]!.to);
-    else if (g[0]!.type === "li") text = listMarkdown(g);
+    else if (g[0]!.type === "li") text = source?.html ? listHtml(g, source.links) : listMarkdown(g);
     else {
-      text = blockMarkdown(g[0]!);
+      text = (source?.html ? blockHtml(g[0]!, source.links) : null) ?? blockMarkdown(g[0]!);
       // An empty paragraph or quote has nothing to write.
       if ((g[0]!.type === "p" || g[0]!.type === "quote") && blockMarkdown({ ...g[0]!, type: "p" }).trim() === "") {
         prev = null;

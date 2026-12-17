@@ -5,6 +5,7 @@
 // costs. Each block's element carries its key; a redraw replaces only the
 // elements whose block changed.
 
+import { htmlImage, htmlWords } from "./html.js";
 import { type Block, type Mark, MARK_ORDER, normalize, type Pos, type Run, type Sel } from "./model.js";
 import { mentionSegments } from "../mentions.js";
 import { siteBlocks } from "../site-extend.js";
@@ -21,6 +22,11 @@ const IMAGE = /^\s*!\[((?:\\.|[^\]])*)\]\(\s*<?([^\s)>]+)>?(?:\s+["'(].*["')])?\
 
 /** An image block's alt text and URL, when its source is one image alone. */
 export function imageOf(text: string, assetUrl?: AssetUrl): { alt: string; src: string } | null {
+  // A picture written in HTML (an `<img>`, a figure): its caption, else its alt text, beneath it.
+  if (/^\s*</.test(text)) {
+    const html = htmlImage(text);
+    return html ? { alt: html.caption || html.alt, src: html.src } : null;
+  }
   const m = IMAGE.exec(text);
   if (!m) return null;
   const alt = m[1]!.replace(/\\(.)/g, "$1");
@@ -121,7 +127,10 @@ export function renderBlock(doc: Document, b: Block, num = 1, assetUrl?: AssetUr
       label.textContent = b.label ?? "Markdown";
       const pre = doc.createElement("pre");
       pre.className = "kb-raw__src";
-      pre.textContent = b.text ?? "";
+      // HTML kept as written says what it holds in words, when it holds any; its source otherwise.
+      const words = /^\s*</.test(b.text ?? "") && b.label !== "Table" ? htmlWords(b.text ?? "") : "";
+      if (words) pre.classList.add("kb-raw__src--words");
+      pre.textContent = words || (b.text ?? "");
       el.append(label, pre);
       break;
     }

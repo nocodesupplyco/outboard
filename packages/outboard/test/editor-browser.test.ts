@@ -546,5 +546,17 @@ describe.skipIf(!chromiumPath)("block editor in Chromium", () => {
     expect(labels).toContain("Bulleted list");
     expect(labels).not.toContain("Button");
   });
+  it("shows a body written in HTML as formatted text and writes typing back as HTML", async () => {
+    const html = `<p>First <a href="https://outboard.test/x" target="_blank">link</a> here</p>\n\n<h2>A heading</h2>\n\n<p>Last one</p>\n`;
+    await open(html);
+    const shown = await page.evaluate(() => (document.getElementById("host")!.shadowRoot!.querySelector(".kbe__doc") as HTMLElement).innerText);
+    expect(shown).not.toContain("<p>");
+    expect(shown).toContain("A heading");
+    await caretAt(2, 8);
+    await page.keyboard.type(" & more");
+    await page.keyboard.press("Enter");
+    await page.keyboard.type("New");
+    expect(await md()).toBe(html.replace("<p>Last one</p>", "<p>Last one &amp; more</p>\n\n<p>New</p>"));
+  });
 
 });
