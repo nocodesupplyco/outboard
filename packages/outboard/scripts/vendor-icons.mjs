@@ -42,6 +42,7 @@ const ICONS = {
   eye: "eye",
   check: "check",
   info: "info",
+  "triangle-alert": "triangle-alert",
   image: "image",
   "file-text": "file-text",
   "messages-square": "messages-square",

@@ -17,8 +17,8 @@ import { keepSummary, loadReport, peekSummary, useReleaseReport } from "./releas
 import { GENERAL_NAME, releaseHue, wordDiff } from "./format.js";
 import { pagePath, samePage } from "./page.js";
 import { store, useApp } from "./store.js";
-import { byCollection, fileSize, FOLD_AT, groupChanges, summarize, titled, type ChangeGroup } from "./release-groups.js";
-import { Check, ChevronDown, ChevronLeft, ChevronRight, CodeIcon, Eye, FolderIcon, GithubLogo, ImageIcon, LayoutIcon, More, PageIcon, PaletteIcon, QuoteIcon, Refresh, Robot, StackIcon, Trash } from "./ui/icons.js";
+import { byCollection, fileSize, FOLD_AT, groupChanges, summarize, titled, type ChangeGroup, type GroupKey } from "./release-groups.js";
+import { Alert, Check, ChevronDown, ChevronLeft, ChevronRight, CodeIcon, Eye, FolderIcon, GithubLogo, ImageIcon, LayoutIcon, More, PageIcon, PaletteIcon, QuoteIcon, Refresh, Robot, StackIcon, Trash } from "./ui/icons.js";
 import { Loading, Menu, Tip, type MenuItem } from "./ui/primitives.js";
 
 export type ReleaseReport = ReleaseChanges & { conversation: { total: number; open: number }; check: CorpusCheck | null; live?: { files: number } };
@@ -448,14 +448,13 @@ function Fold({ scope, title, noun, items, pictures = false, actions }: { scope:
 }
 
 /** One group of the review: its name and count on a row that opens and closes it. */
-function Group({ scope, group, files, actions, closed = false }: { scope: string; group: ChangeGroup; files: Map<string, CodeChange>; actions?: ChangeActions; closed?: boolean }) {
-  const [open, setOpen] = useState(!closed);
+function Group({ scope, group, files, actions, open, onToggle }: { scope: string; group: ChangeGroup; files: Map<string, CodeChange>; actions?: ChangeActions; open: boolean; onToggle: () => void }) {
   const count = countChanges(group.content, group.code);
   const id = `rel-g-${group.key}`;
   return (
     <section className="rel__kind" aria-labelledby={id}>
       <h4 className="rel__kindh">
-        <button type="button" id={id} className="rel__kindb" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
+        <button type="button" id={id} className="rel__kindb" aria-expanded={open} onClick={onToggle}>
           <ChevronRight size={12} className="chg__chev" aria-hidden="true" />
           {group.label} <span className="nav__count">{count}</span>
         </button>
@@ -519,23 +518,35 @@ function Summary({ slug }: { slug: string }) {
   );
 }
 
-/** The release's changes by what they are to a reader, a sentence on the whole first. */
-function Groups({ scope, content, code, files, actions }: { scope: string; content: ContentChange[]; code: CodeChange[]; files: Map<string, CodeChange>; actions?: ChangeActions }) {
-  const groups = groupChanges(content, code);
+/** The release at a glance: a tile for each kind of change with its count, in the release's own
+ *  tint. A tile opens its group and goes to it. One kind alone is a sentence: a small change gets no dashboard. */
+function Tiles({ groups, onGo }: { groups: ChangeGroup[]; onGo: (key: GroupKey, from: HTMLElement) => void }) {
+  const seen = groups.filter((g) => g.key !== "code");
   const sum = summarize(groups);
+  if (!sum) return null;
+  if (seen.length < 2)
+    return (
+      <p className="rel__line">
+        <b>{titled(sum.text)}</b>
+        {sum.fresh && <span>Nothing the live site shows today is edited or removed.</span>}
+      </p>
+    );
   return (
-    <>
-      {sum && (
-        <p className="rel__sum">
-          <b>{titled(sum.text)}</b>
-          {sum.fresh && <span>Nothing the live site shows today is edited or removed.</span>}
-          <Summary slug={scope} />
-        </p>
-      )}
-      {groups.map((g) => (
-        <Group key={g.key} scope={scope} group={g} files={files} actions={actions} closed={g.key === "code" && groups.length > 1} />
-      ))}
-    </>
+    <ul className="rel__tiles" aria-label="What this release changes">
+      {seen.map((g) => {
+        const all = [...g.content, ...g.code];
+        const fresh = all.every((c) => c.status === "added");
+        return (
+          <li key={g.key}>
+            <button type="button" className="rel__tile" onClick={(e) => onGo(g.key, e.currentTarget)} aria-label={`${countChanges(g.content, g.code)}${fresh ? " new" : ""} in ${g.label}. Show them.`}>
+              <b>{countChanges(g.content, g.code)}</b>
+              <span>{g.label}</span>
+              {fresh && <span className="mono rel__tile-new">New</span>}
+            </button>
+          </li>
+        );
+      })}
+    </ul>
   );
 }
 
@@ -574,6 +585,7 @@ export function ReleaseView({ slug }: { slug: string }) {
   // Discarded changes leave the list at once; the commit follows in the background.
   const [gone, setGone] = useState<ReadonlySet<string>>(new Set());
   const [confirmAll, setConfirmAll] = useState(false);
+  const [opened, setOpened] = useState<Partial<Record<GroupKey, boolean>>>({});
 
   useEffect(() => {
     setGone(new Set());
@@ -677,6 +689,14 @@ export function ReleaseView({ slug }: { slug: string }) {
     : null;
   const pages = shown ? joinPages(shown.content, shown.code) : null;
   const count = shown && pages ? countChanges(shown.content, pages.code) : 0;
+  // By what they are to a reader; code starts closed beside the rest. A tile opens its group and goes to it.
+  const groups = shown && pages ? groupChanges(shown.content, pages.code) : [];
+  const isOpen = (key: GroupKey) => opened[key] ?? (key !== "code" || groups.length === 1);
+  const go = (key: GroupKey, from: HTMLElement) => {
+    setOpened((o) => ({ ...o, [key]: true }));
+    const root = from.getRootNode() as ShadowRoot | Document;
+    requestAnimationFrame(() => root.getElementById(`rel-g-${key}`)?.scrollIntoView({ block: "start", behavior: "smooth" }));
+  };
   const blocked = !!report?.check && report.check.errors > 0;
   const published = report?.release.published ?? release?.published;
   // Where a change can go: the other open releases, and general updates where they draft (a hosted site).
@@ -744,12 +764,12 @@ export function ReleaseView({ slug }: { slug: string }) {
       node: (
         <li className="is-warn">
           <span className={canEdit ? "rel__said" : undefined}>
-            <span className="rel__dot" aria-hidden="true" />
+            <Alert size={14} className="rel__alert" />
             The live site has {report.live.files} newer change{report.live.files === 1 ? "" : "s"} this release doesn’t have yet.
           </span>
           {canEdit && (
             <button type="button" className="btn btn--mini rel__bring" disabled={bringing} onClick={() => void bringLive()}>
-              {bringing ? "Bringing in…" : "Bring in live changes"}
+              {bringing ? "Updating…" : "Update"}
             </button>
           )}
         </li>
@@ -880,13 +900,20 @@ export function ReleaseView({ slug }: { slug: string }) {
         )}
         {report && (
           <div className="rel__body">
-            {(statuses.length > 0 || (!canPublish && !published)) && (
-              <ul className="rel__status">
-                {/* What's done first, then what is still open. */}
-                {statuses.filter((r) => r.done).map((r) => <Fragment key={r.key}>{r.node}</Fragment>)}
-                {statuses.filter((r) => !r.done).map((r) => <Fragment key={r.key}>{r.node}</Fragment>)}
-                {!canPublish && !published && <li className="is-note">Your role can’t publish. Someone who can will review this and publish it.</li>}
-              </ul>
+            {/* One card on the whole release: what it changes, what is done and what is still open, and the agent's summary for the asking. */}
+            {(statuses.length > 0 || groups.length > 0 || (!canPublish && !published)) && (
+              <div className="rel__over">
+                <Tiles groups={groups} onGo={go} />
+                {(statuses.length > 0 || (!canPublish && !published)) && (
+                  <ul className="rel__status">
+                    {/* What's done first, then what is still open. */}
+                    {statuses.filter((r) => r.done).map((r) => <Fragment key={r.key}>{r.node}</Fragment>)}
+                    {statuses.filter((r) => !r.done).map((r) => <Fragment key={r.key}>{r.node}</Fragment>)}
+                    {!canPublish && !published && <li className="is-note">Your role can’t publish. Someone who can will review this and publish it.</li>}
+                  </ul>
+                )}
+                {groups.length > 0 && !published && <Summary slug={slug} />}
+              </div>
             )}
             {count === 0 && <p className="empty">Nothing has changed in this release yet. Comment, edit or ask {session?.agents[0]?.name ?? "an agent"} while it’s active, and the changes collect here.</p>}
             {count > 0 && shown && pages && (
@@ -913,7 +940,9 @@ export function ReleaseView({ slug }: { slug: string }) {
                     ))}
                 </div>
                 {/* By what they are to a reader: pages, content, media, styles, components; code last, closed. */}
-                <Groups scope={slug} content={shown.content} code={pages.code} files={pages.files} actions={actions} />
+                {groups.map((g) => (
+                  <Group key={g.key} scope={slug} group={g} files={pages.files} actions={actions} open={isOpen(g.key)} onToggle={() => setOpened((o) => ({ ...o, [g.key]: !isOpen(g.key) }))} />
+                ))}
               </section>
             )}
           </div>

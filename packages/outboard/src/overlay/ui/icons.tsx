@@ -80,6 +80,7 @@ export const More = icon("ellipsis");
 export const Eye = icon("eye");
 export const Check = icon("check");
 export const Info = icon("info");
+export const Alert = icon("triangle-alert");
 export const ImageIcon = icon("image");
 export const PageIcon = icon("file-text");
 export const ThreadIcon = icon("messages-square");
