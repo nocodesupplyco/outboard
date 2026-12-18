@@ -358,7 +358,7 @@ function EditLayerView() {
       try {
         if (cur.kind === "field" && cur.rich && runs) await getApi().setRuns(cur.entry, cur.path, cur.rich.shown, runs);
         else if (cur.kind === "field") await getApi().setField(cur.entry, cur.path, value);
-        else await getApi().setText({ page: pagePath(), before: cur.before.replace(/\s+/g, " ").trim(), after: value, ...(cur.src ? { src: cur.src } : {}) });
+        else await getApi().setText({ page: pagePath(), before: cur.before.replace(/\s+/g, " ").trim(), after: value, tag: cur.el.tagName.toLowerCase(), ...(cur.src ? { src: cur.src } : {}) });
         end();
         const release = store.get().session?.release?.name;
         const where = release ? `the release “${release}”` : "the live site";

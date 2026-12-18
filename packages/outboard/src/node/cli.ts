@@ -10,11 +10,11 @@
 //   outboard <command> --help | outboard --version
 
 import { existsSync } from "node:fs";
-import { join, resolve } from "node:path";
+import { join, relative, resolve } from "node:path";
 import { createOutboard, connectCommand } from "../server/index.js";
 import { VERSION } from "../server/version.js";
 import { gitToplevel } from "../server/store.js";
-import { checkHosting, connectBuilds, deployCloudflare, buildSettingsText, runIn } from "./deploy.js";
+import { checkBuildSkips, checkHosting, connectBuilds, deployCloudflare, buildSettingsText, runIn } from "./deploy.js";
 import { doctor, eject, PIECES } from "./eject.js";
 import { serve } from "./index.js";
 import { initOutboard } from "./init.js";
@@ -161,15 +161,17 @@ async function main(): Promise<void> {
       commit: flags["no-commit"] !== "true",
     });
     const dir = flags.dir ?? ".";
-    console.log(`Outboard is set up for “${result.site}”.`);
+    console.log(result.keptConfig ? `“${result.site}” already had Outboard's settings: they are kept, and you are its first admin.` : `Outboard is set up for “${result.site}”.`);
     for (const f of result.files) console.log(`  ${f}`);
     console.log(result.committed ? "  (committed)" : "  Not committed: commit these files so a release carries them.");
     console.log("");
     console.log("Next:");
-    // The site's own address when --url names this machine; serve's port is the url's.
-    const servedAt = localOrigin(flags.url) ?? "http://localhost:4400";
+    // The site's own address when it is on this machine; serve's port is the url's.
+    const servedAt = localOrigin(result.url) ?? "http://localhost:4400";
     const port = new URL(servedAt).port;
-    console.log(`  npx @nocodesupplyco/outboard serve --dir ${dir}${flags.root ? ` --root ${flags.root}` : ""}${port && port !== "4400" ? ` --port ${port}` : ""}`);
+    // A site on a framework has its own dev server, on the address init read from its package.json.
+    if (!flags.url && !result.keptConfig && port !== "4400") console.log("  start your site's dev server (Outboard is added to the site with `npm create outboard`, or by hand: see the README)");
+    else console.log(`  npx @nocodesupplyco/outboard serve --dir ${dir}${flags.root ? ` --root ${flags.root}` : ""}${port && port !== "4400" ? ` --port ${port}` : ""}`);
     console.log(`  then open ${servedAt}/outboard and sign in as ${(flags.email ?? "").toLowerCase()}`);
     console.log("  (locally the sign-in link is shown on the page; then save a passkey under Settings › Profile)");
     return;
@@ -188,6 +190,9 @@ async function main(): Promise<void> {
     // Hosting first, when this folder has a Worker's settings or a site was named.
     let bad = false;
     const findings = flags.url || existsSync(join(process.cwd(), "wrangler.jsonc")) ? await checkHosting({ cwd: process.cwd(), ...(flags.url ? { url: flags.url } : {}) }) : [];
+    // Then whether the host rebuilds the site for a comment, where its settings are a file here.
+    const top = (await gitToplevel(process.cwd())) ?? process.cwd();
+    findings.push(...checkBuildSkips({ cwd: process.cwd(), repoRoot: top, outboardDir: relative(top, outboardDir).split("\\").join("/") || "outboard", corpus: existsSync(join(outboardDir, "content")) }));
     for (const f of findings) {
       console.log(`${f.ok ? "ok " : "FIX"}  ${f.what}`);
       if (f.fix) console.log(`     ${f.fix}`);

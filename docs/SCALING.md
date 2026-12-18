@@ -42,7 +42,13 @@ public, or edit traffic beyond about 100 commits an hour.
   `Retry-After` and "try again in N minutes", nothing half-saved.
 - **Outboard's files don't rebuild the site.** Point the host's build watch
   paths away from `outboard/`; comments then land without a
-  deploy.
+  deploy. Without that, a comment outside a release is a commit to the
+  live branch and the host builds for it. On Cloudflare,
+  `deploy cloudflare --builds` sets the watch paths. On Netlify it is
+  `ignore` under `[build]` in `netlify.toml`, and on Vercel
+  `ignoreCommand` in `vercel.json`: `doctor` says when either is missing
+  and gives the command, which skips a build when every changed file is
+  Outboard's own (the site's content in `outboard/content/` still builds).
 - **Pictures are capped and typed** (WebP or PNG, 2 MB; attachments
   10 MB, six a comment). Nothing Outboard writes can approach GitHub's file
   limit.

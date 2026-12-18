@@ -12,7 +12,7 @@
   },
   "dependencies": {
     "@astrojs/cloudflare": "^14.0.0",
-    "@nocodesupplyco/outboard": "^0.1.9",
+    "@nocodesupplyco/outboard": "^0.1.10",
     "astro": "^7.2.6"
   },
   "devDependencies": {

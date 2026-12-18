@@ -4,7 +4,7 @@ What changed in `@nocodesupplyco/outboard`, newest first. While Outboard
 is 0.x, a minor version (0.1 to 0.2) may change a file format, an option
 or a route; this file says so when one does.
 
-## 0.1.9 (unreleased)
+## 0.1.10 (unreleased)
 
 - A new site in one click: `templates/cloudflare-astro` and
   `templates/vercel-next` are sites that stand on their own, behind a
@@ -30,6 +30,28 @@ or a route; this file says so when one does.
   (`POST /outboard/api/auth/claim`), names the site's address in
   `outboard.json` when it has none, and offers a passkey. It closes once
   anyone is in `users.json`.
+
+## 0.1.9 (2026-12-17)
+
+- Edit mode saves words on a deployed Astro or Next.js site. A built page
+  carries no source position, so a save looked only for the page's HTML
+  file and answered that it couldn't find the words. It now looks in the
+  page's route file, then through the site's templates, and changes the
+  words where one element shows them; the element's tag settles several.
+  `PATCH /outboard/api/text` takes an optional `tag`.
+- In `astro dev`, an element's `data-outboard-src` names its own line and
+  column in the `.astro` file again. Astro compiled the component before
+  Outboard marked it, so a comment's place, and what an agent was told,
+  counted through the compiled code.
+- `init` works on a template that ships `outboard.json`: when nobody is in
+  `users.json` yet it adds you as the first admin and keeps the settings.
+- `init` without `--url` sets `site.url` to the dev address of the
+  framework the site is on (Astro 4321, Next.js 3000), not `serve`'s 4400.
+- `doctor` says when a site on Netlify or Vercel builds on every commit,
+  a comment's included, and gives the `ignore` or `ignoreCommand` line
+  that skips a build of Outboard's own files.
+- A thread file is a supported read for other tools: the contracts say
+  how a breaking change to `outboard-thread/v0.1` will be signalled.
 
 ## 0.1.8 (2026-12-16)
 

@@ -52,16 +52,27 @@ function builtCorpus(root: string | null): Record<string, string> {
 /** A path with forward slashes: Vite's ids have them on Windows, where Node's paths have backslashes. */
 const norm = (p: string) => p.split("\\").join("/");
 
+/** Dev source annotation. It answers `load` for the site's own .astro files with the
+ *  annotated template, because a `transform` can't count on seeing the template: Astro's
+ *  compiler is a `pre` transform registered ahead of an integration's plugins, so by then
+ *  the code is compiled JavaScript and its lines aren't the file's. */
 function sourceAnnotation(projectRoot: string) {
   const repoRoot = gitToplevel(projectRoot) ?? projectRoot;
   const project = norm(projectRoot).replace(/\/+$/, "");
   return {
     name: "outboard-source",
     enforce: "pre" as const,
-    transform(code: string, id: string) {
-      const file = norm(id.split("?")[0]!);
+    load(id: string) {
+      // A component's own request only: `?astro&type=style` and the like are Astro's to answer.
+      const file = norm(id);
       if (!file.endsWith(".astro") || file.includes("/node_modules/") || !file.startsWith(`${project}/`)) return undefined;
-      return { code: annotateAstro(code, norm(relative(repoRoot, file))), map: null };
+      let source: string;
+      try {
+        source = readFileSync(id, "utf8");
+      } catch {
+        return undefined;
+      }
+      return { code: annotateAstro(source, norm(relative(repoRoot, file))), map: null };
     },
   };
 }

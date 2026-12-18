@@ -40,7 +40,7 @@ import { SiteCollections } from "./collections.js";
 import { addAsset, applyEdit, SAVED_SINCE, applyField, applyFieldRuns, applyFields, fieldValues, applyMove, entryOrders, entryView, replaceAsset, versionOf } from "./entries.js";
 import { pagesCiting } from "./claims.js";
 import { liveChanges } from "./live.js";
-import { findText, parseSource, replaceText } from "./markup.js";
+import { findText, textElements, parseSource, replaceText } from "./markup.js";
 import { blankPage, cleanPagePath, SiteIndex } from "./site.js";
 import { releaseChanges } from "./changes.js";
 import { checkCorpus, type CorpusCheck } from "./check.js";
@@ -2965,39 +2965,89 @@ export function createOutboard(options: OutboardOptions = {}): Outboard {
       const name = page.replace(/^\/+|\/+$/g, "");
       const files = src && editable(src.file) ? [src.file] : name === "" ? [at("index.html")] : /\.html?$/i.test(name) ? [at(name)] : page.endsWith("/") ? [at(`${name}/index.html`)] : [at(`${name}.html`), at(`${name}/index.html`)];
       const branch = await svc.workBranch((await activeScope()).scope);
+      // The tag the page showed the words in: it settles which of two elements with the same words.
+      const tag = typeof body.tag === "string" && /^[a-z][a-z0-9-]*$/i.test(body.tag) ? body.tag.toLowerCase() : undefined;
+      const templated = (file: string) => ({ astro: !/\.html?$/i.test(file) });
+      /** The words changed in one file, or why not. */
+      const saveIn = async (file: string): Promise<Response | "missing" | "ambiguous"> => {
+        for (let attempt = 0; ; attempt++) {
+          const bytes = await svc.store.read(branch, file);
+          if (!bytes) return "missing";
+          let text: string;
+          try {
+            // Anything but UTF-8 would be written back damaged, and so would a byte order mark.
+            text = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(bytes);
+          } catch {
+            return fail(415, "This page isn’t saved as UTF-8, so Outboard can’t edit it safely. Comment on it and mention @Claude instead.");
+          }
+          const template = templated(file);
+          const found = findText(text, before, src && src.file === file ? src : undefined, template, tag);
+          if ("error" in found) return found.error;
+          if (found.found.lines === after) return json({ ok: true, file, line: found.found.line });
+          try {
+            // Only over the file as it was read: a save made meanwhile is read again, never written over.
+            await svc.store.commit(branch, [{ path: file, content: new TextEncoder().encode(replaceText(text, found.found, after, template)), was: bytes }], `Edit ${file} · line ${found.found.line}`, userAuthor(user));
+          } catch (error) {
+            if (error instanceof StoreChangedError && attempt < 3) continue;
+            throw error;
+          }
+          site.invalidate();
+          return json({ ok: true, file, line: found.found.line });
+        }
+      };
       let ambiguous = false;
-      for (const file of files.filter(editable)) {
-       for (let attempt = 0; ; attempt++) {
-        const bytes = await svc.store.read(branch, file);
-        if (!bytes) break;
-        let text: string;
-        try {
-          // Anything but UTF-8 would be written back damaged, and so would a byte order mark.
-          text = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(bytes);
-        } catch {
-          return fail(415, "This page isn’t saved as UTF-8, so Outboard can’t edit it safely. Comment on it and mention @Claude instead.");
+      const tried = files.filter(editable);
+      for (const file of tried) {
+        const got = await saveIn(file);
+        if (typeof got !== "string") return got;
+        if (got === "ambiguous") ambiguous = true;
+      }
+      // A built page carries no source position (a deployed Astro or Next
+      // site), and its words may sit in a component: look through the
+      // site's own templates, the page's route file first, and change the
+      // words where exactly one element shows them.
+      if (!ambiguous) {
+        const rest = (await svc.store.tree(branch, "")).filter((f) => /\.(astro|jsx|tsx)$/i.test(f) && editable(f) && !tried.includes(f) && !/(^|\/)(dist|build|out|coverage|vendor|public)\//.test(f) && !/\.(test|spec|stories)\.[a-z]+$/i.test(f));
+        const route = (f: string) => {
+          const bare = f.replace(/\.[a-z]+$/i, "").replace(/\/(index|page)$/, "");
+          return name === "" ? /(^|\/)(pages|app)(\/index)?$/.test(bare) : bare.endsWith(`/pages/${name}`) || bare.endsWith(`/app/${name}`) || bare === `pages/${name}` || bare === `app/${name}`;
+        };
+        for (const file of rest.filter(route)) {
+          const got = await saveIn(file);
+          if (typeof got !== "string") return got;
+          if (got === "ambiguous") ambiguous = true;
         }
-        const template = { astro: !/\.html?$/i.test(file) };
-        const found = findText(text, before, src && src.file === file ? src : undefined, template);
-        if ("error" in found) {
-          ambiguous ||= found.error === "ambiguous";
-          break;
+        const others = rest.filter((f) => !route(f)).slice(0, 600);
+        if (!ambiguous && others.length > 0) {
+          await svc.store.prefetch?.(branch, others);
+          // Every element showing the words, by file; the tag narrows several to one.
+          let shown: { file: string; tag: string }[] = [];
+          for (const file of others) {
+            const bytes = await svc.store.read(branch, file);
+            if (!bytes) continue;
+            let text: string;
+            try {
+              text = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(bytes);
+            } catch {
+              continue;
+            }
+            const want = before.replace(/\s+/g, " ").trim();
+            for (const el of textElements(text, templated(file))) if (el.text === want) shown.push({ file, tag: el.tag });
+            if (shown.length > 40) break;
+          }
+          if (shown.length > 1 && tag && shown.some((e) => e.tag === tag)) shown = shown.filter((e) => e.tag === tag);
+          if (shown.length > 1) ambiguous = true;
+          const holds = shown.map((e) => e.file);
+          if (!ambiguous && holds.length === 1) {
+            const got = await saveIn(holds[0]!);
+            if (typeof got !== "string") return got;
+            if (got === "ambiguous") ambiguous = true;
+          }
         }
-        if (found.found.lines === after) return json({ ok: true, file, line: found.found.line });
-        try {
-          // Only over the file as it was read: a save made meanwhile is read again, never written over.
-          await svc.store.commit(branch, [{ path: file, content: new TextEncoder().encode(replaceText(text, found.found, after, template)), was: bytes }], `Edit ${file} · line ${found.found.line}`, userAuthor(user));
-        } catch (error) {
-          if (error instanceof StoreChangedError && attempt < 3) continue;
-          throw error;
-        }
-        site.invalidate();
-        return json({ ok: true, file, line: found.found.line });
-       }
       }
       return fail(
         ambiguous ? 409 : 404,
-        ambiguous ? "These words appear more than once in the page’s file, so Outboard can’t tell which to change. Comment on it and mention @Claude instead." : "Outboard couldn’t find these words in the page’s file (a script may write them). Comment on it and mention @Claude instead.",
+        ambiguous ? "These words appear more than once in the site’s files, so Outboard can’t tell which to change. Comment on it and mention @Claude instead." : "Outboard couldn’t find these words in the site’s files (they may come from data or a script). Comment on it and mention @Claude instead.",
       );
     }
 
