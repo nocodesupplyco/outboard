@@ -18,6 +18,9 @@ or agent who made it. A release is a branch, `outboard/<slug>`.
 - `packages/create-outboard`: `npm create outboard`, the one-step setup.
   It installs the package, runs its `init` and adds the binding to the
   site's own config. No dependencies; published under Outboard's version.
+- `templates/*`: the sites behind the deploy buttons, made from the
+  starters by `scripts/make-templates.mjs`. Never edit them by hand: change
+  the starter or the script, `pnpm build`, and run it.
 - `packages/models`: the model the built-in agent writes with, set up
   once. Nothing else reads a provider's key.
 - `packages/data/*`: reading and writing structured content kept as files.

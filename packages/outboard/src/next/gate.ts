@@ -18,7 +18,7 @@
 import { previewGate } from "../server/gate.js";
 
 export interface GateOptions {
-  /** The live Outboard's address. Default `OUTBOARD_URL`. */
+  /** The live Outboard's address. Default `OUTBOARD_URL`, else on Vercel the project's production address. */
   outboardUrl?: string;
   /** Default `/outboard`. */
   basePath?: string;
@@ -30,7 +30,9 @@ const env = (name: string): string | undefined => (typeof process === "undefined
 
 /** The lock: undefined when the request may go on to the site, else the answer to give instead. */
 export function outboardGate(options: GateOptions = {}): (request: Request) => Promise<Response | undefined> {
-  const outboardUrl = options.outboardUrl ?? env("OUTBOARD_URL");
+  // As the server works it out (`liveUrl`): on Vercel, the project's production address.
+  const vercel = env("VERCEL") ? env("VERCEL_PROJECT_PRODUCTION_URL") : undefined;
+  const outboardUrl = options.outboardUrl ?? env("OUTBOARD_URL") ?? (vercel && /^[a-z0-9.-]+$/i.test(vercel) ? `https://${vercel}` : undefined);
   const branch = options.branch ?? env("OUTBOARD_DEPLOY_BRANCH") ?? env("VERCEL_GIT_COMMIT_REF") ?? env("CF_PAGES_BRANCH");
   let home: string | null = null;
   try {

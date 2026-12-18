@@ -73,27 +73,12 @@ export function workerName(site: string): string {
   );
 }
 
-/**
- * GitHub's new-token page, filled in: a fine-grained token for the repository's
- * owner with Contents and Pull requests set to write. GitHub's address can't
- * choose the repository, so the person picks the one under "Only select
- * repositories" and presses Generate.
- */
-export function tokenLink(repo: string): string {
-  const [owner, name] = repo.split("/") as [string, string];
-  const q = new URLSearchParams({
-    name: `Outboard: ${name}`.slice(0, 40),
-    description: `Outboard on ${repo}: comments, releases and publishing. Under Repository access choose “Only select repositories” and pick ${name}.`,
-    target_name: owner,
-    expires_in: "366",
-    contents: "write",
-    pull_requests: "write",
-  });
-  return `https://github.com/settings/personal-access-tokens/new?${q}`;
-}
+import { tokenLink } from "../server/hosted.js";
+export { tokenLink };
 
 export interface WorkerFiles {
   name: string;
+  /** `owner/repo`; empty in a template, whose build finds its own. */
   repo: string;
   branch: string;
   /** The agent's screenshots: the browser binding and its driver. */
@@ -136,8 +121,7 @@ ${o.screenshots ? `  // A browser for the agent's screenshots.\n  "browser": { "
   "triggers": { "crons": ["*/15 * * * *"] },
   // Plain values. Secrets are set with \`wrangler secret put\`, never here.
   "vars": {
-    "OUTBOARD_GITHUB_REPO": "${o.repo}",
-    "OUTBOARD_DEFAULT_BRANCH": "${o.branch}"
+${o.repo ? `    "OUTBOARD_GITHUB_REPO": "${o.repo}",\n` : ""}    "OUTBOARD_DEFAULT_BRANCH": "${o.branch}"
   }
 }
 `;

@@ -1,0 +1,24 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "outboard-site",
+  "main": "./src/worker.ts",
+  "compatibility_date": "2026-12-01",
+  // nodejs_compat: Outboard reads its settings from process.env.
+  // global_fetch_strictly_public: Outboard can read a release's preview.
+  "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
+  "workers_dev": true,
+  "preview_urls": true,
+  // Outboard's own requests reach the Worker; only the loader is a static file.
+  "assets": { "binding": "ASSETS", "run_worker_first": ["/outboard/*", "!/outboard/loader.js"] },
+  // An agent's turn can take a while. Needs the Workers Paid plan.
+  "limits": { "cpu_ms": 300000 },
+  "observability": { "enabled": true },
+  // The built-in agent's runs.
+  "workflows": [{ "name": "outboard-site-agent", "binding": "OUTBOARD_AGENT_WORKFLOW", "class_name": "OutboardAgent" }],
+  // Wakes Outboard for scheduled tasks.
+  "triggers": { "crons": ["*/15 * * * *"] },
+  // Plain values. Secrets are set with `wrangler secret put`, never here.
+  "vars": {
+    "OUTBOARD_DEFAULT_BRANCH": "main"
+  }
+}
