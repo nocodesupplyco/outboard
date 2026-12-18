@@ -416,6 +416,13 @@ A coding agent can run it for you: the package carries its instructions in
 `skills/deploy/SKILL.md`. On any host, `npx @nocodesupplyco/outboard doctor --url https://your-site.example`
 checks the result.
 
+A new site can start from a button instead: the
+[repository's README](https://github.com/nocodesupplyco/outboard#put-it-online)
+has one for Cloudflare Workers and one for Vercel. A site made that way
+needs only step 3's token: it works out its repository and signing key,
+and the first person claims it on the sign-in page with the token (while
+`users.json` is empty), in place of step 5.
+
 1. Deploy the site where `/outboard` has a server: an Astro adapter,
    Next.js, `serve` in a container, or a Cloudflare Worker (see the
    [Cloudflare guide](https://github.com/nocodesupplyco/outboard/blob/main/docs/outboard/deploy-cloudflare.md)).
@@ -638,14 +645,14 @@ Most of it is edited in Settings. The file is optional: defaults apply.
 
 | Variable | Does |
 |---|---|
-| `OUTBOARD_SECRET` | Signs sign-in links, sessions, passkey challenges and tokens. At least 32 characters (`openssl rand -base64 32`); a shorter one is refused at start. Unset on your own machine, a random one is generated once into `<repo>/.outboard/secret`, and `.outboard/` is added to `.gitignore`. Set it in any deployment. |
-| `OUTBOARD_GITHUB_REPO` | `owner/repo`. Turns on the GitHub store: a deployment with no checkout keeps everything in that repository. |
+| `OUTBOARD_SECRET` | Signs sign-in links, sessions, passkey challenges and tokens. At least 32 characters (`openssl rand -base64 32`); a shorter one is refused at start. Unset on your own machine, a random one is generated once into `<repo>/.outboard/secret`, and `.outboard/` is added to `.gitignore`. Unset on a deployment that keeps everything in GitHub, Outboard signs with a key made from the GitHub token (or the app's private key), so a new token signs everyone out; set it to avoid that. |
+| `OUTBOARD_GITHUB_REPO` | `owner/repo`. Turns on the GitHub store: a deployment with no checkout keeps everything in that repository. Unset where a GitHub token or app is set, it is the repository the host built from: Vercel's `VERCEL_GIT_REPO_OWNER` and `VERCEL_GIT_REPO_SLUG`, or on Cloudflare's Workers Builds the build's own `origin` (an Astro site). |
 | `OUTBOARD_GITHUB_TOKEN` | The token for it. Or a GitHub App: `OUTBOARD_GITHUB_APP_ID`, `OUTBOARD_GITHUB_APP_PRIVATE_KEY` and `OUTBOARD_GITHUB_APP_INSTALLATION_ID`. |
 | `OUTBOARD_GITHUB_API_URL` | GitHub Enterprise Server's API address. |
 | `OUTBOARD_DEFAULT_BRANCH` | The branch the live site is built from (default: the repository's). |
 | `OUTBOARD_DEPLOY_BRANCH` | The branch this deployment was built from. Default: the host's `WORKERS_CI_BRANCH`, `VERCEL_GIT_COMMIT_REF` or `CF_PAGES_BRANCH`. |
 | `OUTBOARD_DEPLOY_COMMIT` | The commit this deployment serves, answered at `GET /outboard/api/build`. Default: the host's `WORKERS_CI_COMMIT_SHA`, `VERCEL_GIT_COMMIT_SHA` or `CF_PAGES_COMMIT_SHA`. |
-| `OUTBOARD_URL` | The live Outboard every deployment of the site uses: the live site's address, set on every deployment. A deployment at another address (a release's preview) forwards `/outboard` there. Unset, every deployment is its own Outboard. |
+| `OUTBOARD_URL` | The live Outboard every deployment of the site uses: the live site's address, set on every deployment. A deployment at another address (a release's preview) forwards `/outboard` there. Unset on Vercel, it is the project's production address (`VERCEL_PROJECT_PRODUCTION_URL`); unset anywhere else, every deployment is its own Outboard. |
 | `OUTBOARD_PREVIEW_URL` | For a host that names a branch's build by address and does not report it to GitHub as a deployment (Cloudflare's Workers Builds): `https://{branch}-<worker>.<subdomain>.workers.dev`. It must be https with `{branch}` in the host; `{branch}` stands for the branch as a DNS label (`previewAlias(branch)` from `@nocodesupplyco/outboard/server`). |
 | `OUTBOARD_RELEASE_URL` | Cloudflare Workers only, with `OUTBOARD_PREVIEW_URL`: where people open a release on the site's own domain, `https://{branch}.example.com`. Needs a proxied wildcard DNS record and the router Worker (`@nocodesupplyco/outboard/cloudflare/router`) on the route `*.example.com/*`, never the site's own Worker. |
 | `OUTBOARD_ROOT` | Outboard's folder, relative to the working directory (default `<repo>/outboard`). |

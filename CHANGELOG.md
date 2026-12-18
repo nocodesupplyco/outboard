@@ -4,6 +4,33 @@ What changed in `@nocodesupplyco/outboard`, newest first. While Outboard
 is 0.x, a minor version (0.1 to 0.2) may change a file format, an option
 or a route; this file says so when one does.
 
+## 0.1.9 (unreleased)
+
+- A new site in one click: `templates/cloudflare-astro` and
+  `templates/vercel-next` are sites that stand on their own, behind a
+  Deploy to Cloudflare and a Deploy with Vercel button in the README. The
+  button copies one into a new repository, builds it and puts it online,
+  and asks for no keys. `scripts/make-templates.mjs` makes them from the
+  starters and the Worker files `deploy cloudflare` writes.
+- A deployment needs one secret, its GitHub token. Unset,
+  `OUTBOARD_GITHUB_REPO` is the repository the host built from (Vercel
+  says; on Cloudflare's Workers Builds an Astro build reads its own
+  `origin`), used only where a token or app is set. Unset,
+  `OUTBOARD_SECRET` is a key made from the token (HMAC-SHA256): a new
+  token then signs everyone out, and setting `OUTBOARD_SECRET` avoids
+  that. Unset on Vercel, `OUTBOARD_URL` is the project's production
+  address, so a branch's preview there now uses the live Outboard without
+  being told; set `OUTBOARD_URL` to choose another.
+- A deployment with a repository and no token says so: `/outboard` shows
+  "One step left", with the link that makes the token and where the host
+  takes it, where it used to fail.
+- The first person claims a site nobody can sign in to yet. While
+  `users.json` is empty on a deployment with a token, the sign-in page
+  asks for a name, an email and the token again, makes them the admin
+  (`POST /outboard/api/auth/claim`), names the site's address in
+  `outboard.json` when it has none, and offers a passkey. It closes once
+  anyone is in `users.json`.
+
 ## 0.1.8 (2026-12-16)
 
 - Review release lists a release's changes by what they are, not by
