@@ -161,15 +161,17 @@ async function main(): Promise<void> {
       commit: flags["no-commit"] !== "true",
     });
     const dir = flags.dir ?? ".";
-    console.log(`Outboard is set up for “${result.site}”.`);
+    console.log(result.keptConfig ? `“${result.site}” already had Outboard's settings: they are kept, and you are its first admin.` : `Outboard is set up for “${result.site}”.`);
     for (const f of result.files) console.log(`  ${f}`);
     console.log(result.committed ? "  (committed)" : "  Not committed: commit these files so a release carries them.");
     console.log("");
     console.log("Next:");
-    // The site's own address when --url names this machine; serve's port is the url's.
-    const servedAt = localOrigin(flags.url) ?? "http://localhost:4400";
+    // The site's own address when it is on this machine; serve's port is the url's.
+    const servedAt = localOrigin(result.url) ?? "http://localhost:4400";
     const port = new URL(servedAt).port;
-    console.log(`  npx @nocodesupplyco/outboard serve --dir ${dir}${flags.root ? ` --root ${flags.root}` : ""}${port && port !== "4400" ? ` --port ${port}` : ""}`);
+    // A site on a framework has its own dev server, on the address init read from its package.json.
+    if (!flags.url && !result.keptConfig && port !== "4400") console.log("  start your site's dev server (Outboard is added to the site with `npm create outboard`, or by hand: see the README)");
+    else console.log(`  npx @nocodesupplyco/outboard serve --dir ${dir}${flags.root ? ` --root ${flags.root}` : ""}${port && port !== "4400" ? ` --port ${port}` : ""}`);
     console.log(`  then open ${servedAt}/outboard and sign in as ${(flags.email ?? "").toLowerCase()}`);
     console.log("  (locally the sign-in link is shown on the page; then save a passkey under Settings › Profile)");
     return;

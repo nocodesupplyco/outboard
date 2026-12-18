@@ -2046,7 +2046,13 @@ deployment serves them from its assets.
 `claude`; the three built-in roles; the default tags) and `users.json`
 (the email as `admin`, the name from `--name` or git's `user.name`),
 adds `.outboard/` to `.gitignore`, and commits those files as git's user.
-Refuses when either file exists, outside a git repository, and without an
+Without `--url`, `site.url` is the dev address of the framework the
+nearest `package.json` names (Astro `http://localhost:4321`, Next.js
+`http://localhost:3000`), else `serve`'s `http://localhost:4400`. Where
+`outboard.json` is already there (a template ships it) and `users.json`
+is missing or names nobody, init keeps the settings and writes
+`users.json` only; with anyone in `users.json` it refuses.
+Refuses outside a git repository, and without an
 email. `outboard serve` with neither `--dir` nor `--proxy` serves the
 working directory.
 
