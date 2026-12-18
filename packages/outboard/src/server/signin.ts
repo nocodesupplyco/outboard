@@ -147,7 +147,7 @@ button[disabled] { opacity: 0.45; cursor: default; }
 .or::before, .or::after { content: ""; flex: 1; height: 1px; background: var(--rule-c); }
 .steps { margin: calc(var(--u) * 4) 0; padding-left: calc(var(--u) * 6); display: grid; gap: calc(var(--u) * 3); }
 .steps a { color: inherit; text-underline-offset: 2px; }
-#claim input + label { display: block; margin-top: calc(var(--u) * 4); }
+#claim input + label { display: block; margin-top: calc(var(--u) * 5); }
 .steps code { font-family: "Outboard Geist Mono", ui-monospace, monospace; font-size: var(--ts); }
 .help { margin-top: calc(var(--u) * 3); font-size: var(--ts); font-weight: var(--wts); line-height: var(--lhs); }
 #passkey-error { margin-top: calc(var(--u) * 1.5); }
