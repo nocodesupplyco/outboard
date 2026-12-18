@@ -14,6 +14,11 @@ or a route; this file says so when one does.
   `users.json` yet it adds you as the first admin and keeps the settings.
 - `init` without `--url` sets `site.url` to the dev address of the
   framework the site is on (Astro 4321, Next.js 3000), not `serve`'s 4400.
+- `doctor` says when a site on Netlify or Vercel builds on every commit,
+  a comment's included, and gives the `ignore` or `ignoreCommand` line
+  that skips a build of Outboard's own files.
+- A thread file is a supported read for other tools: the contracts say
+  how a breaking change to `outboard-thread/v0.1` will be signalled.
 
 ## 0.1.8 (2026-12-16)
 

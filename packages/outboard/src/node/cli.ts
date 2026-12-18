@@ -10,11 +10,11 @@
 //   outboard <command> --help | outboard --version
 
 import { existsSync } from "node:fs";
-import { join, resolve } from "node:path";
+import { join, relative, resolve } from "node:path";
 import { createOutboard, connectCommand } from "../server/index.js";
 import { VERSION } from "../server/version.js";
 import { gitToplevel } from "../server/store.js";
-import { checkHosting, connectBuilds, deployCloudflare, buildSettingsText, runIn } from "./deploy.js";
+import { checkBuildSkips, checkHosting, connectBuilds, deployCloudflare, buildSettingsText, runIn } from "./deploy.js";
 import { doctor, eject, PIECES } from "./eject.js";
 import { serve } from "./index.js";
 import { initOutboard } from "./init.js";
@@ -190,6 +190,9 @@ async function main(): Promise<void> {
     // Hosting first, when this folder has a Worker's settings or a site was named.
     let bad = false;
     const findings = flags.url || existsSync(join(process.cwd(), "wrangler.jsonc")) ? await checkHosting({ cwd: process.cwd(), ...(flags.url ? { url: flags.url } : {}) }) : [];
+    // Then whether the host rebuilds the site for a comment, where its settings are a file here.
+    const top = (await gitToplevel(process.cwd())) ?? process.cwd();
+    findings.push(...checkBuildSkips({ cwd: process.cwd(), repoRoot: top, outboardDir: relative(top, outboardDir).split("\\").join("/") || "outboard", corpus: existsSync(join(outboardDir, "content")) }));
     for (const f of findings) {
       console.log(`${f.ok ? "ok " : "FIX"}  ${f.what}`);
       if (f.fix) console.log(`     ${f.fix}`);

@@ -6,7 +6,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { astroForWorker, checkHosting, connectBuilds, deployCloudflare, githubRepo, readJsonc, runIn, tokenLink, withVar, workerName, workersDevUrl, wranglerConfig, type Ran, type Run } from "../src/node/deploy.js";
+import { astroForWorker, checkBuildSkips, checkHosting, skipBuildCommand, connectBuilds, deployCloudflare, githubRepo, readJsonc, runIn, tokenLink, withVar, workerName, workersDevUrl, wranglerConfig, type Ran, type Run } from "../src/node/deploy.js";
 
 const ASTRO = `import { defineConfig } from "astro/config";
 import outboard from "@nocodesupplyco/outboard/astro";
@@ -338,5 +338,58 @@ describe("checkHosting", () => {
     const findings = await checkHosting({ cwd: dir, url: "https://okafor.example/", fetch: live() });
     expect(findings.map((f) => f.ok)).toEqual([true, true, true]);
     expect(await checkHosting({ cwd: dir })).toMatchObject([{ ok: false, what: "no hosting found to check" }]);
+  });
+});
+
+describe("checkBuildSkips", () => {
+  it("says nothing where the host keeps no settings file here", () => {
+    expect(checkBuildSkips({ cwd: mkdtempSync(join(tmpdir(), "outboard-skips-")) })).toEqual([]);
+  });
+
+  it("asks Netlify and Vercel for a command that skips a build of Outboard's own files", () => {
+    const dir = mkdtempSync(join(tmpdir(), "outboard-skips-"));
+    writeFileSync(join(dir, "netlify.toml"), '[build]\n  command = "npm run build"\n');
+    writeFileSync(join(dir, "vercel.json"), "{}");
+    const bad = checkBuildSkips({ cwd: dir });
+    expect(bad.map((f) => f.ok)).toEqual([false, false]);
+    expect(bad[0]!.fix).toContain(`ignore = "! git diff --name-only $CACHED_COMMIT_REF $COMMIT_REF | grep -qv '^outboard/'"`);
+    expect(bad[1]!.fix).toContain(`"ignoreCommand": "! git diff --name-only HEAD^ HEAD | grep -qv '^outboard/'"`);
+    writeFileSync(join(dir, "netlify.toml"), '[build]\n  ignore = "exit 1"\n');
+    writeFileSync(join(dir, "vercel.json"), '{ "ignoreCommand": "exit 1" }');
+    expect(checkBuildSkips({ cwd: dir }).map((f) => f.ok)).toEqual([true, true]);
+  });
+
+  it("the command skips a comment's commit, and builds for a page or the site's content", () => {
+    const dir = mkdtempSync(join(tmpdir(), "outboard-skips-"));
+    const git = (...args: string[]) => execFileSync("git", args, { cwd: dir, stdio: "pipe" });
+    git("init", "-q", "-b", "main");
+    git("config", "user.name", "Mira");
+    git("config", "user.email", "mira@example.org");
+    const commit = (file: string) => {
+      mkdirSync(join(dir, file, ".."), { recursive: true });
+      writeFileSync(join(dir, file), String(Math.random()));
+      git("add", "-A");
+      git("commit", "-q", "-m", file);
+    };
+    // Exit 0 skips the build.
+    const skips = (corpus: boolean) => {
+      try {
+        execFileSync("sh", ["-c", skipBuildCommand("outboard", "HEAD^", "HEAD", corpus)], { cwd: dir, stdio: "pipe" });
+        return true;
+      } catch {
+        return false;
+      }
+    };
+    commit("index.html");
+    commit("outboard/threads/main/1.json");
+    expect(skips(false)).toBe(true);
+    expect(skips(true)).toBe(true);
+    commit("outboard/content/pages/home.json");
+    expect(skips(true)).toBe(false);
+    commit("index.html");
+    expect(skips(false)).toBe(false);
+    commit("outboard/users.json");
+    commit("outboardish.html");
+    expect(skips(false)).toBe(false);
   });
 });
