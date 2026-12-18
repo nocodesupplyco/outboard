@@ -389,6 +389,16 @@ draft's `draftSince` — or while it is null, nothing in draft — is live
 already: either way it leaves the lists for the history under
 Resolved. That is derived too.
 
+**Reading threads from another tool.** A thread file is a supported
+read for an integration (an inbox, a tracker, a Slack feed): read
+`threads/` from the repository, or follow the host's push events for
+commits that touch it. Outboard sends no webhooks. Read the file's
+`$schema` first. Within `outboard-thread/v0.1` fields are only added,
+so ignore ones you don't know; a change that removes or renames a field,
+or changes what one means, gets a new `$schema` value and a line in the
+changelog saying so. Writes go through the HTTP API or MCP, never the
+files: the server keeps numbering, commits and mentions in step.
+
 ### `releases/<slug>.json` — a release
 
 ```json
@@ -2046,7 +2056,13 @@ deployment serves them from its assets.
 `claude`; the three built-in roles; the default tags) and `users.json`
 (the email as `admin`, the name from `--name` or git's `user.name`),
 adds `.outboard/` to `.gitignore`, and commits those files as git's user.
-Refuses when either file exists, outside a git repository, and without an
+Without `--url`, `site.url` is the dev address of the framework the
+nearest `package.json` names (Astro `http://localhost:4321`, Next.js
+`http://localhost:3000`), else `serve`'s `http://localhost:4400`. Where
+`outboard.json` is already there (a template ships it) and `users.json`
+is missing or names nobody, init keeps the settings and writes
+`users.json` only; with anyone in `users.json` it refuses.
+Refuses outside a git repository, and without an
 email. `outboard serve` with neither `--dir` nor `--proxy` serves the
 working directory.
 

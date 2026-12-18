@@ -4,6 +4,22 @@ What changed in `@nocodesupplyco/outboard`, newest first. While Outboard
 is 0.x, a minor version (0.1 to 0.2) may change a file format, an option
 or a route; this file says so when one does.
 
+## Unreleased
+
+- In `astro dev`, an element's `data-outboard-src` names its own line and
+  column in the `.astro` file again. Astro compiled the component before
+  Outboard marked it, so a comment's place, and what an agent was told,
+  counted through the compiled code.
+- `init` works on a template that ships `outboard.json`: when nobody is in
+  `users.json` yet it adds you as the first admin and keeps the settings.
+- `init` without `--url` sets `site.url` to the dev address of the
+  framework the site is on (Astro 4321, Next.js 3000), not `serve`'s 4400.
+- `doctor` says when a site on Netlify or Vercel builds on every commit,
+  a comment's included, and gives the `ignore` or `ignoreCommand` line
+  that skips a build of Outboard's own files.
+- A thread file is a supported read for other tools: the contracts say
+  how a breaking change to `outboard-thread/v0.1` will be signalled.
+
 ## 0.1.8 (2026-12-16)
 
 - Review release lists a release's changes by what they are, not by

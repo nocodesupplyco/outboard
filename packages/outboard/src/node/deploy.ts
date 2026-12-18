@@ -583,6 +583,41 @@ export async function connectBuilds(options: BuildsOptions): Promise<BuildsResul
 
 // ------------------------------------------------------------ the check
 
+/** The command a host runs to decide whether to build: it exits 0 (skip the build) when every
+ *  file a commit changed is one of Outboard's own, so a comment doesn't rebuild the site.
+ *  The site's content inside Outboard's folder still builds. `from` and `to` are the two commits. */
+export function skipBuildCommand(outboardDir: string, from: string, to: string, corpus: boolean): string {
+  const dir = outboardDir.replace(/^\/+|\/+$/g, "");
+  const keep = corpus ? ` | sed 's#^${dir}/content/#content: #'` : "";
+  return `! git diff --name-only ${from} ${to}${keep} | grep -qv '^${dir}/'`;
+}
+
+/**
+ * Does the host skip a build when only Outboard's own files changed? On the GitHub store a
+ * comment outside a release is a commit to the live branch, and a host that builds on every
+ * commit rebuilds the site for it. Read from the host's own settings file, where it has one:
+ * Netlify's `ignore` and Vercel's `ignoreCommand`. Cloudflare keeps its watch paths in the
+ * account (`deploy cloudflare --builds` sets them), so there is nothing here to read for it.
+ */
+export function checkBuildSkips(options: { cwd: string; repoRoot?: string; outboardDir?: string; corpus?: boolean }): Finding[] {
+  const dirs = [...new Set([options.cwd, options.repoRoot ?? options.cwd])];
+  const dir = options.outboardDir ?? "outboard";
+  const findings: Finding[] = [];
+  const first = (name: string) => dirs.map((d) => read(join(d, name))).find((t) => t !== null) ?? null;
+  const why = "Without it, every comment outside a release rebuilds the live site.";
+  const netlify = first("netlify.toml");
+  if (netlify !== null) {
+    const ok = /^\s*ignore\s*=/m.test(netlify);
+    findings.push(ok ? { ok, what: "Netlify skips a build by its ignore command" } : { ok, what: "Netlify builds on every commit, a comment's included", fix: `${why} In netlify.toml under [build], add: ignore = "${skipBuildCommand(dir, "$CACHED_COMMIT_REF", "$COMMIT_REF", !!options.corpus)}"` });
+  }
+  const vercel = first("vercel.json");
+  if (vercel !== null) {
+    const ok = typeof readJsonc(vercel)?.ignoreCommand === "string";
+    findings.push(ok ? { ok, what: "Vercel skips a build by its ignoreCommand" } : { ok, what: "Vercel builds on every commit, a comment's included", fix: `${why} In vercel.json, add: "ignoreCommand": ${JSON.stringify(skipBuildCommand(dir, "HEAD^", "HEAD", !!options.corpus))}` });
+  }
+  return findings;
+}
+
 export interface Finding {
   ok: boolean;
   what: string;
