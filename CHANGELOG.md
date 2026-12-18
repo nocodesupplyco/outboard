@@ -4,8 +4,14 @@ What changed in `@nocodesupplyco/outboard`, newest first. While Outboard
 is 0.x, a minor version (0.1 to 0.2) may change a file format, an option
 or a route; this file says so when one does.
 
-## Unreleased
+## 0.1.9 (2026-12-17)
 
+- Edit mode saves words on a deployed Astro or Next.js site. A built page
+  carries no source position, so a save looked only for the page's HTML
+  file and answered that it couldn't find the words. It now looks in the
+  page's route file, then through the site's templates, and changes the
+  words where one element shows them; the element's tag settles several.
+  `PATCH /outboard/api/text` takes an optional `tag`.
 - In `astro dev`, an element's `data-outboard-src` names its own line and
   column in the `.astro` file again. Astro compiled the component before
   Outboard marked it, so a comment's place, and what an agent was told,

@@ -69,6 +69,44 @@ describe("words hard-coded in a component", () => {
   });
 });
 
+describe("a built page, which carries no source position", () => {
+  const RAIL = `---\nimport Card from "@/components/Card.astro";\nconst intro = "Hello";\n---\n<main>\n  <h1>\n    Every<br />project,<br />post &amp; talk,<br />to scale.\n  </h1>\n  <p>{intro}</p>\n  <Card />\n</main>\n`;
+  const built = () => {
+    const s = site();
+    s.store.put("main", "src/pages/redesign/rail.astro", RAIL);
+    s.store.put("main", "src/pages/index.astro", `<h1>Home</h1>\n<a>Read more</a>\n`);
+    s.store.put("main", "src/components/Card.astro", `<article><h2>Selected work</h2><a>Read more</a></article>\n`);
+    s.store.put("main", "src/components/Foot.astro", `<footer><p>Read more</p><span>Selected work</span></footer>\n`);
+    s.store.put("main", "reference/export/rail.html", `<h1>Every project, post &amp; talk, to scale.</h1><h2>Selected work</h2>`);
+    return s;
+  };
+
+  it("finds the words in the page's route file, line breaks and all", async () => {
+    const { outboard, store } = built();
+    const ana = await signIn(outboard, "ana@example.com");
+    const saved = await ana.json("PATCH", "/outboard/api/text", { page: "/redesign/rail", before: "Every project, post & talk, to scale.", after: "Every\nproject,\npost & talk,\nto scale….", tag: "h1" });
+    expect(saved.body).toEqual({ ok: true, file: "src/pages/redesign/rail.astro", line: 6 });
+    expect(await read(store, "main", "src/pages/redesign/rail.astro")).toContain("    Every<br />project,<br />post &amp; talk,<br />to scale….\n  </h1>");
+    expect(await read(store, "main", "reference/export/rail.html")).toContain("to scale.</h1>");
+    const home = await ana.json("PATCH", "/outboard/api/text", { page: "/", before: "Home", after: "Welcome", tag: "h1" });
+    expect(home.body).toMatchObject({ ok: true, file: "src/pages/index.astro" });
+  });
+
+  it("finds words in a component, when one element in the site's templates shows them", async () => {
+    const { outboard, store } = built();
+    const ana = await signIn(outboard, "ana@example.com");
+    // Two elements show these words; the tag the page showed them in settles it.
+    const saved = await ana.json("PATCH", "/outboard/api/text", { page: "/redesign/rail", before: "Selected work", after: "Recent work", tag: "h2" });
+    expect(saved.body).toEqual({ ok: true, file: "src/components/Card.astro", line: 1 });
+    expect(await read(store, "main", "src/components/Foot.astro")).toContain("<span>Selected work</span>");
+    // Still two with that tag: nothing is guessed.
+    const twice = await ana.json("PATCH", "/outboard/api/text", { page: "/redesign/rail", before: "Read more", after: "More", tag: "a" });
+    expect(twice.status).toBe(409);
+    // Words an expression writes are in no file.
+    expect((await ana.json("PATCH", "/outboard/api/text", { page: "/redesign/rail", before: "Hello", after: "Hi", tag: "p" })).status).toBe(404);
+  });
+});
+
 describe("a static site's release view", () => {
   it("reads a page's changed words as content, and the page as code only when its markup changed", async () => {
     const { outboard, store } = site();
