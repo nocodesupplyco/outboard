@@ -6,7 +6,7 @@
 import { deleteSkill, editInstructions, editSkill, readSkills, SKILL_DIRS, skillTitle, type SkillEdit, type SkillSet } from "./skills.js";
 import { isAbsolute, relative, resolve } from "node:path";
 import { BodyTooLarge, requestBytes, requestText } from "./body.js";
-import { AGENT_TOKEN_TTL_MS, base64url, cookie, HANDOFF_TTL_MS, type AgentPayload, INVITE_TTL_MS, ON_COOKIE, parseCookies, PERSON_TOKEN_TTL_MS, resolveSecret, safeNext, SESSION_COOKIE, SESSION_TTL_MS, LINK_TTL_MS, Signer } from "./auth.js";
+import { AGENT_TOKEN_TTL_MS, base64url, cookie, HANDOFF_TTL_MS, type AgentPayload, INVITE_TTL_MS, ON_COOKIE, parseCookies, PERSON_TOKEN_TTL_MS, resolveSecret, safeNext, timingSafeEqual, SESSION_COOKIE, SESSION_TTL_MS, LINK_TTL_MS, Signer } from "./auth.js";
 import { assertionId, CHALLENGE_COOKIE, CHALLENGE_TTL_MS, creationOptions, newChallenge, requestOptions, userHandle, verifyAssertion, verifyRegistration } from "./passkey.js";
 import { assetVersion, outboardFile, IMMUTABLE, readAsset, servedLoader } from "./assets.js";
 import { playwrightCapturer, type Capturer, type InspectRequest } from "./capture.js";
@@ -51,7 +51,7 @@ import { applyPick, pickFirst, quickFirst, QUICK_TIMEOUT_MS, requestOf, type Pic
 import { choices, needs, quickModel } from "@nocodesupplyco/outboard-models";
 import { writerMissing } from "@nocodesupplyco/outboard-models/writer";
 import { elsewhere, originOf, pagesOf } from "./preview.js";
-import { deployBranch, deployCommit, githubStoreFromEnv } from "./hosted.js";
+import { deployBranch, deployCommit, derivedSecret, githubStoreFromEnv, hostRepo, liveUrl, setupCode, tokenLink } from "./hosted.js";
 import { GithubRateLimitError, type ObjectKeep } from "./github.js";
 import { forward, forwardedFrom, forwardTarget, releaseAddresses, trustedOrigin } from "./forward.js";
 import { joinOrStart, waitAtMost } from "./store.js";
@@ -152,6 +152,14 @@ export interface OutboardOptions {
   /** Its version when a site build emitted it as a static file beside the overlay (`<base>/mods.js`). */
   siteModsVersion?: string;
   pagesDir?: string;
+  /** `owner/repo`, when the build found it and nothing names it
+   *  (`OUTBOARD_GITHUB_REPO`, the host): used only where a GitHub token or
+   *  app is set. The Astro integration fills it on a Workers build. */
+  githubRepo?: string;
+  /** What the first person proves they set the deployment up with, while
+   *  users.json is empty. Default: the GitHub token of a deployment that
+   *  keeps everything in GitHub; null where nobody may claim the site. */
+  setupCode?: string | null;
   /** The branch general feedback lives on. */
   defaultBranch?: string;
   /** The branch this deployment was built from (a hosted store's
@@ -639,7 +647,7 @@ export function createOutboard(options: OutboardOptions = {}): Outboard {
     };
   };
   const site = new SiteIndex({ basePath, fetch: passFetch });
-  const outboardUrl = options.outboardUrl ?? (process.env.OUTBOARD_URL?.trim() || undefined);
+  const outboardUrl = options.outboardUrl ?? liveUrl();
   const local = (req: Request, ctx: HandleContext | undefined) => isLocalRequest(req, ctx, options.dev === true);
   /** Where a sign-in link this request asks for points: the address it
    *  asked at on a developer's machine; else the site's own address, never the
@@ -654,9 +662,18 @@ export function createOutboard(options: OutboardOptions = {}): Outboard {
     return ownKept.value;
   };
 
+  /** A deployment that knows its repository and has no token for it yet. */
+  class NeedsToken extends Error {
+    constructor(readonly repo: string) {
+      super(`Outboard needs a GitHub token for ${repo}: set OUTBOARD_GITHUB_TOKEN on this deployment.`);
+    }
+  }
+
   interface Ready {
     service: OutboardService;
     signer: Signer;
+    /** What the first person proves they set this deployment up with, or null where nobody can claim it. */
+    setupCode: string | null;
     mailer: Mailer | null;
     tagger: Tagger | null;
     follower: Follower | null;
@@ -684,9 +701,17 @@ export function createOutboard(options: OutboardOptions = {}): Outboard {
     (async () => {
       // A deployment without a checkout keeps everything in GitHub.
       let corpusPath: string | null = null;
-      const envStore = options.store ? null : githubStoreFromEnv(process.env, { ...(options.defaultBranch ? { defaultBranch: options.defaultBranch } : {}), ...(options.deployBranch ? { branch: options.deployBranch } : {}), previewBuild: `${basePath}/api/build`, previewIgnore: [options.root ?? process.env.OUTBOARD_ROOT ?? "outboard"], previewContent: () => corpusPath, ...(options.objects ? { objects: options.objects } : {}) });
-      const needRepo = (!options.store && !envStore) || (!options.secret && !process.env.OUTBOARD_SECRET);
-      const repoRoot = options.repoRoot ? resolve(options.repoRoot) : needRepo ? await gitToplevel(process.cwd()) : null;
+      const envStore = options.store ? null : githubStoreFromEnv(process.env, { ...(options.githubRepo ? { repo: options.githubRepo } : {}), ...(options.defaultBranch ? { defaultBranch: options.defaultBranch } : {}), ...(options.deployBranch ? { branch: options.deployBranch } : {}), previewBuild: `${basePath}/api/build`, previewIgnore: [options.root ?? process.env.OUTBOARD_ROOT ?? "outboard"], previewContent: () => corpusPath, ...(options.objects ? { objects: options.objects } : {}) });
+      // A deployment made from a deploy button has one secret, its way in to GitHub: it signs with a key made from that.
+      const derived = !options.secret && !process.env.OUTBOARD_SECRET && envStore ? await derivedSecret() : null;
+      const needRepo = (!options.store && !envStore) || (!options.secret && !process.env.OUTBOARD_SECRET && !derived);
+      const repoRoot = options.repoRoot ? resolve(options.repoRoot) : needRepo ? await gitToplevel(process.cwd()).catch(() => null) : null;
+      // A host built this from a repository, and Outboard has no way in to it yet (a site
+      // made from a deploy button, before its token): the page says what is left to do.
+      if (!options.store && !envStore && !repoRoot) {
+        const built = hostRepo(process.env, options.githubRepo);
+        if (built) throw new NeedsToken(built);
+      }
       if (!options.store && !envStore && !repoRoot) throw new Error("Outboard stores everything in git: run it inside a git repository, pass `repoRoot`, or set OUTBOARD_GITHUB_REPO for a deployment.");
       const envRoot = process.env.OUTBOARD_ROOT;
       let rootRel: string;
@@ -696,7 +721,7 @@ export function createOutboard(options: OutboardOptions = {}): Outboard {
         if (rootRel === "" || rootRel.startsWith("..") || isAbsolute(rootRel)) throw new Error(`The Outboard root ${abs} must be inside the repository ${repoRoot}.`);
       } else rootRel = (options.root ?? envRoot ?? "outboard").replace(/^\/+|\/+$/g, "");
       const store = options.store ?? envStore ?? gitStore({ repoRoot: repoRoot!, ...(options.defaultBranch ? { defaultBranch: options.defaultBranch } : {}) });
-      const secret = await resolveSecret({ ...(options.secret ? { secret: options.secret } : {}), repoRoot });
+      const secret = await resolveSecret({ ...(options.secret ? { secret: options.secret } : derived ? { secret: derived } : {}), repoRoot });
       const service = new OutboardService({ store, root: rootRel, ...(options.siteUrl ? { site: { url: options.siteUrl } } : {}) });
       // A task's trigger hears of a thread through every write.
       service.onWritten = (thread) => {
@@ -705,6 +730,7 @@ export function createOutboard(options: OutboardOptions = {}): Outboard {
       return {
         service,
         signer: new Signer(secret),
+        setupCode: options.setupCode !== undefined ? options.setupCode || null : envStore ? setupCode() : null,
         mailer: options.mailer === undefined ? mailerFromEnv() : options.mailer,
         tagger: options.tagger === undefined ? defaultBackgroundTagger() : options.tagger,
         follower: options.follower === undefined ? defaultFollower() : options.follower,
@@ -1352,7 +1378,19 @@ export function createOutboard(options: OutboardOptions = {}): Outboard {
       return new Response(null, { status: 200 });
     }
 
-    const r = await ready();
+    let r: Ready;
+    try {
+      r = await ready();
+    } catch (error) {
+      if (!(error instanceof NeedsToken)) throw error;
+      const message = `Outboard isn’t finished setting up: it needs a GitHub token for ${error.repo}.`;
+      if ((sub === "" || sub === "/") && (method === "GET" || method === "HEAD")) {
+        const host = process.env.VERCEL ? "vercel" : options.githubRepo ? "cloudflare" : null;
+        const html = signInPage({ base: basePath, siteName: "Outboard", next: "/", needsToken: { repo: error.repo, link: tokenLink(error.repo), host } });
+        return new Response(html, { status: 503, headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store", "X-Frame-Options": "DENY", ...SECURITY_HEADERS } });
+      }
+      return fail(503, message);
+    }
     // A session reads the releases too: started beside the settings every
     // request waits on, so a cold start pays for the longer of the two, not
     // their sum. Only for a browser that says it is signed in.
@@ -1515,6 +1553,8 @@ export function createOutboard(options: OutboardOptions = {}): Outboard {
         signedInAs: user?.name ?? null,
         error: error === "expired" || error === "unknown" || error === "sso" || error === "stranger" ? error : null,
         email: offersEmail(),
+        // Nobody can sign in yet, and whoever set the deployment up can prove it.
+        claim: !user && !forwarded && settings.users.length === 0 && !!r.setupCode,
         // Only at the site's own address, where the proxy stands.
         sso: !!options.sso && !!options.identity && !forwarded && (!siteUrl || originOf(siteUrl) === url.origin) ? options.sso : false,
       });
@@ -1692,6 +1732,36 @@ export function createOutboard(options: OutboardOptions = {}): Outboard {
       // this server may be the live one behind a proxy on its own machine, and the link
       // stays in the terminal.
       return json(localSite(siteUrl) && localSite(outboardUrl) ? { ok: true, devLink: link } : { ok: true });
+    }
+
+    // A deployment nobody can sign in to yet (a site made from a deploy
+    // button): the first person proves they set it up, with the GitHub token
+    // they gave it, and becomes its admin. Open only while users.json is
+    // empty; the token is the proof, so a guess is as hard as the token.
+    if (sub === "/api/auth/claim" && method === "POST") {
+      if (!r.setupCode || settings.users.length > 0) return fail(409, "This site is already set up. Ask its admin for a sign-in link.");
+      const now = Date.now();
+      const tries = (sendLog.get("\0claim") ?? []).filter((t) => now - t < LINK_TTL_MS);
+      if (tries.length >= 10) return fail(429, "Too many tries. Wait a few minutes, then try again.");
+      tries.push(now);
+      sendLog.set("\0claim", tries);
+      const body = await readBody(req);
+      const email = typeof body.email === "string" ? body.email.trim().toLowerCase() : "";
+      const name = typeof body.name === "string" ? body.name.replace(/\s+/g, " ").trim() : "";
+      const code = typeof body.code === "string" ? body.code.trim() : "";
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 320) return fail(400, "Enter an email address like name@example.com.");
+      if (!name || name.length > 60) return fail(400, "Enter your name, up to 60 characters.");
+      // Compared as digests, so the time it takes says nothing of the token.
+      const digest = async (text: string) => new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text)));
+      if (!code || !timingSafeEqual(await digest(code), await digest(r.setupCode))) return fail(403, "That isn’t the GitHub token this site was set up with. Paste the one you gave your host as OUTBOARD_GITHUB_TOKEN.");
+      const taken = new Set(settings.config.agents.flatMap((a) => [a.id, ...(a.formerly ?? [])]));
+      let handle = email.split("@")[0]!.replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 28) || "admin";
+      if (taken.has(handle)) handle = `${handle}-1`;
+      // The address they claimed it at becomes the site's, unless outboard.json already names a real one.
+      await r.service.claim({ email, name, handle }, localSite(siteUrl) ? url.origin : null);
+      // The same page a copied link opens: Continue, then the offer to save a passkey, their way back in.
+      const token = await r.signer.sign({ typ: "invite", email, iat: now, exp: now + LINK_TTL_MS });
+      return json({ ok: true, then: `${basePath}/auth/callback?token=${encodeURIComponent(token)}` }, 200, { "Cache-Control": "no-store" });
     }
 
     if (sub === "/api/auth/signout" && method === "POST") {

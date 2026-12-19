@@ -1,0 +1,27 @@
+{
+  "name": "outboard-site",
+  "version": "0.0.0",
+  "private": true,
+  "description": "A one-page Astro site with Outboard on it, on Cloudflare Workers",
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "dev": "astro dev",
+    "build": "astro build",
+    "deploy": "wrangler deploy"
+  },
+  "dependencies": {
+    "@astrojs/cloudflare": "^14.0.0",
+    "@nocodesupplyco/outboard": "^0.1.10",
+    "astro": "^7.2.6"
+  },
+  "devDependencies": {
+    "wrangler": "^4.0.0"
+  },
+  "cloudflare": {
+    "label": "Outboard site",
+    "products": [
+      "Workers"
+    ]
+  }
+}

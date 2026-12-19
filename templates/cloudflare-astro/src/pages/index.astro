@@ -1,0 +1,94 @@
+---
+// The welcome page: it says Outboard is running, and is the first thing to edit.
+import "../styles.css";
+---
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Welcome to Outboard</title>
+    <meta name="description" content="Outboard is running on this site. Sign in, then edit, comment and publish right on the page." />
+    <meta name="color-scheme" content="light dark" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+  </head>
+  <body>
+    <header class="top">
+      <a class="mark" href="/" aria-label="Outboard, home">
+        <svg class="logotype" viewBox="0 0 857.17 82" height="14" fill="currentColor" role="img" aria-label="Outboard"><path fill-rule="evenodd" d="M101 41L100.98 46.81L100.94 49.63L100.86 51.87L100.75 53.81L100.61 55.54L100.44 57.11L100.24 58.57L100.01 59.94L99.75 61.22L99.45 62.44L99.12 63.59L98.77 64.68L98.38 65.73L97.95 66.72L97.5 67.68L97.02 68.59L96.5 69.47L95.95 70.3L95.36 71.11L94.74 71.88L94.09 72.61L93.4 73.32L92.68 73.99L91.93 74.63L91.13 75.25L90.3 75.83L89.44 76.39L88.53 76.92L87.58 77.42L86.59 77.9L85.56 78.34L84.48 78.76L83.36 79.16L82.18 79.53L80.95 79.87L79.67 80.19L78.32 80.48L76.9 80.74L75.41 80.98L73.83 81.2L72.15 81.38L70.35 81.55L68.4 81.69L66.28 81.8L63.89 81.89L61.13 81.95L57.65 81.99L50.5 82L43.35 81.99L39.87 81.95L37.11 81.89L34.72 81.8L32.6 81.69L30.65 81.55L28.85 81.38L27.17 81.2L25.59 80.98L24.1 80.74L22.68 80.48L21.33 80.19L20.05 79.87L18.82 79.53L17.64 79.16L16.52 78.76L15.44 78.34L14.41 77.9L13.42 77.42L12.47 76.92L11.56 76.39L10.7 75.83L9.87 75.25L9.07 74.63L8.32 73.99L7.6 73.32L6.91 72.61L6.26 71.88L5.64 71.11L5.05 70.3L4.5 69.47L3.98 68.59L3.5 67.68L3.05 66.72L2.62 65.73L2.23 64.68L1.88 63.59L1.55 62.44L1.25 61.22L0.99 59.94L0.76 58.57L0.56 57.11L0.39 55.54L0.25 53.81L0.14 51.87L0.06 49.63L0.02 46.81L0 41L0.02 35.19L0.06 32.37L0.14 30.13L0.25 28.19L0.39 26.46L0.56 24.89L0.76 23.43L0.99 22.06L1.25 20.78L1.55 19.56L1.88 18.41L2.23 17.32L2.62 16.27L3.05 15.28L3.5 14.32L3.98 13.41L4.5 12.53L5.05 11.7L5.64 10.89L6.26 10.12L6.91 9.39L7.6 8.68L8.32 8.01L9.07 7.37L9.87 6.75L10.7 6.17L11.56 5.61L12.47 5.08L13.42 4.58L14.41 4.1L15.44 3.66L16.52 3.24L17.64 2.84L18.82 2.47L20.05 2.13L21.33 1.81L22.68 1.52L24.1 1.26L25.59 1.02L27.17 0.8L28.85 0.62L30.65 0.45L32.6 0.31L34.72 0.2L37.11 0.11L39.87 0.05L43.35 0.01L50.5 0L57.65 0.01L61.13 0.05L63.89 0.11L66.28 0.2L68.4 0.31L70.35 0.45L72.15 0.62L73.83 0.8L75.41 1.02L76.9 1.26L78.32 1.52L79.67 1.81L80.95 2.13L82.18 2.47L83.36 2.84L84.48 3.24L85.56 3.66L86.59 4.1L87.58 4.58L88.53 5.08L89.44 5.61L90.3 6.17L91.13 6.75L91.93 7.37L92.68 8.01L93.4 8.68L94.09 9.39L94.74 10.12L95.36 10.89L95.95 11.7L96.5 12.53L97.02 13.41L97.5 14.32L97.95 15.28L98.38 16.27L98.77 17.32L99.12 18.41L99.45 19.56L99.75 20.78L100.01 22.06L100.24 23.43L100.44 24.89L100.61 26.46L100.75 28.19L100.86 30.13L100.94 32.37L100.98 35.19ZM34.5 51.1H66.5v12H34.5v-12ZM108.5 0L152.21 0L152.21 51L166.19 51L166.19 0L209.9 0L209.9 54.12Q209.9 82 165.7 82H152.7Q108.5 82 108.5 54.12ZM215.89 0L317.29 0L317.29 25L286.09 25L286.09 82L247.09 82L247.09 25L215.89 25ZM323.29 82L323.29 0L388.29 0Q422.09 0 422.09 20.5L422.09 20.5Q422.09 32.77 409.09 38.54Q424.69 45.03 424.69 58.93L424.69 59.04Q424.69 82 388.29 82ZM357.99 19H389.99V31H357.99V19ZM357.99 51H389.99V63H357.99V51ZM533.18 41L533.16 46.81L533.12 49.63L533.04 51.87L532.93 53.81L532.79 55.54L532.62 57.11L532.42 58.57L532.19 59.94L531.93 61.22L531.63 62.44L531.3 63.59L530.95 64.68L530.56 65.73L530.13 66.72L529.68 67.68L529.2 68.59L528.68 69.47L528.13 70.3L527.54 71.11L526.92 71.88L526.27 72.61L525.58 73.32L524.86 73.99L524.11 74.63L523.31 75.25L522.48 75.83L521.62 76.39L520.71 76.92L519.76 77.42L518.77 77.9L517.74 78.34L516.66 78.76L515.54 79.16L514.36 79.53L513.13 79.87L511.85 80.19L510.5 80.48L509.08 80.74L507.59 80.98L506.01 81.2L504.33 81.38L502.53 81.55L500.58 81.69L498.46 81.8L496.07 81.89L493.31 81.95L489.83 81.99L482.68 82L475.53 81.99L472.05 81.95L469.29 81.89L466.9 81.8L464.78 81.69L462.83 81.55L461.03 81.38L459.35 81.2L457.77 80.98L456.28 80.74L454.86 80.48L453.51 80.19L452.23 79.87L451 79.53L449.82 79.16L448.7 78.76L447.62 78.34L446.59 77.9L445.6 77.42L444.65 76.92L443.74 76.39L442.88 75.83L442.05 75.25L441.25 74.63L440.5 73.99L439.78 73.32L439.09 72.61L438.44 71.88L437.82 71.11L437.23 70.3L436.68 69.47L436.16 68.59L435.68 67.68L435.23 66.72L434.8 65.73L434.41 64.68L434.06 63.59L433.73 62.44L433.43 61.22L433.17 59.94L432.94 58.57L432.74 57.11L432.57 55.54L432.43 53.81L432.32 51.87L432.24 49.63L432.2 46.81L432.18 41L432.2 35.19L432.24 32.37L432.32 30.13L432.43 28.19L432.57 26.46L432.74 24.89L432.94 23.43L433.17 22.06L433.43 20.78L433.73 19.56L434.06 18.41L434.41 17.32L434.8 16.27L435.23 15.28L435.68 14.32L436.16 13.41L436.68 12.53L437.23 11.7L437.82 10.89L438.44 10.12L439.09 9.39L439.78 8.68L440.5 8.01L441.25 7.37L442.05 6.75L442.88 6.17L443.74 5.61L444.65 5.08L445.6 4.58L446.59 4.1L447.62 3.66L448.7 3.24L449.82 2.84L451 2.47L452.23 2.13L453.51 1.81L454.86 1.52L456.28 1.26L457.77 1.02L459.35 0.8L461.03 0.62L462.83 0.45L464.78 0.31L466.9 0.2L469.29 0.11L472.05 0.05L475.53 0.01L482.68 0L489.83 0.01L493.31 0.05L496.07 0.11L498.46 0.2L500.58 0.31L502.53 0.45L504.33 0.62L506.01 0.8L507.59 1.02L509.08 1.26L510.5 1.52L511.85 1.81L513.13 2.13L514.36 2.47L515.54 2.84L516.66 3.24L517.74 3.66L518.77 4.1L519.76 4.58L520.71 5.08L521.62 5.61L522.48 6.17L523.31 6.75L524.11 7.37L524.86 8.01L525.58 8.68L526.27 9.39L526.92 10.12L527.54 10.89L528.13 11.7L528.68 12.53L529.2 13.41L529.68 14.32L530.13 15.28L530.56 16.27L530.95 17.32L531.3 18.41L531.63 19.56L531.93 20.78L532.19 22.06L532.42 23.43L532.62 24.89L532.79 26.46L532.93 28.19L533.04 30.13L533.12 32.37L533.16 35.19ZM466.68 51.1H498.68v12H466.68v-12ZM540.68 82L540.68 24Q540.68 0 578.73 0H604.03Q642.08 0 642.08 24L642.08 82L607.38 82L607.38 51L575.38 51L575.38 82ZM575.38 19H607.38V31H575.38V19ZM650.07 82L650.07 0L715.07 0Q748.87 0 748.87 24.6L748.87 29.68Q748.87 46.1 729.37 51L750.27 82L711.27 82L690.37 51L684.77 51L684.77 82ZM684.77 19H716.77V31H684.77V19ZM755.77 82L755.77 0L805.17 0Q857.17 0 857.17 41Q857.17 82 805.17 82ZM790.47 25H802.47V57H790.47V25Z"/></svg>
+      </a>
+      <nav aria-label="Outboard">
+        <a href="https://github.com/nocodesupplyco/outboard#readme">Guide</a>
+        <a href="https://github.com/nocodesupplyco/outboard">GitHub</a>
+      </nav>
+    </header>
+
+    <main>
+      <section class="hero">
+        <p class="eyebrow">It's running</p>
+        <h1>This page is yours to edit.</h1>
+        <p class="lede">Outboard is bolted onto this site. Sign in, and you can change these words, leave a comment on anything you see, or ask an agent to do it, without leaving the page.</p>
+        <p class="actions">
+          <a class="button" href="/outboard">Sign in</a>
+          <a class="button quiet" href="#try">See what to try</a>
+        </p>
+        <p class="note">The first person is the one <code>init</code> was given. With no email service set up, the sign-in link shows on the page.</p>
+      </section>
+
+      <section id="try" aria-labelledby="try-title">
+        <p class="eyebrow">Five things to try</p>
+        <h2 id="try-title">Start on this page</h2>
+        <ol class="steps">
+          <li>
+            <h3>Find the dock</h3>
+            <p>Once you're signed in, the dock sits at the bottom of every page. It holds comments, content, your inbox and settings. On a phone it's the same dock, under your thumb.</p>
+          </li>
+          <li>
+            <h3>Change these words</h3>
+            <p>Switch the dock from Comment to Edit and click this sentence. Type something better. It saves to your repository as a commit with your name on it.</p>
+          </li>
+          <li>
+            <h3>Leave a comment</h3>
+            <p>Back in Comment, click anything on the page and say what should change. Mention a teammate with @ and it lands in their inbox.</p>
+          </li>
+          <li>
+            <h3>Ask an agent</h3>
+            <p>Mention @Claude in a comment, something like “make the headline shorter”. The change shows on the page and the reply arrives in the thread. This needs a model key, or your own agent connected over MCP.</p>
+          </li>
+          <li>
+            <h3>Publish a release</h3>
+            <p>Start a release to gather changes as a draft. Share its preview, then publish when it reads right. Nothing reaches the live site before that.</p>
+          </li>
+        </ol>
+      </section>
+
+      <section aria-labelledby="next-title">
+        <p class="eyebrow">Then</p>
+        <h2 id="next-title">Make it your site</h2>
+        <dl class="next">
+          <div>
+            <dt>Replace this page</dt>
+            <dd>It's one file, <code>src/pages/index.astro</code>, with <code>src/styles.css</code> beside it. Write your own, or ask the agent to.</dd>
+          </div>
+          <div>
+            <dt>Invite your team</dt>
+            <dd>Settings › People adds someone and gives you a link to send them. Roles decide who edits and who publishes.</dd>
+          </div>
+          <div>
+            <dt>Add a mod</dt>
+            <dd>A tab, a settings page or a command of your own lives in <code>outboard/mods/</code>, in your repository.</dd>
+          </div>
+          <div>
+            <dt>Put it online</dt>
+            <dd>Outboard needs a repository and a host, and nothing else. Everything it stores is a file in <code>outboard/</code>.</dd>
+          </div>
+        </dl>
+      </section>
+    </main>
+
+    <footer class="foot">
+      <p>Outboard is open source under the MIT licence, from No-Code Supply Co.</p>
+    </footer>
+  </body>
+</html>
