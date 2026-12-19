@@ -55,12 +55,17 @@ GitHub repository instead: see the next section.
 
 ### A new site, in one click
 
-A button copies a one-page site with Outboard into a new repository of
-yours, builds it and puts it online. It asks for no keys.
+A button will copy a one-page site with Outboard into a new repository of
+yours, build it and put it online, asking for no keys.
 
+<!-- The buttons return with the 0.1.10 release: the templates install that version from npm.
 | Cloudflare Workers (Astro) | Vercel (Next.js) |
 | --- | --- |
 | [![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/nocodesupplyco/outboard/tree/main/templates/cloudflare-astro) | [![Deploy with Vercel](https://vercel.com/button)](https://vercel.com/new/clone?repository-url=https%3A%2F%2Fgithub.com%2Fnocodesupplyco%2Foutboard%2Ftree%2Fmain%2Ftemplates%2Fvercel-next&project-name=outboard-site&repository-name=outboard-site) |
+-->
+
+The buttons arrive with the next release (0.1.10): the templates in
+[`templates/`](templates) install that version from npm.
 
 Then open `/outboard` on the new site. It walks you through the one step
 left: a GitHub token for the new repository, given to the host as
