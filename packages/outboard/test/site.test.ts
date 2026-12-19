@@ -41,6 +41,18 @@ describe("reading pages", () => {
     expect(p.links).toContain("/about.html");
   });
 
+  it("names a page by its outboard:label when it has one, its title otherwise", () => {
+    const html = (meta: string) => `<html><head><title>Corey Moen — Webflow Tech Lead</title>${meta}</head><body><main>Hi</main></body></html>`;
+    expect(readPage(html(""), "/").label).toBeUndefined();
+    expect(readPage(html(`<meta name="outboard:label" content="Home">`), "/").label).toBe("Home");
+    expect(readPage(html(`<meta content='Home &amp; start' name=outboard:label />`), "/").label).toBe("Home & start");
+    expect(readPage(html(`<meta name="outboard:label" content="  ">`), "/").label).toBeUndefined();
+    const pages = [readPage(html(`<meta name="outboard:label" content="Home">`), "/"), readPage(`<title>Work — Corey Moen</title>`, "/work"), readPage(`<title>Info — Corey Moen</title>`, "/info")];
+    expect(pages[0]!.title).toBe("Corey Moen — Webflow Tech Lead");
+    expect(buildIndex(pages, null).pages.map((p) => p.title)).toEqual(["Home", "Work", "Info"]);
+    expect(searchContent("Hi", pages, null)[0]!.title).toBe("Home");
+  });
+
   it("falls back to the body without header, nav and footer", () => {
     expect(readPage(`<body><header>Menu</header><p>Hi</p><footer>F</footer></body>`, "/x").text).toBe("Hi");
   });

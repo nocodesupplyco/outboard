@@ -1189,7 +1189,10 @@ The corpus is the `corpus` option (absolute or relative to the repo), else
 title, detail?, path? }` — `id` is a path for a page, else an entry or
 global id (`pages/pricing`, `globals/footer`), a claim id or an asset id;
 `path` is the one page that shows it, when one does. Page titles drop the
-suffix most of them share (" · Meridian"). `SearchHit = IndexItem & {
+suffix most of them share (" · Meridian"); a page that carries `<meta
+name="outboard:label" content="Home">` in its head is listed by that
+name instead, here and wherever Outboard names the page (a comment's
+page, who's here), and its `<title>` stays what visitors see. `SearchHit = IndexItem & {
 snippet, match: [start, end], count }`; words match where a word starts
 ("team" finds "teams", never "steam"), accents and case ignored.
 

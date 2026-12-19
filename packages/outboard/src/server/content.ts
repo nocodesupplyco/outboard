@@ -235,6 +235,9 @@ export function titleSuffix(titles: string[]): string {
 
 const shorten = (title: string, suffix: string) => (suffix && title.endsWith(suffix) && title.length > suffix.length ? title.slice(0, -suffix.length) : title);
 
+/** What Outboard calls a page: its own label when it gives one, else its title without the shared suffix. */
+const pageName = (p: SitePage, suffix: string) => p.label ?? shorten(p.title, suffix);
+
 /** "Page content" for the built-in collection (the site's pages are listed beside it), else its label or its name, capitalised. */
 function collectionLabel(data: OutboardData, name: string): string {
   if (name === "pages" && !data.collection(name)?.label) return "Page content";
@@ -246,7 +249,7 @@ function collectionLabel(data: OutboardData, name: string): string {
 export function buildIndex(pages: SitePage[], data: OutboardData | null, gated: GatedPage[] = []): ContentIndex {
   const suffix = titleSuffix(pages.map((p) => p.title));
   const behind = new Set(gated.map((g) => g.path));
-  const pageItems: IndexItem[] = pages.filter((p) => !behind.has(p.path)).map((p) => ({ kind: "page", id: p.path, title: shorten(p.title, suffix), path: p.path }));
+  const pageItems: IndexItem[] = pages.filter((p) => !behind.has(p.path)).map((p) => ({ kind: "page", id: p.path, title: pageName(p, suffix), path: p.path }));
   for (const g of gated) pageItems.push({ kind: "page", id: g.path, title: g.title, path: g.path, gated: true });
   if (!data) return { pages: pageItems, corpus: null };
   const showing = pagesShowing(pages);
@@ -288,7 +291,7 @@ export function searchContent(q: string, pages: SitePage[], data: OutboardData |
     hits.push({ ...item, snippet: found[0]!.text, match: found[0]!.match, count });
   };
   const suffix = titleSuffix(pages.map((p) => p.title));
-  for (const p of pages) push({ kind: "page", id: p.path, title: shorten(p.title, suffix), path: p.path }, p.text);
+  for (const p of pages) push({ kind: "page", id: p.path, title: pageName(p, suffix), path: p.path }, p.text);
   if (data) {
     const showing = pagesShowing(pages);
     for (const name of data.collections()) {

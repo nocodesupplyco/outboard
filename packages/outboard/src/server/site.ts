@@ -13,6 +13,9 @@ export interface SitePage {
   /** The path, normalised: no query, no hash, no trailing slash but "/". */
   path: string;
   title: string;
+  /** The page's name in Outboard, when it says one apart from its title:
+   *  `<meta name="outboard:label" content="Home">`. */
+  label?: string;
   /** The page's readable text — its <main>, else its <body> without header,
    *  nav and footer — whitespace collapsed, at most 20,000 characters. */
   text: string;
@@ -80,7 +83,17 @@ export function htmlText(html: string): string {
   return decodeEntities(stripped).replace(/\s+/g, " ").trim();
 }
 
-/** Title, readable text, links and field entries of one page. */
+/** A page's own name for Outboard: the content of its `outboard:label` meta tag, or "". */
+export function readLabel(html: string): string {
+  for (const m of html.matchAll(/<meta\b[^>]*>/gi)) {
+    if (!/\bname\s*=\s*(["']?)outboard:label\1(?=[\s/>])/i.test(m[0])) continue;
+    const c = /\bcontent\s*=\s*(?:"([^"]*)"|'([^']*)')/i.exec(m[0]);
+    return decodeEntities(c?.[1] ?? c?.[2] ?? "").replace(/\s+/g, " ").trim().slice(0, 200);
+  }
+  return "";
+}
+
+/** Title, label, readable text, links and field entries of one page. */
 export function readPage(html: string, path: string): SitePage & { links: string[] } {
   const titleRaw = inner(html, "title");
   const title = titleRaw ? decodeEntities(titleRaw.replace(/<[^>]+>/g, "")).replace(/\s+/g, " ").trim() : "";
@@ -91,7 +104,8 @@ export function readPage(html: string, path: string): SitePage & { links: string
   for (const m of html.matchAll(/data-outboard-field\s*=\s*"([^"#]+)#/g)) entries.add(decodeEntities(m[1]!));
   const links: string[] = [];
   for (const m of body.matchAll(/<a\b[^>]*?\bhref\s*=\s*("([^"]*)"|'([^']*)')/gi)) links.push(decodeEntities(m[2] ?? m[3] ?? ""));
-  return { path, title: title || path, text, entries: [...entries].sort(), links };
+  const label = readLabel(html);
+  return { path, title: title || path, ...(label ? { label } : {}), text, entries: [...entries].sort(), links };
 }
 
 /** `<loc>` URLs of a sitemap, and whether it is an index of sitemaps. */

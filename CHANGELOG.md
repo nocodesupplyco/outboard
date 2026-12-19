@@ -6,6 +6,13 @@ or a route; this file says so when one does.
 
 ## 0.1.10 (unreleased)
 
+- A page can have its own name in Outboard. Add `<meta
+  name="outboard:label" content="Home">` to a page's head and Pages,
+  search, comments and who's here call it that; its `<title>`, the one
+  browser tabs and search engines show, stays as it is. A page without
+  the tag is named by its title, as before. The built-in agent knows the
+  tag, so "call the home page Home in Outboard" no longer means changing
+  the title.
 - A new site in one click: `templates/cloudflare-astro` and
   `templates/vercel-next` are sites that stand on their own, behind a
   Deploy to Cloudflare and a Deploy with Vercel button in the README. The
