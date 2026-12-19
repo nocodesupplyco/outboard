@@ -210,7 +210,7 @@ export function createApi(base: string) {
     /** Other ways to say the words being edited, from the writer's quick model; nothing is saved. */
     rewrites: (body: { text: string; kind: "plain" | "inline" | "label"; ask?: string; within?: string; page?: string; context?: string; shown?: string[] }) => call<{ options: string[] }>("POST", "/api/rewrites", body),
     /** A site without a corpus: one element's words, in its page's own file. */
-    setText: (body: { page: string; before: string; after: string; src?: string }) => call<{ ok: true; file: string; line: number }>("PATCH", "/api/text", body),
+    setText: (body: { page: string; before: string; after: string; src?: string; tag?: string }) => call<{ ok: true; file: string; line: number }>("PATCH", "/api/text", body),
     search: (q: string) => call<{ q: string; hits: SearchHit[] }>("GET", `/api/search?q=${encodeURIComponent(q)}`),
     presence: (beat: { tab: string; page: string; title?: string; scope: string; state: "viewing" | "commenting" | "editing"; at?: PresenceAt } | { tab: string; leaving: true }) => call<{ people: Present[] }>("POST", "/api/presence", beat),
     /** `null` when nothing changed since `etag`. */

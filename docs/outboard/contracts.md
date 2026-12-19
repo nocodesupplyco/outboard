@@ -389,6 +389,16 @@ draft's `draftSince` — or while it is null, nothing in draft — is live
 already: either way it leaves the lists for the history under
 Resolved. That is derived too.
 
+**Reading threads from another tool.** A thread file is a supported
+read for an integration (an inbox, a tracker, a Slack feed): read
+`threads/` from the repository, or follow the host's push events for
+commits that touch it. Outboard sends no webhooks. Read the file's
+`$schema` first. Within `outboard-thread/v0.1` fields are only added,
+so ignore ones you don't know; a change that removes or renames a field,
+or changes what one means, gets a new `$schema` value and a line in the
+changelog saying so. Writes go through the HTTP API or MCP, never the
+files: the server keeps numbering, commits and mentions in step.
+
 ### `releases/<slug>.json` — a release
 
 ```json
@@ -513,6 +523,7 @@ sign-in needs the session cookie.
 | `GET /outboard/auth/callback` | `?token=&next=` | Sets cookies, 303 to `next` |
 | `POST /outboard/api/auth/signout` | `{ next? }` | Clears cookies, and ends the session: its `sid` goes in the person's `sessionsEnded`, one commit as them, made after the answer. `{ ok: true, then? }` — `then` when the session was handed here from another deployment (its `from`; a release's preview from the live site): that deployment's sign-out address, for the browser to go to |
 | `GET /outboard/auth/signout` | `?token=` | The other half: with a signout token `{ typ: "signout", email, aud, back, exp }` (one minute, only at the origin `aud` names) ends this deployment's session when it is that person's, and 303s to `back` — the page they signed out on, `next` at the deployment that asked. Any other token: 303 to the sign-in page, nothing ended |
+| `POST /outboard/api/auth/claim` | `{ name, email, code, next }` | The first person on a deployment that keeps everything in GitHub with a token, while `users.json` holds nobody: `code` is that token (`OUTBOARD_GITHUB_TOKEN`), compared in constant time. Writes them to `users.json` with a role that manages, and the address asked at to `site.url` when it names none or a local one; `{ ok, then }`, `then` a sign-in link's path good for 15 minutes — 409 once anyone is in `users.json` or where no token stands, 403 for another token, 429 after ten tries in 15 minutes |
 | `POST /outboard/api/auth/invite` | `{ token }` | Sets cookies; `{ ok, passkeys }` (how many they have) — 401 for a link no longer valid |
 | `POST /outboard/api/auth/passkey/options` | — | `{ publicKey }`: `navigator.credentials.get` options, binary as base64url; sets `outboard_challenge` |
 | `POST /outboard/api/auth/passkey` | `{ credential: { id, clientDataJSON, authenticatorData, signature }, next }` | Sets cookies; `{ ok, next }` — 400 without the challenge, 401 for a passkey Outboard doesn't know or a signature that doesn't hold |
@@ -2046,7 +2057,13 @@ deployment serves them from its assets.
 `claude`; the three built-in roles; the default tags) and `users.json`
 (the email as `admin`, the name from `--name` or git's `user.name`),
 adds `.outboard/` to `.gitignore`, and commits those files as git's user.
-Refuses when either file exists, outside a git repository, and without an
+Without `--url`, `site.url` is the dev address of the framework the
+nearest `package.json` names (Astro `http://localhost:4321`, Next.js
+`http://localhost:3000`), else `serve`'s `http://localhost:4400`. Where
+`outboard.json` is already there (a template ships it) and `users.json`
+is missing or names nobody, init keeps the settings and writes
+`users.json` only; with anyone in `users.json` it refuses.
+Refuses outside a git repository, and without an
 email. `outboard serve` with neither `--dir` nor `--proxy` serves the
 working directory.
 
@@ -2069,7 +2086,7 @@ The overlay marks every visible element whose content is words alone (a
 
 | Method · path | Body | Returns |
 |---|---|---|
-| `PATCH /outboard/api/text` | `{ page, before, after, src? }` | `{ ok, file, line }`; one commit `Edit <file> · line <n>` as the person on the active release |
+| `PATCH /outboard/api/text` | `{ page, before, after, src?, tag? }` | `{ ok, file, line }`; one commit `Edit <file> · line <n>` as the person on the active release. The file is `src`'s, else the page's HTML file, else (a built Astro or Next page carries no `src`) the page's route file, else the one template (`.astro`, `.jsx`, `.tsx`) in the repository where a single element shows `before`; `tag`, the element's tag on the page, settles several |
 | `POST /outboard/api/rewrites` | `{ text, kind?: "plain" \| "inline" \| "label", ask?, within?, page?, context?, shown? }` | `{ options: string[] }` — Edit mode's Suggest: up to three other ways to say `text`, from the writer's quick model (the default agent's `quickModel`, else the writer's); `inline` is inline Markdown whose links are kept. Nothing is written. A role that edits; 503 with no writer, 429 past 20 a minute per person, 502 when none come back. The session says `rewrites: true` when it is offered |
 
 The file is `src`'s (an `.html` path, never Outboard's own) or the page's

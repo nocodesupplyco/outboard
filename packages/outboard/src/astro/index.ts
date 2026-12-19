@@ -17,7 +17,7 @@ import { dirname, isAbsolute, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { ASSETS, overlayChunks, readAsset, servedLoader } from "../server/assets.js";
 import { resolveCorpusRoot } from "../server/content.js";
-import { deployBranch, deployCommit } from "../server/hosted.js";
+import { deployBranch, deployCommit, repoOfRemote } from "../server/hosted.js";
 import { wellKnownPaths } from "../server/oauth.js";
 import type { OutboardOptions } from "../server/index.js";
 import { annotateAstro } from "./annotate.js";
@@ -28,7 +28,7 @@ export const OPTIONS_KEY = Symbol.for("outboard.options");
 
 /** The options that survive into a built server: plain data only. A store,
  *  mailer, tagger or capturer is used in `astro dev` (same process) only. */
-const SERIALISABLE = ["repoRoot", "root", "basePath", "siteUrl", "defaultBranch", "deployBranch", "deployCommit", "corpus"] as const;
+const SERIALISABLE = ["repoRoot", "root", "basePath", "siteUrl", "defaultBranch", "deployBranch", "deployCommit", "githubRepo", "corpus"] as const;
 export const VIRTUAL_CORPUS = "virtual:outboard/corpus";
 
 /** The corpus's content files as this build read them: what a page
@@ -52,16 +52,27 @@ function builtCorpus(root: string | null): Record<string, string> {
 /** A path with forward slashes: Vite's ids have them on Windows, where Node's paths have backslashes. */
 const norm = (p: string) => p.split("\\").join("/");
 
+/** Dev source annotation. It answers `load` for the site's own .astro files with the
+ *  annotated template, because a `transform` can't count on seeing the template: Astro's
+ *  compiler is a `pre` transform registered ahead of an integration's plugins, so by then
+ *  the code is compiled JavaScript and its lines aren't the file's. */
 function sourceAnnotation(projectRoot: string) {
   const repoRoot = gitToplevel(projectRoot) ?? projectRoot;
   const project = norm(projectRoot).replace(/\/+$/, "");
   return {
     name: "outboard-source",
     enforce: "pre" as const,
-    transform(code: string, id: string) {
-      const file = norm(id.split("?")[0]!);
+    load(id: string) {
+      // A component's own request only: `?astro&type=style` and the like are Astro's to answer.
+      const file = norm(id);
       if (!file.endsWith(".astro") || file.includes("/node_modules/") || !file.startsWith(`${project}/`)) return undefined;
-      return { code: annotateAstro(code, norm(relative(repoRoot, file))), map: null };
+      let source: string;
+      try {
+        source = readFileSync(id, "utf8");
+      } catch {
+        return undefined;
+      }
+      return { code: annotateAstro(source, norm(relative(repoRoot, file))), map: null };
     },
   };
 }
@@ -142,6 +153,16 @@ export default function outboard(options: OutboardOptions = {}): AstroIntegratio
         if (command === "build" && !plain.deployBranch) {
           const branch = deployBranch();
           if (branch) plain.deployBranch = branch;
+        }
+        // A Workers build names no repository, but it cloned one: a site made
+        // from a deploy button finds its own. Used only where a token is set.
+        if (command === "build" && !plain.githubRepo && !process.env.OUTBOARD_GITHUB_REPO && process.env.WORKERS_CI_BRANCH) {
+          try {
+            const repo = repoOfRemote(execFileSync("git", ["remote", "get-url", "origin"], { cwd: fileURLToPath(config.root), encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }));
+            if (repo) plain.githubRepo = repo;
+          } catch {
+            /* no git, or no remote: OUTBOARD_GITHUB_REPO says it */
+          }
         }
         // And its commit, which the build answers for.
         if (command === "build" && !plain.deployCommit) {

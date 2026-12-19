@@ -68,4 +68,45 @@ describe("initOutboard", () => {
     await expect(initOutboard({ cwd: dir, email: "nope" })).rejects.toThrow(/--email/);
     await expect(initOutboard({ cwd: mkdtempSync(join(tmpdir(), "outboard-nogit-")), email: "a@b.co" })).rejects.toThrow(/git init/);
   });
+
+  it("adds the first admin, and nothing else, when a template ships outboard.json", async () => {
+    const dir = repo();
+    mkdirSync(join(dir, "outboard"));
+    const shipped = `${JSON.stringify({ $schema: "outboard/v0.1", site: { name: "Kiln Template", url: "https://kiln.example" }, agents: [{ id: "mira", name: "Mira" }], tags: ["glaze"] }, null, 2)}\n`;
+    writeFileSync(join(dir, "outboard/outboard.json"), shipped);
+    const result = await initOutboard({ cwd: dir, email: "mira@example.org" });
+    expect(result).toMatchObject({ keptConfig: true, site: "Kiln Template", url: "https://kiln.example", files: ["outboard/users.json", "AGENTS.md", ".gitignore"], committed: true });
+    expect(readFileSync(join(dir, "outboard/outboard.json"), "utf8")).toBe(shipped);
+    // The template's agent has the handle her name would take, so she gets another and can sign in.
+    const users = normalizeUsers(JSON.parse(readFileSync(join(dir, "outboard/users.json"), "utf8")), normalizeConfig(JSON.parse(shipped)).agents);
+    expect(users.map((u) => [u.email, u.role])).toEqual([["mira@example.org", "admin"]]);
+    // With someone in users.json, Outboard is set up: nothing more is written.
+    await expect(initOutboard({ cwd: dir, email: "other@example.org" })).rejects.toThrow(/already exists/);
+  });
+
+  it("fills an empty users.json a template ships", async () => {
+    const dir = repo();
+    mkdirSync(join(dir, "outboard"));
+    writeFileSync(join(dir, "outboard/outboard.json"), JSON.stringify({ site: { name: "Kiln" } }));
+    writeFileSync(join(dir, "outboard/users.json"), JSON.stringify({ users: [] }));
+    await initOutboard({ cwd: dir, email: "mira@example.org", commit: false });
+    expect(JSON.parse(readFileSync(join(dir, "outboard/users.json"), "utf8")).users).toHaveLength(1);
+  });
+
+  it("takes site.url from the site's framework when --url isn't given", async () => {
+    const urlOf = (dir: string) => JSON.parse(readFileSync(join(dir, "outboard/outboard.json"), "utf8")).site.url;
+    const astro = repo();
+    writeFileSync(join(astro, "package.json"), JSON.stringify({ dependencies: { astro: "^7.0.0" } }));
+    await initOutboard({ cwd: astro, email: "mira@example.org", commit: false });
+    expect(urlOf(astro)).toBe("http://localhost:4321");
+    // The site's folder has no package.json of its own: the repository's says what it runs on.
+    const next = repo();
+    writeFileSync(join(next, "package.json"), JSON.stringify({ devDependencies: { next: "16.0.0" } }));
+    await initOutboard({ cwd: next, email: "mira@example.org", dir: "public", commit: false });
+    expect(urlOf(next)).toBe("http://localhost:3000");
+    const given = repo();
+    writeFileSync(join(given, "package.json"), JSON.stringify({ dependencies: { astro: "^7.0.0" } }));
+    await initOutboard({ cwd: given, email: "mira@example.org", url: "https://kiln.example/", commit: false });
+    expect(urlOf(given)).toBe("https://kiln.example");
+  });
 });

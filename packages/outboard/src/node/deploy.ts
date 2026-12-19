@@ -73,27 +73,12 @@ export function workerName(site: string): string {
   );
 }
 
-/**
- * GitHub's new-token page, filled in: a fine-grained token for the repository's
- * owner with Contents and Pull requests set to write. GitHub's address can't
- * choose the repository, so the person picks the one under "Only select
- * repositories" and presses Generate.
- */
-export function tokenLink(repo: string): string {
-  const [owner, name] = repo.split("/") as [string, string];
-  const q = new URLSearchParams({
-    name: `Outboard: ${name}`.slice(0, 40),
-    description: `Outboard on ${repo}: comments, releases and publishing. Under Repository access choose “Only select repositories” and pick ${name}.`,
-    target_name: owner,
-    expires_in: "366",
-    contents: "write",
-    pull_requests: "write",
-  });
-  return `https://github.com/settings/personal-access-tokens/new?${q}`;
-}
+import { tokenLink } from "../server/hosted.js";
+export { tokenLink };
 
 export interface WorkerFiles {
   name: string;
+  /** `owner/repo`; empty in a template, whose build finds its own. */
   repo: string;
   branch: string;
   /** The agent's screenshots: the browser binding and its driver. */
@@ -136,8 +121,7 @@ ${o.screenshots ? `  // A browser for the agent's screenshots.\n  "browser": { "
   "triggers": { "crons": ["*/15 * * * *"] },
   // Plain values. Secrets are set with \`wrangler secret put\`, never here.
   "vars": {
-    "OUTBOARD_GITHUB_REPO": "${o.repo}",
-    "OUTBOARD_DEFAULT_BRANCH": "${o.branch}"
+${o.repo ? `    "OUTBOARD_GITHUB_REPO": "${o.repo}",\n` : ""}    "OUTBOARD_DEFAULT_BRANCH": "${o.branch}"
   }
 }
 `;
@@ -582,6 +566,41 @@ export async function connectBuilds(options: BuildsOptions): Promise<BuildsResul
 }
 
 // ------------------------------------------------------------ the check
+
+/** The command a host runs to decide whether to build: it exits 0 (skip the build) when every
+ *  file a commit changed is one of Outboard's own, so a comment doesn't rebuild the site.
+ *  The site's content inside Outboard's folder still builds. `from` and `to` are the two commits. */
+export function skipBuildCommand(outboardDir: string, from: string, to: string, corpus: boolean): string {
+  const dir = outboardDir.replace(/^\/+|\/+$/g, "");
+  const keep = corpus ? ` | sed 's#^${dir}/content/#content: #'` : "";
+  return `! git diff --name-only ${from} ${to}${keep} | grep -qv '^${dir}/'`;
+}
+
+/**
+ * Does the host skip a build when only Outboard's own files changed? On the GitHub store a
+ * comment outside a release is a commit to the live branch, and a host that builds on every
+ * commit rebuilds the site for it. Read from the host's own settings file, where it has one:
+ * Netlify's `ignore` and Vercel's `ignoreCommand`. Cloudflare keeps its watch paths in the
+ * account (`deploy cloudflare --builds` sets them), so there is nothing here to read for it.
+ */
+export function checkBuildSkips(options: { cwd: string; repoRoot?: string; outboardDir?: string; corpus?: boolean }): Finding[] {
+  const dirs = [...new Set([options.cwd, options.repoRoot ?? options.cwd])];
+  const dir = options.outboardDir ?? "outboard";
+  const findings: Finding[] = [];
+  const first = (name: string) => dirs.map((d) => read(join(d, name))).find((t) => t !== null) ?? null;
+  const why = "Without it, every comment outside a release rebuilds the live site.";
+  const netlify = first("netlify.toml");
+  if (netlify !== null) {
+    const ok = /^\s*ignore\s*=/m.test(netlify);
+    findings.push(ok ? { ok, what: "Netlify skips a build by its ignore command" } : { ok, what: "Netlify builds on every commit, a comment's included", fix: `${why} In netlify.toml under [build], add: ignore = "${skipBuildCommand(dir, "$CACHED_COMMIT_REF", "$COMMIT_REF", !!options.corpus)}"` });
+  }
+  const vercel = first("vercel.json");
+  if (vercel !== null) {
+    const ok = typeof readJsonc(vercel)?.ignoreCommand === "string";
+    findings.push(ok ? { ok, what: "Vercel skips a build by its ignoreCommand" } : { ok, what: "Vercel builds on every commit, a comment's included", fix: `${why} In vercel.json, add: "ignoreCommand": ${JSON.stringify(skipBuildCommand(dir, "HEAD^", "HEAD", !!options.corpus))}` });
+  }
+  return findings;
+}
 
 export interface Finding {
   ok: boolean;

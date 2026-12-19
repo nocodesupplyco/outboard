@@ -21,9 +21,99 @@ export function deployCommit(env: Env = process.env): string | undefined {
   return env.OUTBOARD_DEPLOY_COMMIT?.trim() || env.WORKERS_CI_COMMIT_SHA?.trim() || env.VERCEL_GIT_COMMIT_SHA?.trim() || env.CF_PAGES_COMMIT_SHA?.trim() || undefined;
 }
 
-/** The GitHub store when `OUTBOARD_GITHUB_REPO` names a repository, else null. */
-export function githubStoreFromEnv(env: Env = process.env, overrides: { defaultBranch?: string; branch?: string; previewBuild?: string; previewIgnore?: string[]; previewContent?: () => string | null; objects?: ObjectKeep } = {}): GithubStore | null {
-  const repo = env.OUTBOARD_GITHUB_REPO?.trim();
+/** What the GitHub store signs in to GitHub with, from the environment: a
+ *  token, or a GitHub App's three values. Null with neither. */
+function githubSignIn(env: Env): { token: string } | { appId: string; privateKey: string; installationId: string } | null {
+  const token = env.OUTBOARD_GITHUB_TOKEN?.trim();
+  if (token) return { token };
+  const appId = env.OUTBOARD_GITHUB_APP_ID?.trim();
+  const privateKey = env.OUTBOARD_GITHUB_APP_PRIVATE_KEY?.trim();
+  const installationId = env.OUTBOARD_GITHUB_APP_INSTALLATION_ID?.trim();
+  return appId && privateKey && installationId ? { appId, privateKey, installationId } : null;
+}
+
+/** `owner/repo` from a git remote's address on github.com, else null. */
+export function repoOfRemote(remote: string): string | null {
+  const m = /github\.com[:/]([A-Za-z0-9-]+)\/([A-Za-z0-9._-]+?)(?:\.git)?\/?\s*$/.exec(remote.trim());
+  return m ? `${m[1]}/${m[2]}` : null;
+}
+
+/** The repository a deployment keeps everything in: `OUTBOARD_GITHUB_REPO`;
+ *  else, only where a way in to GitHub is set, the one the host says it
+ *  built from (Vercel's `VERCEL_GIT_REPO_OWNER` and `VERCEL_GIT_REPO_SLUG`)
+ *  or the one the build found (`found`: a Workers build's own remote). So a
+ *  site made from a deploy button needs the token and nothing else. */
+export function deployRepo(env: Env = process.env, found?: string): string | undefined {
+  const named = env.OUTBOARD_GITHUB_REPO?.trim();
+  if (named) return named;
+  return githubSignIn(env) ? hostRepo(env, found) : undefined;
+}
+
+/** The repository the host built from, whether or not Outboard can sign
+ *  in to GitHub yet: what the setup page names. */
+export function hostRepo(env: Env = process.env, found?: string): string | undefined {
+  const named = env.OUTBOARD_GITHUB_REPO?.trim();
+  if (named) return named;
+  const owner = env.VERCEL_GIT_REPO_OWNER?.trim();
+  const slug = env.VERCEL_GIT_REPO_SLUG?.trim();
+  const provider = env.VERCEL_GIT_PROVIDER?.trim();
+  if (owner && slug && (!provider || provider === "github")) return `${owner}/${slug}`;
+  return found?.trim() || undefined;
+}
+
+/**
+ * GitHub's new-token page, filled in: a fine-grained token for the repository's
+ * owner with Contents and Pull requests set to write. GitHub's address can't
+ * choose the repository, so the person picks the one under "Only select
+ * repositories" and presses Generate.
+ */
+export function tokenLink(repo: string): string {
+  const [owner, name] = repo.split("/") as [string, string];
+  const q = new URLSearchParams({
+    name: `Outboard: ${name}`.slice(0, 40),
+    description: `Outboard on ${repo}: comments, releases and publishing. Under Repository access choose “Only select repositories” and pick ${name}.`,
+    target_name: owner,
+    expires_in: "366",
+    contents: "write",
+    pull_requests: "write",
+  });
+  return `https://github.com/settings/personal-access-tokens/new?${q}`;
+}
+
+/** The live Outboard every deployment of the site uses: `OUTBOARD_URL`;
+ *  else, on Vercel, the project's production address, which Vercel names
+ *  on every deployment (`VERCEL_PROJECT_PRODUCTION_URL`). */
+export function liveUrl(env: Env = process.env): string | undefined {
+  const named = env.OUTBOARD_URL?.trim();
+  if (named) return named;
+  const vercel = env.VERCEL_PROJECT_PRODUCTION_URL?.trim();
+  return env.VERCEL && vercel && /^[a-z0-9.-]+$/i.test(vercel) ? `https://${vercel}` : undefined;
+}
+
+/** What a deployment signs with when `OUTBOARD_SECRET` is unset: a key made
+ *  from its way in to GitHub (HMAC-SHA256, so the token can't be worked back
+ *  from it). One secret to set, not two; a new token then signs everyone
+ *  out, which a set `OUTBOARD_SECRET` avoids. Null with no way in. */
+export async function derivedSecret(env: Env = process.env): Promise<string | null> {
+  const way = githubSignIn(env);
+  if (!way) return null;
+  const from = "token" in way ? way.token : way.privateKey;
+  const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(from), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  const mac = new Uint8Array(await crypto.subtle.sign("HMAC", key, new TextEncoder().encode("outboard/secret/v1")));
+  let text = "";
+  for (const b of mac) text += String.fromCharCode(b);
+  return btoa(text).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+}
+
+/** What proves someone set this deployment up: the GitHub token they gave
+ *  it. The first person claims the site with it (`POST /api/auth/claim`). */
+export function setupCode(env: Env = process.env): string | null {
+  return env.OUTBOARD_GITHUB_TOKEN?.trim() || null;
+}
+
+/** The GitHub store when a repository is named (`deployRepo`), else null. */
+export function githubStoreFromEnv(env: Env = process.env, overrides: { repo?: string; defaultBranch?: string; branch?: string; previewBuild?: string; previewIgnore?: string[]; previewContent?: () => string | null; objects?: ObjectKeep } = {}): GithubStore | null {
+  const repo = deployRepo(env, overrides.repo);
   if (!repo) return null;
   const m = /^([A-Za-z0-9-]+)\/([A-Za-z0-9._-]+)$/.exec(repo);
   if (!m) throw new Error(`OUTBOARD_GITHUB_REPO must be owner/repo, not “${repo}”.`);

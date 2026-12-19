@@ -181,12 +181,17 @@ export function textElements(source: string, options: WalkOptions = {}): TextEle
 export type FindResult = { found: TextElement } | { error: "missing" | "ambiguous" };
 
 /** The element showing `words`: the one at `line:column` when that still
- *  shows them, else the only one in the file that does. */
-export function findText(source: string, words: string, place?: { line: number; column: number }, options: WalkOptions = {}): FindResult {
+ *  shows them, else the only one in the file that does — or, of several,
+ *  the only one with the tag the page showed them in. */
+export function findText(source: string, words: string, place?: { line: number; column: number }, options: WalkOptions = {}, tag?: string): FindResult {
   const want = collapse(words);
-  const all = textElements(source, options).filter((e) => e.text === want);
+  let all = textElements(source, options).filter((e) => e.text === want);
   const exact = place ? all.find((e) => e.line === place.line && e.column === place.column) : undefined;
   if (exact) return { found: exact };
+  if (all.length > 1 && tag) {
+    const tagged = all.filter((e) => e.tag === tag);
+    if (tagged.length > 0) all = tagged;
+  }
   if (all.length === 1) return { found: all[0]! };
   return { error: all.length === 0 ? "missing" : "ambiguous" };
 }

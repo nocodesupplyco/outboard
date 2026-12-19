@@ -2,12 +2,13 @@
 // the two files Outboard needs before anyone can sign in — outboard.json (the
 // site, its agent, the roles) and users.json (the person running it, as
 // admin) — keeps Outboard's local secret out of git, and commits the files,
-// so a release made later carries them. It never overwrites.
+// so a release made later carries them. It never overwrites: where a template
+// already ships outboard.json and nobody is in users.json, it adds the person only.
 
 import { execFile } from "node:child_process";
 import { existsSync } from "node:fs";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
-import { basename, isAbsolute, join, relative, resolve } from "node:path";
+import { basename, dirname, isAbsolute, join, relative, resolve } from "node:path";
 import { promisify } from "node:util";
 import { ensureGitignored } from "../server/auth.js";
 import { normalizeConfig, normalizeUsers } from "../server/config.js";
@@ -24,7 +25,7 @@ export interface InitOptions {
   site?: string;
   /** The folder the site's pages are in; default the working directory. */
   dir?: string;
-  /** Where the site answers; default http://localhost:4400. */
+  /** Where the site answers; default the dev address of the framework the site is on, else http://localhost:4400 (`serve`). */
   url?: string;
   /** Outboard's folder; default <repo>/outboard. */
   root?: string;
@@ -39,6 +40,10 @@ export interface InitResult {
   files: string[];
   site: string;
   committed: boolean;
+  /** True when outboard.json was already there and was kept: only the first person was added. */
+  keptConfig: boolean;
+  /** outboard.json's site.url: where sign-in links point. */
+  url: string;
 }
 
 const git = async (cwd: string, args: string[]) => (await run("git", args, { cwd })).stdout.trim();
@@ -53,6 +58,24 @@ async function titleOf(dir: string): Promise<string | null> {
   } catch {
     return null;
   }
+}
+
+/** Where the site answers on this machine: its framework's dev address, else `serve`'s.
+ *  The framework is read from the nearest package.json, from the site's folder up to the repository. */
+export async function localAddress(dir: string, repoRoot: string): Promise<string> {
+  for (let d = dir; ; d = dirname(d)) {
+    try {
+      const pkg = JSON.parse(await readFile(join(d, "package.json"), "utf8")) as { dependencies?: Record<string, string>; devDependencies?: Record<string, string> };
+      const deps = { ...pkg.dependencies, ...pkg.devDependencies };
+      if (deps.astro) return "http://localhost:4321";
+      if (deps.next) return "http://localhost:3000";
+      break;
+    } catch {
+      // No package.json here (or not JSON): look one folder up.
+    }
+    if (d === repoRoot || dirname(d) === d) break;
+  }
+  return "http://localhost:4400";
 }
 
 /** What a developer's own agent needs to know about Outboard's folder, in the AGENTS.md init writes. */
@@ -86,16 +109,24 @@ export async function initOutboard(options: InitOptions): Promise<InitResult> {
   if (rootRel === "" || rootRel.startsWith("..") || isAbsolute(rootRel)) throw new Error(`Outboard's folder ${root} must be inside the repository ${repoRoot}.`);
   const configPath = join(root, "outboard.json");
   const usersPath = join(root, "users.json");
-  for (const p of [configPath, usersPath]) if (existsSync(p)) throw new Error(`${relative(repoRoot, p)} already exists: Outboard is set up here. Edit it, or sign in.`);
+  const readJson = async (p: string) => JSON.parse(await readFile(p, "utf8")) as unknown;
+  // A template may ship Outboard's settings: then the settings are kept and init adds the first person.
+  // Someone already in users.json means Outboard is set up, and nothing is written.
+  const keptConfig = existsSync(configPath);
+  const shipped = keptConfig ? normalizeConfig(await readJson(configPath).catch(() => { throw new Error(`${relative(repoRoot, configPath)} isn't JSON. Fix it, or remove it and run init again.`); })) : null;
+  if (existsSync(usersPath)) {
+    const people = shipped ? normalizeUsers(await readJson(usersPath).catch(() => null), shipped.agents) : null;
+    if (!people || people.length) throw new Error(`${relative(repoRoot, usersPath)} already exists: Outboard is set up here. Edit it, or sign in.`);
+  }
 
-  const site = options.site?.trim() || (await titleOf(dir)) || basename(dir === repoRoot ? repoRoot : dir);
+  const site = options.site?.trim() || shipped?.site.name || (await titleOf(dir)) || basename(dir === repoRoot ? repoRoot : dir);
   const gitName = await git(repoRoot, ["config", "user.name"]).catch(() => "");
   const local = email.split("@")[0]!;
   const name = options.name?.trim() || gitName || local.charAt(0).toUpperCase() + local.slice(1);
   // An agent's id is its handle, and a person whose handle is an agent's is dropped when users.json
   // is read. So someone named Claude takes their email's name, and a number after it if that is taken too.
   const agents = [{ id: "claude", name: "Claude", context: "", skills: [] }];
-  const taken = new Set(agents.map((a) => a.id));
+  const taken = new Set((shipped?.agents ?? agents).map((a) => a.id));
   const clean = (s: string) => s.toLowerCase().replace(/[^a-z0-9-]/g, "");
   const fromEmail = clean(local) || "me";
   let handle = clean(name.split(/\s+/)[0] ?? "") || fromEmail;
@@ -111,18 +142,17 @@ export async function initOutboard(options: InitOptions): Promise<InitResult> {
 
   const config = {
     $schema: "outboard/v0.1",
-    site: { name: site, url: (options.url ?? "http://localhost:4400").replace(/\/+$/, "") },
+    site: { name: site, url: (options.url ?? (await localAddress(dir, repoRoot))).replace(/\/+$/, "") },
     agents,
     roles: { admin: { label: "Admin" }, editor: { label: "Editor" }, commenter: { label: "Commenter" } },
     tags: ["copy", "design", "bug", "seo", "a11y", "content", "layout"],
   };
   const users = { $schema: "outboard-users/v0.1", users: [{ email, name, handle, role: "admin" }] };
   await mkdir(root, { recursive: true });
-  await writeFile(configPath, `${JSON.stringify(config, null, 2)}\n`);
+  if (!keptConfig) await writeFile(configPath, `${JSON.stringify(config, null, 2)}\n`);
   await writeFile(usersPath, `${JSON.stringify(users, null, 2)}\n`);
   // Read both files back the way the server does: if the person isn't there, nobody could sign in.
-  const read = async (p: string) => JSON.parse(await readFile(p, "utf8")) as unknown;
-  const canSignIn = normalizeUsers(await read(usersPath), normalizeConfig(await read(configPath)).agents);
+  const canSignIn = normalizeUsers(await readJson(usersPath), normalizeConfig(await readJson(configPath)).agents);
   if (!canSignIn.some((u) => u.email === email && u.handle === handle)) {
     throw new Error(`${rootRel}/users.json was written, but Outboard doesn't read ${email} from it (handle “${handle}”), so nobody could sign in. Give them another handle in that file: lowercase letters, digits and dashes, and not an agent's id.`);
   }
@@ -132,7 +162,7 @@ export async function initOutboard(options: InitOptions): Promise<InitResult> {
   const ignoreBefore = await readFile(join(repoRoot, ".gitignore"), "utf8").catch(() => null);
   await ensureGitignored(repoRoot);
   const ignoreAfter = await readFile(join(repoRoot, ".gitignore"), "utf8").catch(() => null);
-  const files = [`${rootRel}/outboard.json`, `${rootRel}/users.json`, ...(agentsMd ? ["AGENTS.md"] : []), ...(ignoreAfter !== ignoreBefore ? [".gitignore"] : [])];
+  const files = [...(keptConfig ? [] : [`${rootRel}/outboard.json`]), `${rootRel}/users.json`, ...(agentsMd ? ["AGENTS.md"] : []), ...(ignoreAfter !== ignoreBefore ? [".gitignore"] : [])];
 
   let committed = false;
   if (options.commit !== false) {
@@ -144,5 +174,5 @@ export async function initOutboard(options: InitOptions): Promise<InitResult> {
       // No git identity, say: the files are written; committing is the person's call.
     }
   }
-  return { repoRoot, files, site, committed };
+  return { repoRoot, files, site, committed, keptConfig, url: shipped?.site.url || config.site.url };
 }

@@ -4,8 +4,32 @@ What changed in `@nocodesupplyco/outboard`, newest first. While Outboard
 is 0.x, a minor version (0.1 to 0.2) may change a file format, an option
 or a route; this file says so when one does.
 
-## Unreleased
+## 0.1.10 (unreleased)
 
+- A new site in one click: `templates/cloudflare-astro` and
+  `templates/vercel-next` are sites that stand on their own, behind a
+  Deploy to Cloudflare and a Deploy with Vercel button in the README. The
+  button copies one into a new repository, builds it and puts it online,
+  and asks for no keys. `scripts/make-templates.mjs` makes them from the
+  starters and the Worker files `deploy cloudflare` writes.
+- A deployment needs one secret, its GitHub token. Unset,
+  `OUTBOARD_GITHUB_REPO` is the repository the host built from (Vercel
+  says; on Cloudflare's Workers Builds an Astro build reads its own
+  `origin`), used only where a token or app is set. Unset,
+  `OUTBOARD_SECRET` is a key made from the token (HMAC-SHA256): a new
+  token then signs everyone out, and setting `OUTBOARD_SECRET` avoids
+  that. Unset on Vercel, `OUTBOARD_URL` is the project's production
+  address, so a branch's preview there now uses the live Outboard without
+  being told; set `OUTBOARD_URL` to choose another.
+- A deployment with a repository and no token says so: `/outboard` shows
+  "One step left", with the link that makes the token and where the host
+  takes it, where it used to fail.
+- The first person claims a site nobody can sign in to yet. While
+  `users.json` is empty on a deployment with a token, the sign-in page
+  asks for a name, an email and the token again, makes them the admin
+  (`POST /outboard/api/auth/claim`), names the site's address in
+  `outboard.json` when it has none, and offers a passkey. It closes once
+  anyone is in `users.json`.
 - The content editor shows a body written in HTML as formatted text. A
   Markdown file whose body is a CMS's rich text (`<p>`, `<h2>`, lists,
   quotes, links, bold and italic) opened as a stack of raw "HTML" boxes;
@@ -25,6 +49,28 @@ or a route; this file says so when one does.
   the item's agent, in the item's own conversation, what the item means
   and what fixing it would change, and to change nothing. After a reply it
   is "Discuss" with the reply count, as before.
+
+## 0.1.9 (2026-12-17)
+
+- Edit mode saves words on a deployed Astro or Next.js site. A built page
+  carries no source position, so a save looked only for the page's HTML
+  file and answered that it couldn't find the words. It now looks in the
+  page's route file, then through the site's templates, and changes the
+  words where one element shows them; the element's tag settles several.
+  `PATCH /outboard/api/text` takes an optional `tag`.
+- In `astro dev`, an element's `data-outboard-src` names its own line and
+  column in the `.astro` file again. Astro compiled the component before
+  Outboard marked it, so a comment's place, and what an agent was told,
+  counted through the compiled code.
+- `init` works on a template that ships `outboard.json`: when nobody is in
+  `users.json` yet it adds you as the first admin and keeps the settings.
+- `init` without `--url` sets `site.url` to the dev address of the
+  framework the site is on (Astro 4321, Next.js 3000), not `serve`'s 4400.
+- `doctor` says when a site on Netlify or Vercel builds on every commit,
+  a comment's included, and gives the `ignore` or `ignoreCommand` line
+  that skips a build of Outboard's own files.
+- A thread file is a supported read for other tools: the contracts say
+  how a breaking change to `outboard-thread/v0.1` will be signalled.
 
 ## 0.1.8 (2026-12-16)
 

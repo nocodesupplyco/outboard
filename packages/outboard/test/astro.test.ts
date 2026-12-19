@@ -1,5 +1,7 @@
 import { fileURLToPath } from "node:url";
-import { existsSync } from "node:fs";
+import { spawn } from "node:child_process";
+import { existsSync, readFileSync } from "node:fs";
+import { join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
 import outboard, { OPTIONS_KEY, VIRTUAL_CORPUS, VIRTUAL_OPTIONS } from "../src/astro/index.js";
 
@@ -123,4 +125,31 @@ describe("the Astro integration", () => {
     expect(live.middleware).toHaveLength(0);
     expect(live.corpus).toEqual({});
   });
+});
+
+describe("dev source annotation on a real Astro dev server", () => {
+  // Astro compiles a component in a `pre` transform ahead of an integration's plugins, so the
+  // annotation has to reach the template first. Only a real server shows whether it does.
+  it("writes each element's own line and column in the .astro file", async () => {
+    const root = fileURLToPath(new URL("../../../examples/starter-astro/", import.meta.url));
+    const page = readFileSync(`${root}src/pages/index.astro`, "utf8");
+    const before = page.slice(0, page.indexOf("<h1"));
+    const line = before.split("\n").length;
+    const column = before.length - before.lastIndexOf("\n");
+    // The starter's own `astro dev`, with the built integration, as a site runs it.
+    const port = 4487;
+    // The test runner's own variables would start Astro in its test mode, which serves no pages.
+    const env = Object.fromEntries(Object.entries({ ...process.env, ASTRO_TELEMETRY_DISABLED: "1" }).filter(([k]) => !/^(VITEST|VITE_|NODE_ENV$|MODE$|TEST$|DEV$|PROD$|SSR$|BASE_URL$)/.test(k)));
+    const child = spawn(process.execPath, [join(root, "node_modules/astro/bin/astro.mjs"), "dev", "--port", String(port), "--ignore-lock"], { cwd: root, stdio: "ignore", env });
+    try {
+      let html = "";
+      for (let i = 0; i < 100 && !html.includes("<h1"); i++) {
+        await new Promise((r) => setTimeout(r, 300));
+        html = await fetch(`http://localhost:${port}/`).then((r) => r.text(), () => "");
+      }
+      expect(html).toMatch(new RegExp(`<h1 data-outboard-src="[^"]*src/pages/index\\.astro:${line}:${column}"`));
+    } finally {
+      child.kill();
+    }
+  }, 60_000);
 });

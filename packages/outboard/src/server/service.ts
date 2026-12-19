@@ -282,6 +282,40 @@ export class OutboardService {
     return users.map(userEntry);
   }
 
+  /** The first person on a deployment nobody can sign in to yet: users.json
+   *  gets them with a role that manages Outboard, and outboard.json the
+   *  site's address when `siteUrl` is given. Refused once users.json holds
+   *  anyone, checked as it is written, so two claims can't both land. */
+  async claim(person: { email: string; name: string; handle: string }, siteUrl: string | null): Promise<void> {
+    const { config } = await this.settings();
+    const role = config.roles.admin?.manage ? "admin" : Object.keys(config.roles).find((id) => config.roles[id]?.manage);
+    if (!role) throw new HttpError(409, "No role in outboard.json can manage Outboard, so nobody can be its first admin.");
+    const author = { name: person.name, email: person.email };
+    await this.writeSetting(
+      "users.json",
+      (raw) => {
+        const there = raw !== null && typeof raw === "object" && Array.isArray((raw as { users?: unknown }).users) ? (raw as { users: unknown[] }).users.length : 0;
+        if (there > 0) return { ok: false, error: "This site is already set up. Ask its admin for a sign-in link." };
+        return patchUsers(raw, [{ ...person, role }], config);
+      },
+      commitMessages.settings("people"),
+      author,
+    );
+    if (siteUrl) {
+      await this.writeSetting(
+        "outboard.json",
+        (raw) => {
+          const file: Record<string, unknown> = raw !== null && typeof raw === "object" && !Array.isArray(raw) ? { ...(raw as Record<string, unknown>) } : { $schema: "outboard/v0.1" };
+          const site = file.site !== null && typeof file.site === "object" && !Array.isArray(file.site) ? (file.site as Record<string, unknown>) : {};
+          file.site = { ...site, url: siteUrl };
+          return { ok: true, raw: file };
+        },
+        commitMessages.settings("the site’s address"),
+        author,
+      );
+    }
+  }
+
   /** The Users page's list, saved: one commit to users.json as the admin. */
   async saveUsers(list: unknown, author: StoreAuthor): Promise<UserEntry[]> {
     const { config } = await this.settings();

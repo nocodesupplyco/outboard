@@ -39,6 +39,12 @@ export interface SignInPageInput {
   logo?: SiteLogo;
   /** Where signing in leads, when it is one of the site's gated pages: its title. */
   going?: string | null;
+  /** Nobody can sign in yet: the first person sets the site up, proving it
+   *  is theirs with the GitHub token the deployment holds. */
+  claim?: boolean;
+  /** The deployment has no way in to its repository yet: where to make the
+   *  token, and which host to give it to. Nothing else is offered. */
+  needsToken?: { repo: string; link: string; host: "cloudflare" | "vercel" | null } | null;
 }
 
 const CSS = `
@@ -139,6 +145,10 @@ button[disabled] { opacity: 0.45; cursor: default; }
 .dev a { color: var(--ink); font-weight: var(--wt); word-break: break-all; }
 .or { display: flex; align-items: center; gap: calc(var(--u) * 3); margin: calc(var(--u) * 4) 0 calc(var(--u) * 3); color: var(--faint); font-size: var(--ts); font-weight: var(--wts); line-height: var(--lhs); }
 .or::before, .or::after { content: ""; flex: 1; height: 1px; background: var(--rule-c); }
+.steps { margin: calc(var(--u) * 4) 0; padding-left: calc(var(--u) * 6); display: grid; gap: calc(var(--u) * 3); }
+.steps a { color: inherit; text-underline-offset: 2px; }
+#claim input + label { display: block; margin-top: calc(var(--u) * 5); }
+.steps code { font-family: "Outboard Geist Mono", ui-monospace, monospace; font-size: var(--ts); }
 .help { margin-top: calc(var(--u) * 3); font-size: var(--ts); font-weight: var(--wts); line-height: var(--lhs); }
 #passkey-error { margin-top: calc(var(--u) * 1.5); }
 /* An error takes room only when it says something. */
@@ -319,6 +329,26 @@ const SCRIPT = `
     showError("");
     send(v);
   });
+  var claim = document.getElementById("claim");
+  if (claim) claim.addEventListener("submit", function (e) {
+    e.preventDefault();
+    var say = function (m) { document.getElementById("claim-error").textContent = m; };
+    var go = document.getElementById("claim-submit");
+    var who = document.getElementById("claim-name").value.trim();
+    var at = document.getElementById("claim-email").value.trim();
+    var code = document.getElementById("claim-code").value.trim();
+    if (!who) { say("Enter your name."); return; }
+    if (!valid(at)) { say("Enter an email address like name@example.com."); return; }
+    if (!code) { say("Paste the GitHub token you gave this site."); return; }
+    say("");
+    go.disabled = true;
+    fetch(base + "/api/auth/claim", { method: "POST", headers: { "Content-Type": "application/json" }, credentials: "same-origin", body: JSON.stringify({ name: who, email: at, code: code, next: next }) })
+      .then(function (res) { return res.json().catch(function () { return {}; }).then(function (body) {
+        if (res.ok && body.then) { location.href = body.then; return; }
+        go.disabled = false;
+        say(body.error || "Outboard couldn’t be set up just now. Try again in a moment.");
+      }); }, function () { go.disabled = false; say("The site did not answer. Check your connection and try again."); });
+  });
   if (resend) resend.addEventListener("click", function () { send(sentTo.textContent); });
   if (signout) signout.addEventListener("click", function () {
     fetch(base + "/api/auth/signout", { method: "POST", headers: { "Content-Type": "application/json" }, credentials: "same-origin", body: JSON.stringify({ next: location.pathname + location.search }) })
@@ -388,6 +418,37 @@ export function signInPage(input: SignInPageInput): string {
         <button type="button" id="save-passkey">Save a passkey</button>
         <button type="button" class="secondary" id="not-now">Not now</button>
         <p class="error" id="save-error" role="alert"></p>
+      </section>`
+    : input.needsToken
+    ? `<h1>One step left</h1>
+      <p>Your site is online. Outboard keeps everything in <strong>${e(input.needsToken.repo)}</strong> on GitHub, and needs a token to save there.</p>
+      <ol class="steps">
+        <li><a href="${e(input.needsToken.link)}" target="_blank" rel="noopener">Make the token on GitHub</a>. Under Repository access choose “Only select repositories”, pick ${e(input.needsToken.repo.split("/")[1] ?? input.needsToken.repo)}, and press Generate.</li>
+        <li>${
+          input.needsToken.host === "cloudflare"
+            ? "In Cloudflare’s dashboard, open this Worker’s Settings, then Variables and Secrets, and add a secret named <code>OUTBOARD_GITHUB_TOKEN</code> with the token as its value."
+            : input.needsToken.host === "vercel"
+              ? "In Vercel, open this project’s Settings, then Environment Variables, add <code>OUTBOARD_GITHUB_TOKEN</code> with the token as its value, and redeploy."
+              : "Give it to your host as a secret named <code>OUTBOARD_GITHUB_TOKEN</code>, and redeploy if your host asks."
+        }</li>
+        <li>Come back to this page and reload it.</li>
+      </ol>
+      <a class="button" href="${e(base)}">Reload</a>`
+    : input.claim
+    ? `<section id="claim-start">
+        <h1>Set up Outboard</h1>
+        <p>You’re the first one here. Show this is your site with the GitHub token you gave it, and you’ll be its admin.</p>
+        <form id="claim" novalidate>
+          <label for="claim-name">Name</label>
+          <input id="claim-name" name="name" type="text" autocomplete="name" maxlength="60" required>
+          <label for="claim-email">Email</label>
+          <input id="claim-email" name="email" type="email" autocomplete="email" autocapitalize="none" autocorrect="off" spellcheck="false" inputmode="email" placeholder="name@example.com" required>
+          <label for="claim-code">GitHub token</label>
+          <input id="claim-code" name="code" type="password" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="go" aria-describedby="claim-error" required>
+          <p class="error" id="claim-error" role="alert"></p>
+          <button type="submit" id="claim-submit">Set up</button>
+        </form>
+        <p class="help">The token is only checked against the one this site already holds. It isn’t stored again or sent anywhere else.</p>
       </section>`
     : input.signedInAs
     ? `<h1>You’re signed in</h1>
