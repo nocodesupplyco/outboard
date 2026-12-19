@@ -18,6 +18,13 @@ or a route; this file says so when one does.
 - A picture written in HTML shows as the picture: an `<img>` alone or in
   its wrappers (a `<figure>`, a link, a CMS's own `<div>`s), with its
   `<figcaption>` or alt text beneath it, and its source kept as written.
+- An Inbox review item's actions sit in two tiers. What gets it done (an
+  item's `agent` actions, the first one primary) and talking it over are
+  buttons; Dismiss, a link, "Go to page" and Undo are quiet links beneath
+  them. Until someone has replied, the second button is "Explain": it asks
+  the item's agent, in the item's own conversation, what the item means
+  and what fixing it would change, and to change nothing. After a reply it
+  is "Discuss" with the reply count, as before.
 
 ## 0.1.8 (2026-12-16)
 
