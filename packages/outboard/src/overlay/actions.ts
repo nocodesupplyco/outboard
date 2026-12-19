@@ -17,7 +17,7 @@ import { gathers } from "./release-pages.js";
 import { clampSize, deviceOf, freshPreview, previewForComment, type Device, type Preview } from "./device.js";
 import { activeInside, coarseNow, isCompact } from "./layers.js";
 import { listOf, normalizePath, parseDeepLink, parsePinLink, threadLink } from "./list.js";
-import { page, pageMeta, pagePath, samePage, setProblemsBase, topPage } from "./page.js";
+import { page, pageMeta, pageName, pagePath, samePage, setProblemsBase, topPage } from "./page.js";
 import { onlyRearranged, showSaved } from "./inplace.js";
 import { releaseHue } from "./format.js";
 import { carryPrefs, saveHead, saveOpened, saveRead, savePrefs, saveSeen, type LastHead, type Prefs, type SavedView } from "./prefs.js";
@@ -88,7 +88,7 @@ export async function beat(): Promise<void> {
   if (!s.session) return;
   clearTimeout(closeTimer);
   try {
-    const { people } = await api.presence({ tab: TAB, page: location.pathname, title: document.title, scope: s.scope, state: s.mode === "idle" ? "viewing" : s.mode, ...(typing ? { at: typing } : {}) });
+    const { people } = await api.presence({ tab: TAB, page: location.pathname, title: pageName(document), scope: s.scope, state: s.mode === "idle" ? "viewing" : s.mode, ...(typing ? { at: typing } : {}) });
     store.set({ present: people });
     if (!document.hidden && sharesWith(people, s.session.user.handle, store.get().scope)) closeTimer = window.setTimeout(() => void beat(), CLOSE_MS);
   } catch {

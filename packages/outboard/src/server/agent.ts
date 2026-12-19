@@ -214,6 +214,10 @@ function systemPrompt(agent: AgentConfig, siteName: string, skills: string): str
 export const PROBLEMS_NOTE =
   "`meta.problems` lists what went wrong on the page load the comment was made on: uncaught errors and console.error calls (with the first lines of their stacks), requests that failed (`status` 0: it never loaded) and images that didn't draw. They may be the very thing the comment is about, or have nothing to do with it: use them when they explain it, and don't fix one nobody asked about unless it's in the way. `[redacted]` and `[email]` stand where secrets and addresses were taken out.";
 
+/** How a page is named in Outboard without touching what visitors and search engines see. */
+export const LABEL_NOTE =
+  'Outboard lists a page by its <title>. To name a page differently in Outboard alone (in Pages, search, comments), add `<meta name="outboard:label" content="…">` to that page\'s <head> in the site\'s own code and leave its <title> as it is; change the <title> only when the name visitors and search engines see should change.';
+
 function requestText(thread: Thread, branch: string, pageUrl: string, corpusPath: string | null, outboardRoot: string): string {
   const allow = thread.agent?.allow;
   return [
@@ -222,6 +226,7 @@ function requestText(thread: Thread, branch: string, pageUrl: string, corpusPath
     corpusPath !== null ? `The corpus is at ${corpusPath || "the repository root"}/.` : "This site has no corpus: its words live in its pages.",
     `Outboard's own files (${outboardRoot}/) are not yours to change${corpusPath !== null && !ownPath(outboardRoot, corpusPath) && corpusPath.startsWith(`${outboardRoot}/`) ? `, apart from the corpus inside it` : ""}.`,
     allow === "content" ? "The person who asked may change content only: change corpus entries, claims and assets, never the site's code. If the request needs code, reply with a question saying so, and that someone whose role allows it can ask." : "",
+    LABEL_NOTE,
     followUpGuidance(thread).trim(),
     thread.meta.problems?.length ? PROBLEMS_NOTE : "",
     thread.request?.kind === "page" ? `This is a new-page request: build a page at ${thread.page.path}.` : thread.review ? reviewGuidance(thread, branch) : isChat(thread) ? chatGuidance(thread, branch) : "",
@@ -243,6 +248,7 @@ function conversationText(conv: Conversation, branch: string, corpusPath: string
     corpusPath !== null ? `The corpus is at ${corpusPath || "the repository root"}/.` : "This site has no corpus: its words live in its pages.",
     `Outboard's own files (${outboardRoot}/) are not yours to change${corpusPath !== null && !ownPath(outboardRoot, corpusPath) && corpusPath.startsWith(`${outboardRoot}/`) ? `, apart from the corpus inside it` : ""}.`,
     conv.thread.agent?.allow === "content" ? "The person who asked may change content only: change corpus entries, claims and assets, never the site's code. If the request needs code, reply with a question saying so, and that someone whose role allows it can ask." : "",
+    LABEL_NOTE,
     "If it asks for a new page, choose a path no page uses yet (lowercase words joined by hyphens, like /careers) and build it as a new-page request is built: corpus entries and claims first when the site has a corpus, then the page in the site's own code, reusing its components and layout; say the page's path in your reply. Outboard adds the release's preview link to your reply, so don't write one.",
     "",
     "The conversation:",
@@ -847,7 +853,7 @@ async function work(deps: AgentDeps, agent: AgentConfig, target: WorkTarget): Pr
         }
         if (!res.ok) return `${path} answers ${res.status}.${note}`;
         const page = readPage(await res.text(), path);
-        return `Title: ${page.title}\nCorpus entries shown: ${page.entries.join(", ") || "none"}${note}\n\n${page.text.slice(0, 8000)}`;
+        return `Title: ${page.title}${page.label ? `\nName in Outboard: ${page.label}` : ""}\nCorpus entries shown: ${page.entries.join(", ") || "none"}${note}\n\n${page.text.slice(0, 8000)}`;
       }
       case "view_page": {
         const path = typeof input.path === "string" && input.path.startsWith("/") ? input.path : null;

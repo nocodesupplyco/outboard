@@ -18,7 +18,7 @@ import type { IconPack, PackIcon, ThemeSettingDef } from "./themes/types.js";
 import { draftMessage, getApi, releaseState, setSidebar, togglePanel } from "./actions.js";
 import { addSiteBlock, addSiteCommand, addSitePage, SiteBoundary } from "./site-extend.js";
 import { shadow } from "./layers.js";
-import { page, pagePath } from "./page.js";
+import { page, pageName, pagePath } from "./page.js";
 import { panelById, panels, registerPanel, TAKEN_KEYS, type PanelBodyProps } from "./panel-registry.js";
 import { GENERAL_NAME } from "./format.js";
 import { store, useApp } from "./store.js";
@@ -45,7 +45,7 @@ function usePage(): PageInfo {
   // Drawn again when the panel is, which a navigation does.
   useApp((s) => s.view);
   // The page alone: pageMeta also reads the page's problems, a comment's business.
-  return { path: pagePath(), title: page().doc.title.trim() };
+  return { path: pagePath(), title: pageName(page().doc) };
 }
 
 function Item({ title, detail, icon, hint, onClick }: ItemProps) {
