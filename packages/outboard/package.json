@@ -105,6 +105,7 @@
   "scripts": {
     "build": "node build.mjs",
     "test": "vitest run",
+    "eval:agent": "vitest run --config vitest.eval.config.ts",
     "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p tsconfig.web.json --noEmit",
     "pack:npm": "node scripts/pack.mjs",
     "clean": "rm -rf dist .pack *.tsbuildinfo"

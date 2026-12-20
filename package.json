@@ -17,6 +17,7 @@
     "dev": "pnpm --filter outboard-astro-starter run dev",
     "build": "pnpm -r run build",
     "test": "pnpm -r run test",
+    "eval:agent": "pnpm --filter @nocodesupplyco/outboard run eval:agent",
     "typecheck": "pnpm -r run typecheck",
     "clean": "pnpm -r run clean",
     "validate": "pnpm build && node packages/data/validator/dist/cli.js validate fixtures/corpus"

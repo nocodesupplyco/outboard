@@ -6,6 +6,23 @@ or a route; this file says so when one does.
 
 ## 0.1.10 (unreleased)
 
+- The built-in agent holds up better on a long or interrupted request.
+  A run its host stopped and tried again takes its thread back at once
+  (it waited ten minutes before), and any run that starts over is told
+  what its thread already committed on the draft, so it carries on from
+  there. On a long run the oldest tool results are cleared on the
+  server (a beta of Anthropic's API, `context-management-2025-06-27`), so
+  it stays inside what the model can read. A run that makes one call
+  five times in a row, or uses more than three million tokens, stops and
+  says so. `read_file` reads a long file in parts, by line, and reads
+  the model asks for together run side by side.
+- Each run's record (`agent.timing` on the thread) now also keeps its
+  turns, its tokens (`usage`), the tools that failed and how it ended
+  (`end`).
+- `pnpm eval:agent` measures the built-in agent: 23 requests put to the
+  real writer on two small sites, each checked in the files, with the
+  time, turns, tokens and cost of each (`packages/outboard/evals/`). It
+  needs a writer key and is not part of the tests.
 - A page can have its own name in Outboard. Add `<meta
   name="outboard:label" content="Home">` to a page's head and Pages,
   search, comments and who's here call it that; its `<title>`, the one
