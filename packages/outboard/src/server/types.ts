@@ -363,18 +363,40 @@ export interface ThreadAgent {
   /** How the built-in agent's last run spent its time, set with its
    *  final reply: the whole run and each step, in milliseconds. */
   timing?: AgentTiming;
+  /** The run that has the thread while it is `working`, as its host
+   *  names it: the same run, tried again after its host stopped it, takes
+   *  the thread back at once. Absent where runs have no name. */
+  run?: string;
 }
 
-/** One built-in run's time: `queued` from the request to the start,
+/** One built-in run's record: `queued` from the request to the start,
  *  `ms` from the start to the final reply, and each step in order — a model
- *  turn (with the tokens it wrote), a tool, or a wait inside one. */
+ *  turn (with the tokens it wrote), a tool (`failed` when it answered
+ *  with an error), or a wait inside one. */
 export interface AgentTiming {
   queued: number;
   /** Of `queued`, the time the run spent on the host's queue, from its
    *  send to its consumer; absent where runs aren't queued. */
   queue?: number;
   ms: number;
-  steps: { step: string; ms: number; tokens?: number }[];
+  steps: { step: string; ms: number; tokens?: number; failed?: true }[];
+  /** How many times the model was asked. */
+  turns?: number;
+  /** The tokens the whole run used: read fresh (`input`), read from
+   *  the cache, written to it, and written by the model (`output`). */
+  usage?: AgentUsage;
+  /** How the run ended: with its own reply (`done`, `question`), or
+   *  because the model declined (`refusal`), it ran out of turns (`turns`)
+   *  or tokens (`budget`), repeated one call (`loop`), outgrew what the
+   *  model can read (`context`), or failed (`error`). */
+  end?: "done" | "question" | "refusal" | "turns" | "budget" | "loop" | "context" | "error";
+}
+
+export interface AgentUsage {
+  input: number;
+  cacheRead: number;
+  cacheWrite: number;
+  output: number;
 }
 
 export interface Tag {

@@ -99,7 +99,7 @@ describe("writerClient", () => {
       { type: "thinking", thinking: "", signature: "sig" },
       { type: "tool_use", id: "toolu_1", name: "read_page", input: { path: "/" }, caller: { type: "direct" } },
     ];
-    const { fetch, bodies } = endpoint({ content, stop_reason: "tool_use" });
+    const { fetch, bodies, betas } = endpoint({ content, stop_reason: "tool_use" });
     const system = [{ type: "text" as const, text: "You are the agent.", cache_control: { type: "ephemeral" as const } }];
     const tools = [{ name: "read_page", description: "A page.", input_schema: { type: "object" as const, properties: { path: { type: "string" } }, required: ["path"] } }];
     const res = await writerClient({ fetch })!.turn({ system, messages: [{ role: "user", content: "Request 1" }], tools, effort: "medium", model: "claude-sonnet-5-5" });
@@ -107,6 +107,9 @@ describe("writerClient", () => {
     expect(res.content).toEqual(content);
     const body = bodies[0]!;
     expect(body).toMatchObject({ model: "claude-sonnet-5-5", max_tokens: 16_000, output_config: { effort: "medium" }, cache_control: { type: "ephemeral" }, system, tools });
-    expect(Object.keys(body).sort()).toEqual(["cache_control", "fallbacks", "max_tokens", "messages", "model", "output_config", "system", "tools"]);
+    expect(Object.keys(body).sort()).toEqual(["cache_control", "context_management", "fallbacks", "max_tokens", "messages", "model", "output_config", "system", "tools"]);
+    // A long run's old tool results are cleared on the server, late and in bulk.
+    expect(body.context_management).toEqual({ edits: [{ type: "clear_tool_uses_20250919", trigger: { type: "input_tokens", value: 100_000 }, keep: { type: "tool_uses", value: 6 }, clear_at_least: { type: "input_tokens", value: 30_000 } }] });
+    expect(betas[0]).toBe("context-management-2025-06-27,server-side-fallback-2026-07-01");
   });
 });

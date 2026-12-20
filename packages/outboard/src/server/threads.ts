@@ -278,10 +278,11 @@ export function deleteComment(thread: Thread, commentId: string): Thread | null 
 
 /** The agent picks a thread up: `working`. No line is written: the agent's
  *  status row says it is working, and its reply carries its own time. */
-export function agentStart(thread: Thread, agent: AgentConfig, at: string): Thread {
+export function agentStart(thread: Thread, agent: AgentConfig, at: string, run?: string): Thread {
   const current = thread.agent;
-  const state: ThreadAgent = current && current.id === agent.id ? { ...current, state: "working", updatedAt: at } : { id: agent.id, state: "working", requestedBy: current?.requestedBy ?? thread.comments[0]?.author ?? agent.id, requestedAt: current?.requestedAt ?? at, updatedAt: at };
-  return { ...thread, agent: state };
+  const { run: _was, ...kept } = current ?? ({} as Partial<ThreadAgent>);
+  const state: ThreadAgent = current && current.id === agent.id ? { ...(kept as ThreadAgent), state: "working", updatedAt: at } : { id: agent.id, state: "working", requestedBy: current?.requestedBy ?? thread.comments[0]?.author ?? agent.id, requestedAt: current?.requestedAt ?? at, updatedAt: at };
+  return { ...thread, agent: run ? { ...state, run } : state };
 }
 
 /** The site's default agent: the one marked, else the first. */

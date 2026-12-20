@@ -83,6 +83,18 @@ type Adapter = (setup: ModelSetup & { apiKey: string }, options: ClientOptions) 
 const FALLBACK_BETA = "server-side-fallback-2026-07-01";
 const FALLBACK_MODELS = /^claude-(?:sonnet-5-5|opus-5-5|opus-5|fable-5-1|fable-5)(?:-\d{8})?$/;
 const fallbackFor = (model: string) => (FALLBACK_MODELS.test(model) ? { betas: [FALLBACK_BETA], fallbacks: "default" as const } : {});
+
+// A long run's old tool results are cleared on the server: the files it
+// read and the pictures it took many turns ago, which it no longer needs
+// word for word, so a request of many steps stays inside what the model can
+// read and each turn stays quick. Nothing is cleared until the
+// conversation passes 100,000 tokens, and then only when at least 30,000
+// can go, since a clearing rewrites the cache once. The newest tool
+// results always stay. The conversation Outboard holds is unchanged.
+const CONTEXT_BETA = "context-management-2025-06-27";
+const CLEAR_OLD_RESULTS = {
+  edits: [{ type: "clear_tool_uses_20250919" as const, trigger: { type: "input_tokens" as const, value: 100_000 }, keep: { type: "tool_uses" as const, value: 6 }, clear_at_least: { type: "input_tokens" as const, value: 30_000 } }],
+};
 const withoutMarkers = (res: Anthropic.Beta.BetaMessage): Anthropic.Message => ({ ...res, content: res.content.filter((b) => b.type !== "fallback") }) as unknown as Anthropic.Message;
 
 /** What the server says when the writer's key is set and its provider's SDK isn't installed. */
@@ -160,7 +172,9 @@ const anthropic: Adapter = (setup, options) => {
         system,
         messages: messages as Anthropic.Beta.BetaMessageParam[],
         tools,
-        ...fallbackFor(m),
+        context_management: CLEAR_OLD_RESULTS,
+        betas: [CONTEXT_BETA, ...(fallbackFor(m).betas ?? [])],
+        ...(fallbackFor(m).fallbacks ? { fallbacks: fallbackFor(m).fallbacks } : {}),
       });
       return withoutMarkers(res);
     },

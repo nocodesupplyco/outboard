@@ -3173,8 +3173,10 @@ export function createOutboard(options: OutboardOptions = {}): Outboard {
       }
       if (!thread?.agent || thread.resolved) return;
       // A run that stopped half done (its host stopped it) is picked up again.
-      const stuck = thread.agent.state === "working" && Date.parse(thread.agent.updatedAt) < Date.now() - STALE_RUN_MS;
-      await runner.run(stuck ? { ...thread, agent: { ...thread.agent, state: "queued" } } : thread, settings.config.agents, typeof sent === "number" && sent <= received ? { queue: received - sent } : undefined);
+      // So is this very run, tried again by its host: a job is named by when it was sent.
+      const run = typeof sent === "number" ? String(sent) : undefined;
+      const stuck = thread.agent.state === "working" && (Date.parse(thread.agent.updatedAt) < Date.now() - STALE_RUN_MS || (run !== undefined && thread.agent.run === run));
+      await runner.run(stuck ? { ...thread, agent: { ...thread.agent, state: "queued" } } : thread, settings.config.agents, typeof sent === "number" ? { ...(sent <= received ? { queue: received - sent } : {}), run } : undefined);
     },
   };
 }

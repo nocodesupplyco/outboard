@@ -316,13 +316,26 @@ number within its scope: 1, 2, 3… — the next is max+1.
   after the reply is saved (`<Agent> picks up a reply on #n`, as the
   person); without one a keyword rule decides inline. Never while it is
   `queued` or `working`, and never for a role whose `agent` is `none`.
-- The built-in agent's final reply sets `agent.timing`:
-  `{ queued, queue?, ms, steps: [{ step, ms, tokens? }] }` — milliseconds from the
+- The built-in agent's final reply sets `agent.timing`, the run's record:
+  `{ queued, queue?, ms, steps: [{ step, ms, tokens?, failed? }], turns, usage, end }` — milliseconds from the
   request to the run's start (of which `queue` is the time the run spent on
   a host's queue, from `sent` to its consumer), from the start to the reply, and each step
-  in order: `model` (a turn, with the tokens it wrote), a tool by name,
+  in order: `model` (a turn, with the tokens it wrote), a tool by name
+  (`failed: true` when it answered with an error),
   `wait: before picture`, `wait: preview build`, `capture` and `after
-  picture`. It is kept until the next run replaces it.
+  picture`. `turns` counts the model's turns; `usage` is the run's tokens,
+  `{ input, cacheRead, cacheWrite, output }`; `end` is how it ended: `done`
+  or `question` with a reply of its own, else `refusal`, `turns` (40 by
+  default), `budget` (three million tokens by default), `loop` (one call
+  made five times in a row), `context` (the conversation outgrew the
+  model) or `error`. It is kept until the next run replaces it.
+- `agent.run` names the run that has a `working` thread, where its host
+  names runs (a dispatched job, by when it was sent): the same run, tried
+  again after its host stopped it, takes the thread back at once; any
+  other waits until it has been `working` for ten minutes.
+- A run is told what its thread's requests already committed on the
+  draft (the commits whose subject ends `(#n)`), so one that starts
+  over carries on from them.
 - `edited` on a comment is when its author last changed its words;
   absent if never. Only the author edits, never an agent's reply;
   an edit that adds an agent's mention queues it as a new mention would.

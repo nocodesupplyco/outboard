@@ -701,6 +701,120 @@ describe("the built-in agent", () => {
     expect(said).toEqual(["Headline done.", "Subtitle done."]);
     expect(body.threads[0].agent.state).toBe("done");
   });
+  describe("the run's record and its limits", () => {
+    const PAGE = "outboard/content/pages/pricing/content.json";
+    const ask = async (outboard: ReturnType<typeof setup>["outboard"], body = "@claude tidy this page") => {
+      const cobie = await signIn(outboard, "cobie@example.com");
+      await cobie.json("POST", "/outboard/api/threads", { page: { path: "/pricing" }, anchor: null, meta: {}, body });
+      await outboard.idle();
+      return { cobie, thread: (await cobie.json("GET", "/outboard/api/threads")).body.threads[0] };
+    };
+
+    it("keeps the turns, the tokens, the tools that failed and how it ended", async () => {
+      let n = 0;
+      const turns: Anthropic.ContentBlock[][] = [[use("read_file", { path: "nope.txt" })], [use("reply", { body: "No such file.", state: "question" })]];
+      const model: AgentModel = async (req) => ({ id: "m", type: "message", role: "assistant", model: req.model, content: turns[n++]!, stop_reason: "tool_use", stop_sequence: null, usage: { input_tokens: 10, output_tokens: 5, cache_read_input_tokens: 100, cache_creation_input_tokens: 20 } }) as unknown as Anthropic.Message;
+      const { thread } = await ask(setup(model).outboard);
+      expect(thread.agent.timing).toMatchObject({ turns: 2, usage: { input: 20, cacheRead: 200, cacheWrite: 40, output: 10 }, end: "question" });
+      expect(thread.agent.timing.steps.find((x: { step: string }) => x.step === "read_file")).toMatchObject({ failed: true });
+    });
+
+    it("reads a long file in parts, by line", async () => {
+      const long = Array.from({ length: 3000 }, (_, i) => `line ${i + 1} ${"x".repeat(40)}`).join("\n");
+      let got: ReturnType<typeof lastResults> = [];
+      const { model } = scripted([
+        () => [use("read_file", { path: "long.txt" }), use("read_file", { path: "long.txt", from: 2990, to: 2992 }), use("read_file", { path: "long.txt", from: 4000 })],
+        (req) => ((got = lastResults(req)), [use("reply", { body: "Read.", state: "done" })]),
+      ]);
+      const { outboard, store } = setup(model);
+      store.put("main", "long.txt", long);
+      await ask(outboard);
+      expect(got[0]!.text).toMatch(/^ {3}1 {2}line 1 /);
+      const through = Number(/… \(lines 1–(\d+) of 3000; read on with from: (\d+)\)$/.exec(got[0]!.text)?.[1]);
+      expect(through).toBeGreaterThan(1000);
+      expect(got[0]!.text).toContain(`read on with from: ${through + 1}`);
+      expect(got[1]!.text).toBe(`2990  line 2990 ${"x".repeat(40)}\n2991  line 2991 ${"x".repeat(40)}\n2992  line 2992 ${"x".repeat(40)}\n… (lines 2990–2992 of 3000)`);
+      expect(got[2]).toMatchObject({ error: true, text: expect.stringMatching(/has 3000 lines/) });
+    });
+
+    it("runs reads asked for together side by side, and anything else in turn", async () => {
+      let open = 0;
+      let most = 0;
+      const { model } = scripted([
+        () => [use("read_page", { path: "/pricing" }), use("read_page", { path: "/" }), use("read_page", { path: "/about" })],
+        () => [use("reply", { body: "Read.", state: "done" })],
+      ]);
+      const siteFetch = (async () => {
+        most = Math.max(most, ++open);
+        await new Promise((r) => setTimeout(r, 20));
+        open--;
+        return new Response("<html><head><title>P</title></head><body><p>Hi</p></body></html>", { headers: { "content-type": "text/html" } });
+      }) as typeof fetch;
+      await ask(setup(model, undefined, { siteFetch }).outboard);
+      expect(most).toBe(3);
+    });
+
+    it("says so when one call is made over and over, and stops the run at the fifth", async () => {
+      const said: string[] = [];
+      const again = (req: Parameters<AgentModel>[0]) => (said.push(lastResults(req)[0]!.text), [use("read_file", { path: PAGE })]);
+      const { model, seen } = scripted([() => [use("read_file", { path: PAGE })], again, again, again, again, again, again]);
+      const { thread } = await ask(setup(model).outboard);
+      expect(seen).toHaveLength(5);
+      expect(said[2]).toMatch(/exact call 3 times in a row/);
+      expect(thread.comments.at(-1)).toMatchObject({ kind: "question", body: expect.stringMatching(/stuck repeating one step/) });
+      expect(thread.agent.timing.end).toBe("loop");
+    });
+
+    it("stops at the most tokens a request may use, and when the conversation outgrows the model", async () => {
+      const big: AgentModel = async (req) => ({ id: "m", type: "message", role: "assistant", model: req.model, content: [use("list_files", { dir: `d${Math.random()}` })], stop_reason: "tool_use", stop_sequence: null, usage: { input_tokens: 2_000_000, output_tokens: 1 } }) as unknown as Anthropic.Message;
+      const spent = await ask(setup(big).outboard);
+      expect(spent.thread.agent.timing).toMatchObject({ turns: 2, end: "budget" });
+      expect(spent.thread.comments.at(-1).body).toMatch(/more reading and writing than one request may use/);
+
+      const long: AgentModel = async () => Promise.reject(new Error("400 invalid_request_error: prompt is too long: 1200000 tokens > 1000000 maximum"));
+      const over = await ask(setup(long).outboard);
+      expect(over.thread.agent.timing.end).toBe("context");
+      expect(over.thread.comments.at(-1).body).toMatch(/longer than I can read in one go/);
+    });
+
+    it("tells a later run what the thread's requests already committed on its draft", async () => {
+      const { model, seen } = scripted([
+        () => [use("edit_file", { path: PAGE, old_text: '"title": "Pricing"', new_text: '"title": "Plans"', message: "Page title: Plans" })],
+        () => [use("reply", { body: "Renamed.", state: "done" })],
+        () => [use("reply", { body: "Nothing more to do.", state: "done" })],
+      ]);
+      const { outboard } = setup(model);
+      const cobie = await signIn(outboard, "cobie@example.com");
+      await cobie.json("POST", "/outboard/api/releases", { name: "Spring" });
+      await cobie.json("POST", "/outboard/api/threads", { page: { path: "/pricing" }, anchor: null, meta: {}, body: "@claude call this page Plans" });
+      await outboard.idle();
+      const scope = (await cobie.json("GET", "/outboard/api/threads")).body.threads[0].scope;
+      await cobie.json("POST", `/outboard/api/threads/${scope}/1/comments`, { body: "@claude anything else to do?" });
+      await outboard.idle();
+      const text = (req: Parameters<AgentModel>[0]) => (req.messages[0]!.content as Anthropic.TextBlockParam[])[0]!.text;
+      expect(text(seen[0]!)).not.toMatch(/Already committed/);
+      expect(text(seen[2]!)).toMatch(/Already committed on outboard\/spring for this thread, oldest first[^\n]*\n- Page title: Plans \(#1\) — Claude\n/);
+    });
+
+    it("lets a run its host tries again take its thread back at once, and no other run", async () => {
+      const { model } = scripted([() => [use("reply", { body: "Done after all.", state: "done" })]]);
+      const jobs: { thread: string; sent?: number }[] = [];
+      const { outboard, store } = setup(model, undefined, { agentDispatch: async (job) => void jobs.push(job) });
+      const cobie = await signIn(outboard, "cobie@example.com");
+      await cobie.json("POST", "/outboard/api/threads", { page: { path: "/pricing" }, anchor: null, meta: {}, body: "@claude tidy this page" });
+      await outboard.idle();
+      // The run started and its host stopped it: the thread is left working, in its name.
+      const file = "outboard/threads/main/1.json";
+      const left = JSON.parse(dec(await store.read("main", file)));
+      store.put("main", file, JSON.stringify({ ...left, agent: { ...left.agent, state: "working", updatedAt: new Date().toISOString(), run: "1000" } }));
+      const state = async () => (await cobie.json("GET", "/outboard/api/threads")).body.threads[0].agent;
+      await outboard.work("main/1", undefined, 2000);
+      expect((await state()).state).toBe("working");
+      await outboard.work("main/1", undefined, 1000);
+      expect(await state()).toMatchObject({ state: "done" });
+    });
+  });
+
   describe("several at once", () => {
     const AGENTS = [{ id: "claude", name: "Claude", context: "You edit the test site.", skills: [], runtime: "builtin", quickModel: "off" }];
     const FILE = "outboard/content/pages/pricing/content.json";
