@@ -218,7 +218,7 @@ export function CardTop({ thread }: { thread: Thread }) {
         </h3>
         {/* A task's run: named for the task, marked as one, sent as its owner. */}
         {thread.task && (
-          <span className="msg__task" title={`Sent by the task as ${displayName(first.author)}`}>
+          <span className="tag mono" title={`Sent by the task as ${displayName(first.author)}`}>
             Task
           </span>
         )}

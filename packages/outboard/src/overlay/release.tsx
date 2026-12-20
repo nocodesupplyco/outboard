@@ -237,7 +237,7 @@ const Lines = ({ c }: { c: CodeChange }) => (
 );
 /** New and removed say so beside the name, as the Pages panel's rows do; an edit is the usual case and says nothing. */
 const STATUS_TAG = ({ status }: { status: keyof typeof STATUS }) =>
-  status === "modified" ? null : <span className={`tag mono nav__tag nav__tag--${status === "added" ? "added" : "deleted"}`}>{status === "added" ? "New" : "Removed"}</span>;
+  status === "modified" ? null : <span className={`tag mono tag--${status === "added" ? "ok" : "danger"}`}>{status === "added" ? "New" : "Removed"}</span>;
 
 /** The meta line, mono as the gallery has it: where the change is, then the comments that asked for it. */
 function Meta({ parts, refs }: { parts: ReactNode[]; refs: ReactNode }) {

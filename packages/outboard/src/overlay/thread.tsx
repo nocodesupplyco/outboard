@@ -95,11 +95,11 @@ function CommentRow({ thread, comment, latest, status }: { thread: Thread; comme
           </span>
           <time className="msg__time mono" dateTime={comment.at} title={absoluteTime(comment.at)}>
             {sending ? "Sending…" : relativeTime(comment.at)}
-            {comment.edited && <span className="msg__edited" title={`Edited ${absoluteTime(comment.edited)}`}> · Edited</span>}
           </time>
+          {comment.edited && <span className="msg__edited mono" title={`Edited ${absoluteTime(comment.edited)}`}>· Edited</span>}
           {/* What kind of reply this is sits at the row's end, so a name and its time read the same on every reply. */}
-          {task && <span className="msg__label msg__task">Task</span>}
-          {comment.kind === "question" && <span className="msg__label msg__flag">Question</span>}
+          {task && <span className="tag mono msg__label">Task</span>}
+          {comment.kind === "question" && <span className="tag mono tag--warn msg__label">Question</span>}
           {canDelete && (
             <>
               <Tip text="More">

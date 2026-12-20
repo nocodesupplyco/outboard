@@ -6,9 +6,15 @@ or a route; this file says so when one does.
 
 ## 0.1.10 (unreleased)
 
-- In a thread, a reply's "Question" label sits at the end of its top
-  row, beside the menu, so a name and its time read the same on every
-  reply.
+- One tag everywhere. New, Removed, Undone, a settings row's tag, and now
+  a reply's "Question" and a task's "Task" are the same small label: one
+  size (a little smaller than before), green, amber or red when the colour
+  says something. In a thread it sits at the end of the reply's top row,
+  level with the menu, so a name and its time read the same on every
+  reply; when the row is short of room, "Edited" gives way before the
+  name does. The classes are `tag` with `tag--ok`, `tag--warn` and
+  `tag--danger`; `nav__tag`, `msg__flag` and `msg__task` are gone, for
+  any mod that used them.
 - A page can have its own name in Outboard. Add `<meta
   name="outboard:label" content="Home">` to a page's head and Pages,
   search, comments and who's here call it that; its `<title>`, the one
