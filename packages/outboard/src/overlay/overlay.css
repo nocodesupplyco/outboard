@@ -849,15 +849,16 @@ b, strong { font-weight: var(--wt); }
   font-size: var(--ts); font-weight: var(--wts); line-height: var(--lhs); overflow-wrap: anywhere;
   display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden;
 }
-/* The agent's state shares the toolbar's row, left of the tools. Where the row is too narrow for both
-   (a card in a phone's list, beside Thread) it takes the line above the tools, whole; an ellipsis only past that. */
-.card__status { display: flex; align-items: center; gap: calc(var(--u) * 4); flex: 0 1 auto; max-width: 100%; min-width: 0; margin: 0; overflow: hidden; white-space: nowrap; }
+/* The agent's state is a filled row of its own above the tools, the same place in the list and in a thread, whatever
+   the width or the text size (sharing the tools' row wrapped them on a phone's list). */
+.card__status { display: flex; align-items: center; gap: calc(var(--u) * 4); min-width: 0; margin: 0; padding: calc(var(--u) * 2) calc(var(--ui) * 3); border-radius: var(--rseg); background: var(--well); overflow: hidden; white-space: nowrap; }
 .card__status .status { min-width: 0; }
 .status__text { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-.card__bar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--u) calc(var(--u) * 2); min-height: var(--hs); }
-.card__tools { display: flex; align-items: center; gap: 2px; margin-left: auto; }
+/* The tools start under the words, their glyphs on the text's left edge; Thread ends the row. */
+.card__bar { display: flex; align-items: center; min-height: var(--hs); }
+.card__tools { display: flex; align-items: center; gap: 2px; flex: 1 1 auto; min-width: 0; margin-inline: calc(var(--ui) * -2); }
 /* The one borderless text button: it sits in the card's row of icon tools, an icon leading its words, and reads as one of them. */
-.card__thread { margin-left: var(--ui); border-color: transparent; background: transparent; color: var(--muted); }
+.card__thread { margin-left: auto; border-color: transparent; background: transparent; color: var(--muted); }
 @media (hover: hover) { .card__thread:hover:not(:disabled) { color: var(--ink); } }
 
 /* ------------------------------------------------------------ thread */

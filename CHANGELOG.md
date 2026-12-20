@@ -6,6 +6,11 @@ or a route; this file says so when one does.
 
 ## 0.1.10 (unreleased)
 
+- An agent's status on a comment ("Claude has a question", "Waiting for
+  Claude") is a filled row of its own above the comment's buttons, in the
+  chat's list and inside a thread alike. It used to share the buttons'
+  row and push them to a second line on a phone. The details, tags and
+  page buttons now sit on the left of that row, and Thread on the right.
 - A page can have its own name in Outboard. Add `<meta
   name="outboard:label" content="Home">` to a page's head and Pages,
   search, comments and who's here call it that; its `<title>`, the one

@@ -296,27 +296,27 @@ export function CardBody({ thread, orphan, inThread = false }: { thread: Thread;
         )
       )}
       {first.attachments?.length ? <Attachments scope={thread.scope} names={first.attachments} by={displayName(first.author)} /> : null}
+      {/* The agent's state, and a lost element, get a filled row of their own above the tools. */}
+      {(line || orphan) && (
+        <p className="card__status" role={inThread ? "status" : undefined}>
+          {line && (
+            <span className={`status status--${thread.agent?.state}`}>
+              <span className="status__dot" aria-hidden="true" />
+              <span className="status__text">
+                <AgentLineText thread={thread} text={line} />
+              </span>
+            </span>
+          )}
+          {/* Its element is gone from this page, often because the comment asked for that. */}
+          {orphan && (
+            <span className="status status--orphan">
+              <span className="status__dot" aria-hidden="true" />
+              <span className="status__text">No longer on the page</span>
+            </span>
+          )}
+        </p>
+      )}
       <div className="card__bar">
-        {/* The agent's state, and a lost element, sit left of the tools on the same row. */}
-        {(line || orphan) && (
-          <p className="card__status" role={inThread ? "status" : undefined}>
-            {line && (
-              <span className={`status status--${thread.agent?.state}`}>
-                <span className="status__dot" aria-hidden="true" />
-                <span className="status__text">
-                  <AgentLineText thread={thread} text={line} />
-                </span>
-              </span>
-            )}
-            {/* Its element is gone from this page, often because the comment asked for that. */}
-            {orphan && (
-              <span className="status status--orphan">
-                <span className="status__dot" aria-hidden="true" />
-                <span className="status__text">No longer on the page</span>
-              </span>
-            )}
-          </p>
-        )}
         <div className="card__tools">
           <MetaButton thread={thread} />
           <TagButton thread={thread} />
