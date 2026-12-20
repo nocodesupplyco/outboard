@@ -868,6 +868,8 @@ b, strong { font-weight: var(--wt); }
 .card__status { display: flex; align-items: center; gap: calc(var(--u) * 4); flex: 0 1 auto; min-width: 0; margin: 0; overflow: hidden; white-space: nowrap; }
 .card__status .status { min-width: 0; }
 .status__text { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+/* On a comment the state is set like its date stamp: mono at the mono size, in sentence case. */
+.card__status .status__text { font: 400 var(--tm)/var(--lhm) var(--font-mono); }
 /* The one borderless text button: faces or an icon lead its words, on the text's left edge. */
 .card__thread { flex: none; gap: calc(var(--u) * 2); margin-left: calc(var(--ui) * -2); border-color: transparent; background: transparent; color: var(--muted); }
 .card__thread.has-faces { color: var(--ink); }

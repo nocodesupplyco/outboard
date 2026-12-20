@@ -21,7 +21,8 @@ or a route; this file says so when one does.
   there is one. The status used to share a row with four buttons and push
   them to a second line on a phone. Details (now Metadata), Tags, View
   screenshot and Go to page moved into the comment's ⋯ menu; Metadata and
-  Tags open in the menu's place, with a back arrow.
+  Tags open in the menu's place, with a back arrow. The status is set in
+  the date stamp's mono.
 - A page can have its own name in Outboard. Add `<meta
   name="outboard:label" content="Home">` to a page's head and Pages,
   search, comments and who's here call it that; its `<title>`, the one
