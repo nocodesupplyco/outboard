@@ -467,6 +467,8 @@ b, strong { font-weight: var(--wt); }
 .alert__changes .chg__entry { padding: calc(var(--u) * 1.5) 0; }
 .alert__diff { font-size: var(--ts); font-weight: var(--wts); line-height: var(--lhs); overflow-wrap: anywhere; }
 .alert__diff > .chg__text { display: inline; }
+.alert__sides { display: grid; gap: calc(var(--u) * 1.5); }
+.alert__facts dd.alert__src { font-family: var(--font-mono); font-size: var(--ts); line-height: var(--lhs); font-weight: 400; -webkit-user-select: text; user-select: text; }
 .alert__list { margin: 0; padding-left: calc(var(--ui) * 5); display: grid; gap: var(--u); overflow-wrap: anywhere; }
 .alert__facts { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: var(--u) calc(var(--u) * 4); margin: 0; font-size: var(--ts); line-height: var(--lhs); }
 .alert__facts > div { display: contents; }

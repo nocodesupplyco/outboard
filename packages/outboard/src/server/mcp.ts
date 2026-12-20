@@ -46,6 +46,8 @@ export interface McpDeps {
   capturable?: (url: string) => Promise<boolean>;
   /** QA mode's own run, as an agent asks for it: its report in words. */
   qa?: (scope: string, target: "release" | { path: string }, agent: AgentConfig) => Promise<string>;
+  /** The content check's findings for a scope, in words. */
+  formatting?: (scope: string) => Promise<string>;
 }
 
 export type Content = { type: "text"; text: string } | { type: "image"; data: string; mimeType: string };
@@ -160,6 +162,16 @@ export const TOOLS = [
         add: { type: "array", items: { type: "string" }, maxItems: 50, description: "Page paths, e.g. `/pricing`." },
         remove: { type: "array", items: { type: "string" }, maxItems: 50 },
       },
+      additionalProperties: false,
+    },
+  },
+  {
+    name: "check_formatting",
+    title: "Check content formatting",
+    description: "The content check, exactly as Outboard runs it for the inbox: how the site's Markdown entries are written. It lists entries whose body is HTML, pictures with no alt text, markup another editor left behind, blocks the content editor keeps as written and HTML that doesn't close, each with its files and its guideline. It reads and files nothing. Use it before and after fixing a formatting finding, to see what is left.",
+    inputSchema: {
+      type: "object",
+      properties: { scope: { type: "string", description: "`main` for the whole site; a release's slug for the entries that release changed. Default: the scope your token serves." } },
       additionalProperties: false,
     },
   },
@@ -494,6 +506,12 @@ async function callTool(name: string, args: Record<string, unknown>, agent: Agen
       const pages = deps.releasePages ? await deps.releasePages(scope) : (await service.keptPages(scope)).map((path) => ({ path, status: null, kept: true, comments: 0 }));
       content.push(text(pages));
       return { content };
+    }
+    case "check_formatting": {
+      if (!deps.formatting) throw new ToolError("The content check can't run here.");
+      const scope = typeof args.scope === "string" ? args.scope : agent.scope === "*" ? "main" : agent.scope;
+      allowedScope(agent, scope);
+      return { content: [text(await deps.formatting(scope))] };
     }
     case "run_qa": {
       if (!deps.qa) throw new ToolError("QA can't run here.");

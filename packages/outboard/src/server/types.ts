@@ -472,8 +472,10 @@ export type ReviewBlock =
   | { kind: "text"; text: string }
   /** Words quoted from somewhere: a customer's line, a page's line. */
   | { kind: "quote"; text: string; cite?: string }
-  /** Words before and after, drawn as a word diff. */
-  | { kind: "diff"; label?: string; before: string; after: string }
+  /** Words before and after, drawn as a word diff; `show: "sides"` draws
+   *  each whole, as written, one above the other: a change of format,
+   *  where a word diff reads as noise. */
+  | { kind: "diff"; label?: string; before: string; after: string; show?: "sides" }
   | { kind: "list"; items: string[] }
   /** Label and value pairs: "Asked · 14 times". */
   | { kind: "facts"; items: { label: string; value: string }[] }

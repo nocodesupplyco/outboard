@@ -6,6 +6,19 @@ or a route; this file says so when one does.
 
 ## 0.1.10 (unreleased)
 
+- The content check. Outboard notices how a site's Markdown entries are
+  written and says so in the Inbox: HTML that doesn't close, pictures
+  with no description, markup left over from another editor (Webflow,
+  WordPress, Squarespace, Word, Google Docs), bodies kept as HTML, and
+  blocks the content editor keeps as written. One item a kind, with the
+  entries it is about, "Fix with Claude" to hand it to the agent,
+  Explain, and a link to the new guideline, `docs/content-formatting.md`.
+  It runs once a week for the whole site and when a release is reviewed,
+  for the entries that release changed. It never blocks a publish, a
+  dismissed item stays dismissed, and a check that finds nothing new
+  commits nothing. `outboard doctor` prints the same findings and the MCP
+  tool `check_formatting` returns them to an agent. A review item's
+  `diff` block takes `show: "sides"` to draw before and after whole.
 - One tag everywhere. New, Removed, Undone, a settings row's tag, and now
   a reply's "Question" and a task's "Task" are the same small label: one
   size (a little smaller than before), green, amber or red when the colour

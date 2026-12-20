@@ -523,6 +523,23 @@ function BlockView({ block }: { block: ReviewBlock }) {
         </figure>
       );
     case "diff":
+      // A change of format: each side whole, as written, where a word diff would read as noise.
+      if (block.show === "sides")
+        return (
+          <section className="alert__sides" aria-label={block.label ?? "Before and after"}>
+            {block.label && <h4 className="alert__label">{block.label}</h4>}
+            <dl className="alert__facts">
+              <div>
+                <dt>Before</dt>
+                <dd className="alert__src">{block.before}</dd>
+              </div>
+              <div>
+                <dt>After</dt>
+                <dd className="alert__src">{block.after}</dd>
+              </div>
+            </dl>
+          </section>
+        );
       return (
         <div className="alert__diff">
           {block.label && <span className="chg__label">{block.label}</span>}
