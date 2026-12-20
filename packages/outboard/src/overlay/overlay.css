@@ -139,7 +139,7 @@ b, strong { font-weight: var(--wt); }
 /* The one tag: a small mono label for a row's state or kind (New, Removed, Undone, Question, Task),
    one size everywhere, centred in its row, grey unless a colour says something. */
 .tag {
-  display: inline-flex; align-items: center; flex: none; align-self: center; height: 14px; padding: 0 calc(var(--ui) * 1.5); border-radius: var(--rin);
+  display: inline-flex; align-items: center; flex: none; align-self: center; height: 14px; padding: 0 calc(var(--ui) * 1.25); border-radius: var(--rin);
   background: var(--surface); color: var(--muted); box-shadow: inset 0 0 0 1px var(--edge); white-space: nowrap;
 }
 .tag--ok { color: var(--ok); background: var(--ok-soft); }
@@ -887,7 +887,8 @@ b, strong { font-weight: var(--wt); }
 /* When the row runs out of room, "Edited" gives way first, then the name; the time itself never clips. */
 .msg__time { flex: none; }
 .msg__head > .msg__edited { flex: 0 1000 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.msg__more { margin-left: auto; opacity: 0; align-self: center; }
+/* Centred on the name's line (and so the face), not on the row's box, which the padding above the line pushes down. */
+.msg__more { margin-left: auto; opacity: 0; align-self: flex-start; margin-top: calc((var(--lh) - var(--hs)) / 2); }
 .msg:hover .msg__more, .msg__more:focus-visible, .msg__more[aria-expanded="true"] { opacity: 1; }
 @media (hover: none) { .msg__more { opacity: 1; } }
 .msg__body { overflow-wrap: anywhere; white-space: pre-wrap; }
@@ -901,7 +902,8 @@ b, strong { font-weight: var(--wt); }
 .para { display: block; }
 .para + .para { margin-top: calc(var(--u) * 3); }
 /* A reply's label (Question, Task) ends its top row, beside the menu. */
-.msg__label { margin-left: auto; }
+/* Its words sit on the name's and the time's baseline, so the three read as one line. */
+.msg__label { margin-left: auto; align-self: baseline; }
 .msg__label ~ .msg__label, .msg__label ~ .msg__more { margin-left: 0; }
 .msg--question { box-shadow: inset 2px 0 0 var(--warn); background: var(--accent-soft); }
 .msg--system { display: block; padding: var(--u) calc(var(--ui) * 4) var(--u) calc(var(--ui) * 7 + var(--av)); font-size: var(--ts); font-weight: var(--wts); line-height: var(--lhs); color: var(--faint); }
