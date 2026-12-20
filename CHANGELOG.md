@@ -6,11 +6,13 @@ or a route; this file says so when one does.
 
 ## 0.1.10 (unreleased)
 
-- An agent's status on a comment ("Claude has a question", "Waiting for
-  Claude") is a filled row of its own above the comment's buttons, in the
-  chat's list and inside a thread alike. It used to share the buttons'
-  row and push them to a second line on a phone. The details, tags and
-  page buttons now sit on the left of that row, and Thread on the right.
+- A comment's bottom row is the thread, like a Slack message's: the
+  faces of who replied (two, then +N), the reply count, and after it the
+  agent's status ("Claude has a question", "Waiting for Claude") while
+  there is one. The status used to share a row with four buttons and push
+  them to a second line on a phone. Details (now Metadata), Tags, View
+  screenshot and Go to page moved into the comment's ⋯ menu; Metadata and
+  Tags open in the menu's place, with a back arrow.
 - A page can have its own name in Outboard. Add `<meta
   name="outboard:label" content="Home">` to a page's head and Pages,
   search, comments and who's here call it that; its `<title>`, the one
