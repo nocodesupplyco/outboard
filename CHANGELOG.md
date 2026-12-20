@@ -33,8 +33,10 @@ or a route; this file says so when one does.
   Not yet tried against a real failed build.
 - A request to the built-in agent can be stopped: `PATCH
   /api/threads/<scope>/<n>` with `{ "agent": "stop" }`. A run at work ends
-  at its next turn and says so; nothing is committed after a stop. The
-  button for it comes with the new status row.
+  at its next turn and says so; nothing is committed after a stop. Inside a
+  thread a Stop button sits after the agent's state, and a comment's ⋯
+  menu has "Stop Claude" anywhere; the state then reads "Stopping
+  Claude…" and "Claude stopped".
 - Each run's record (`agent.timing` on the thread) now also keeps its
   turns, its tokens (`usage`), the tools that failed and how it ended
   (`end`).

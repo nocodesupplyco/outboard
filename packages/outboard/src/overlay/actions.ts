@@ -1338,7 +1338,7 @@ export async function reply(thread: Thread, body: string, attached: PendingFile[
 /** A change shown at once, while the commit behind it takes its seconds:
  *  a poll that answers first keeps it, and a failure puts the
  *  thread back as it was. */
-async function patchNow(thread: Thread, shown: Partial<Thread>, body: { resolved?: boolean; tags?: string[] }): Promise<Thread> {
+async function patchNow(thread: Thread, shown: Partial<Thread>, body: { resolved?: boolean; tags?: string[]; agent?: "stop" }): Promise<Thread> {
   pending.set(thread.id, shown);
   upsert({ ...thread, ...shown });
   let target = thread;
@@ -1357,6 +1357,26 @@ async function patchNow(thread: Thread, shown: Partial<Thread>, body: { resolved
   } finally {
     refreshSoon();
   }
+}
+
+/** Whether the person may stop what the thread's agent is doing: a
+ *  request waiting or at work, not stopped already, and a role that may
+ *  ask an agent (the server holds the same line). */
+export function canStop(thread: Thread): boolean {
+  const a = thread.agent;
+  if (!a || thread.resolved || a.stopped || (a.state !== "queued" && a.state !== "working")) return false;
+  return store.get().session?.user.can?.agent !== "none";
+}
+
+/** Stop the thread's agent: shown at once, as the server will record it.
+ *  A request not yet started is over; a run at work ends at its next turn. */
+export async function stopAgent(thread: Thread): Promise<void> {
+  const a = thread.agent;
+  if (!a || !canStop(thread)) return;
+  const at = new Date().toISOString();
+  const stopped = { by: store.get().session?.user.handle ?? "", at };
+  announce(`Stopping ${agentName(a.id)} on #${thread.number}.`);
+  await patchNow(thread, { agent: { ...a, ...(a.state === "queued" ? { state: "done" as const, updatedAt: at } : {}), stopped } }, { agent: "stop" });
 }
 
 export async function setResolved(thread: Thread, resolved: boolean): Promise<void> {
