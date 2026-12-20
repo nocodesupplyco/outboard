@@ -406,6 +406,8 @@ b, strong { font-weight: var(--wt); }
 .menu__hint.is-key { font: 400 var(--tm)/var(--lhm) var(--font-mono); letter-spacing: 0.04em; }
 /* A shortcut takes the check's column, so the keys line up under the chosen option's check. */
 .menu__item:has(.menu__hint.is-key) .menu__check:empty { display: none; }
+/* A datum opposite the label (a path, a count) wears the mono a row's detail does in Pages. */
+.menu__detail { flex: none; max-width: 50%; padding-left: calc(var(--ui) * 4); font: 400 var(--tm)/var(--lhm) var(--font-mono); font-variant-numeric: tabular-nums; color: var(--faint); overflow: hidden; text-overflow: ellipsis; }
 .menu__hint.is-key { min-width: 14px; padding-left: 0; margin-left: calc(var(--ui) * 4); text-align: center; flex: none; }
 .menu__icon { color: var(--muted); display: grid; }
 /* A leading icon, as a panel's rows lead with theirs (.item__icon): the row's columns, in muted. */
@@ -482,17 +484,22 @@ b, strong { font-weight: var(--wt); }
 .bell--sheet .sheet__grabber { margin: 0 auto 8px; }
 
 /* meta */
-.meta { width: 300px; padding: calc(var(--u) * 3) calc(var(--ui) * 4); }
+/* Metadata and Tags open in the comment menu's place: a way back on top, then the pane. */
+.sub { width: 280px; }
+.sub__back { width: 100%; color: var(--ink); font: inherit; }
+.menu > .sub__back { color: var(--ink); }
+.sub__back:focus-visible { box-shadow: inset 0 0 0 2px var(--accent); }
+.sub__body { padding: calc(var(--u) * 2) calc(var(--ui) * 3 + 2px) calc(var(--u) * 3); }
 .meta__list { display: grid; gap: calc(var(--u) * 2); }
 .meta__row { display: grid; grid-template-columns: 64px 1fr; gap: calc(var(--u) * 2); font-size: var(--ts); font-weight: var(--wts); line-height: var(--lhs); }
 .meta__row dt { color: var(--faint); }
 .meta__row dd { color: var(--ink); overflow-wrap: anywhere; }
 
 /* A comment's tags: one row each with − to remove it, then a field that adds one on Return. */
-.tagpop { width: 220px; padding: calc(var(--u) * 2); display: grid; gap: calc(var(--u) * 2); }
+.tagpop { display: grid; gap: calc(var(--u) * 4); padding-inline: calc(var(--ui) + 2px); }
 .tagpop__list { display: grid; gap: 2px; }
-.tagpop__row { display: flex; align-items: center; justify-content: space-between; gap: calc(var(--u) * 2); min-height: var(--hs); padding-left: calc(var(--ui) * 2); border-radius: var(--rin); }
-.tagpop__name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tagpop__row { display: flex; align-items: center; gap: calc(var(--u) * 3); min-height: var(--hs); padding-left: calc(var(--ui) * 2); border-radius: var(--rin); }
+.tagpop__name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tagpop__field::-webkit-calendar-picker-indicator { display: none !important; }
 .tagpop__empty { padding: var(--u) calc(var(--ui) * 2) 0; color: var(--faint); font-size: var(--ts); font-weight: var(--wts); line-height: var(--lhs); }
 
@@ -855,15 +862,23 @@ b, strong { font-weight: var(--wt); }
   font-size: var(--ts); font-weight: var(--wts); line-height: var(--lhs); overflow-wrap: anywhere;
   display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden;
 }
-/* The agent's state shares the toolbar's row, left of the tools. Where the row is too narrow for both
-   (a card in a phone's list, beside Thread) it takes the line above the tools, whole; an ellipsis only past that. */
-.card__status { display: flex; align-items: center; gap: calc(var(--u) * 4); flex: 0 1 auto; max-width: 100%; min-width: 0; margin: 0; overflow: hidden; white-space: nowrap; }
+/* One bottom row: the thread (who replied, how many replies), then the agent's state. It never wraps:
+   the thread keeps its width and the state gives way, to an ellipsis last. Inside a thread the state stands alone. */
+.card__bar { display: flex; align-items: center; gap: calc(var(--ui) * 0.5); min-width: 0; min-height: var(--hs); }
+.card__status { display: flex; align-items: center; gap: calc(var(--u) * 4); flex: 0 1 auto; min-width: 0; margin: 0; overflow: hidden; white-space: nowrap; }
 .card__status .status { min-width: 0; }
 .status__text { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-.card__bar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--u) calc(var(--u) * 2); min-height: var(--hs); }
-.card__tools { display: flex; align-items: center; gap: 2px; margin-left: auto; }
-/* The one borderless text button: it sits in the card's row of icon tools, an icon leading its words, and reads as one of them. */
-.card__thread { margin-left: var(--ui); border-color: transparent; background: transparent; color: var(--muted); }
+/* On a comment the state is set like its date stamp: mono at the mono size, in sentence case. */
+.card__status .status__text { font: 400 var(--tm)/var(--lhm) var(--font-mono); }
+/* The one borderless text button: faces or an icon lead its words, on the text's left edge. */
+.card__thread { flex: none; gap: calc(var(--u) * 2); margin-left: calc(var(--ui) * -2); border-color: transparent; background: transparent; color: var(--muted); }
+.card__thread.has-faces { color: var(--ink); }
+/* Who replied, stacked like who's here on the dock: each face ringed in what is behind it. */
+.card__faces { display: inline-flex; align-items: center; --ring: var(--paper); }
+.card__faces > * + * { margin-left: -6px; }
+.card__faces > .avatar, .card__faces > .here__more { box-shadow: 0 0 0 2px var(--ring); }
+.card.is-selected .card__faces, .card:active .card__faces { --ring: var(--surface); }
+@media (hover: hover) { .card:hover .card__faces { --ring: var(--surface); } }
 @media (hover: hover) { .card__thread:hover:not(:disabled) { color: var(--ink); } }
 
 /* ------------------------------------------------------------ thread */

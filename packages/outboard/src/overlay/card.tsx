@@ -2,7 +2,8 @@
 // face, a page comment's number in a small pin on it, the name and a
 // relative time (absolute in its title), ⋯ (Copy link, Delete… last and
 // red) and the resolve check top right; the body with @mentions drawn; a
-// bottom toolbar of details, tags, screenshot, page, and Thread. A click
+// bottom row that is the thread (who replied, how many replies) and the
+// agent's state. Metadata, tags and the page are in ⋯. A click
 // anywhere but a control goes to the comment's page and pin. A thread shows
 // the same card, its top row as the thread's bar.
 
@@ -19,8 +20,8 @@ import { mentionSegments } from "./mentions.js";
 import { useEscape, useOutside } from "./layers.js";
 import { Attachments } from "./files.js";
 import { store, useApp } from "./store.js";
-import { Check, ImageIcon, Info, Minus, More, PageIcon, Tag, ThreadIcon } from "./ui/icons.js";
-import { Menu, Portal, Tip, usePlacement } from "./ui/primitives.js";
+import { Check, ChevronLeft, Minus, More, Tag, ThreadIcon } from "./ui/icons.js";
+import { Menu, Portal, Tip, usePlacement, type MenuItem } from "./ui/primitives.js";
 
 /** A comment's words. A blank line starts a paragraph, drawn as its own
  *  block a short step below the last rather than a whole empty line under
@@ -189,12 +190,26 @@ export function CardTop({ thread }: { thread: Thread }) {
   const first = thread.comments[0]!;
   const more = useRef<HTMLButtonElement>(null);
   const [menu, setMenu] = useState(false);
+  // Metadata and Tags open in the menu's place, with a way back to it.
+  const [sub, setSub] = useState<null | "meta" | "tags">(null);
+  const pane = useRef<HTMLDivElement>(null);
+  const panePos = usePlacement(sub !== null, more, pane, "bottom", "end", 4);
+  const back = () => {
+    setSub(null);
+    setMenu(true);
+  };
+  useEscape(sub !== null, back);
+  useOutside([more, pane], sub !== null, () => setSub(null));
   const [busy, setBusy] = useState(false);
   const resolved = !!thread.resolved;
   const session = useApp((s) => s.session);
   const canDelete = session && (session.user.handle === first.author || !!session.user.can?.manage);
   // Words are their author's to change; an admin may only delete them.
   const canEdit = !!session && session.user.handle === first.author && !first.kind && !isSending(thread.id);
+
+  const pinned = !isChat(thread);
+  const tagNames = thread.tags.map((t) => t.name);
+  const shot = thread.screenshot;
 
   // The change shows at once; a second press waits for the first to land.
   const toggleResolved = async () => {
@@ -239,8 +254,11 @@ export function CardTop({ thread }: { thread: Thread }) {
               type="button"
               className="icon-btn"
               aria-haspopup="menu"
-              aria-expanded={menu}
-              onClick={() => setMenu((m) => !m)}
+              aria-expanded={menu || sub !== null}
+              onClick={() => {
+                if (sub !== null) setSub(null);
+                else setMenu((m) => !m);
+              }}
             >
               <More />
             </button>
@@ -260,22 +278,46 @@ export function CardTop({ thread }: { thread: Thread }) {
         anchor={more}
         label={`Comment #${thread.number}`}
         items={[
+          // What a comment on the page carries; a message is pinned to nothing.
+          ...(pinned ? [{ label: "Metadata", onSelect: () => setSub("meta") }] : []),
+          { label: "Tags", ...(tagNames.length > 0 ? { detail: String(tagNames.length) } : {}), onSelect: () => setSub("tags") },
+          ...(shot ? [{ label: "View screenshot", onSelect: () => store.set({ modal: { kind: "shot", index: 0, images: [{ src: getApi().fileUrl(thread.scope, shot), alt: `Screenshot of ${thread.page.title ?? thread.page.path} when comment #${thread.number} was left` }] } }) }] : []),
+          ...(pinned ? [{ label: "Go to page", detail: clip(thread.page.path), onSelect: () => goToThread(thread) }] : []),
+          { kind: "separator" as const },
           ...(canEdit ? [{ label: "Edit comment", onSelect: () => setEditing(thread, first.id) }] : []),
           { label: "Copy link", onSelect: () => void copyLink(thread) },
           { label: tabOf(thread) === "resolved" ? "Reopen" : "Resolve", onSelect: () => void toggleResolved() },
           ...(canDelete ? [{ kind: "separator" as const }, { label: "Delete…", destructive: true, onSelect: () => confirmDelete(thread) }] : []),
-        ]}
+        ] satisfies MenuItem[]}
       />
+      {sub !== null && (
+        <Portal>
+          <div ref={pane} className={`menu sub${panePos ? ` is-${panePos.side}` : ""}`} role="dialog" aria-label={`${sub === "tags" ? "Tags" : "Metadata"} of #${thread.number}`} style={{ left: panePos?.left ?? -9999, top: panePos?.top ?? -9999, visibility: panePos ? "visible" : "hidden" }}>
+            <button type="button" className="menu__item sub__back" onClick={back}>
+              <ChevronLeft size={12} />
+              <span>{sub === "tags" ? "Tags" : "Metadata"}</span>
+            </button>
+            <div className="menu__sep" role="separator" />
+            {sub === "tags" ? <TagEditor thread={thread} /> : <MetaList thread={thread} />}
+          </div>
+        </Portal>
+      )}
     </div>
   );
 }
 
-/** The first comment as the card shows it: the words it's on, the body, its
- *  state and the toolbar, the agent's state on the toolbar's row at the left.
- *  Inside its thread there is no Thread button. */
+/** A menu's detail is a glance, not the whole value. */
+const clip = (text: string, max = 22): string => (text.length > max ? `${text.slice(0, max - 1).trimEnd()}…` : text);
+
+/** The first comment as the card shows it: the words it's on, the body, and
+ *  one bottom row: the thread (the faces of who replied, two at
+ *  most, then how many more; the count) and the agent's state after it.
+ *  Inside its thread the row is the state alone. */
 export function CardBody({ thread, orphan, inThread = false }: { thread: Thread; orphan: boolean; inThread?: boolean }) {
   const first = thread.comments[0]!;
   const replies = thread.comments.filter((c, i) => i > 0 && c.kind !== "system").length;
+  // Who replied, the latest first: the thread's faces.
+  const repliers = [...new Set(thread.comments.filter((c, i) => i > 0 && c.kind !== "system").map((c) => c.author).reverse())];
   const line = agentLine(thread);
   const editing = useApp((s) => s.editing === `${thread.id}/${first.id}`);
   return (
@@ -296,77 +338,54 @@ export function CardBody({ thread, orphan, inThread = false }: { thread: Thread;
         )
       )}
       {first.attachments?.length ? <Attachments scope={thread.scope} names={first.attachments} by={displayName(first.author)} /> : null}
-      <div className="card__bar">
-        {/* The agent's state, and a lost element, sit left of the tools on the same row. */}
-        {(line || orphan) && (
-          <p className="card__status" role={inThread ? "status" : undefined}>
-            {line && (
-              <span className={`status status--${thread.agent?.state}`}>
-                <span className="status__dot" aria-hidden="true" />
-                <span className="status__text">
-                  <AgentLineText thread={thread} text={line} />
-                </span>
-              </span>
-            )}
-            {/* Its element is gone from this page, often because the comment asked for that. */}
-            {orphan && (
-              <span className="status status--orphan">
-                <span className="status__dot" aria-hidden="true" />
-                <span className="status__text">No longer on the page</span>
-              </span>
-            )}
-          </p>
-        )}
-        <div className="card__tools">
-          <MetaButton thread={thread} />
-          <TagButton thread={thread} />
-          {thread.screenshot && (
-            <Tip text="View screenshot">
+      {(!inThread || line || orphan) && (
+        <div className="card__bar">
+          {!inThread && (
+            <Tip text={repliers.length > 0 ? repliers.map(displayName).join(", ") : "Open thread"}>
               {(tip) => (
-                <button {...tip} type="button" className="icon-btn" onClick={() => store.set({ modal: { kind: "shot", index: 0, images: [{ src: getApi().fileUrl(thread.scope, thread.screenshot!), alt: `Screenshot of ${thread.page.title ?? thread.page.path} when comment #${thread.number} was left` }] } })}>
-                  <ImageIcon />
+                <button {...tip} type="button" className={`btn btn--sm card__thread${repliers.length > 0 ? " has-faces" : ""}`} onClick={() => openThread(thread.id)} aria-label={`Open thread #${thread.number}${replies ? `, ${plural(replies, "reply", "replies")}` : ""}`}>
+                  {repliers.length > 0 ? (
+                    <span className="card__faces" aria-hidden="true">
+                      {repliers.slice(0, 2).map((h) => (
+                        <Face key={h} handle={h} name={displayName(h)} agent={isAgent(h)} small />
+                      ))}
+                      {repliers.length > 2 && <span className="here__more">+{repliers.length - 2}</span>}
+                    </span>
+                  ) : (
+                    <ThreadIcon size={12} />
+                  )}
+                  <span>{replies > 0 ? plural(replies, "reply", "replies") : "Thread"}</span>
                 </button>
               )}
             </Tip>
           )}
-          <Tip text={`Open ${thread.page.title ?? thread.page.path}`}>
-            {(tip) => (
-              <a
-                {...tip}
-                className="icon-btn"
-                href={`${thread.page.path}#outboard=${thread.id}`}
-                onClick={(e) => {
-                  e.preventDefault();
-                  goToThread(thread);
-                }}
-              >
-                <PageIcon size={12} />
-              </a>
-            )}
-          </Tip>
-          {!inThread && (
-            <button type="button" className="btn btn--sm card__thread" onClick={() => openThread(thread.id)} aria-label={`Open thread #${thread.number}${replies ? `, ${plural(replies, "reply", "replies")}` : ""}`}>
-              <ThreadIcon size={12} />
-              <span>{replies > 0 ? plural(replies, "reply", "replies") : "Thread"}</span>
-            </button>
+          {(line || orphan) && (
+            <p className="card__status" role={inThread ? "status" : undefined}>
+              {line && (
+                <span className={`status status--${thread.agent?.state}`}>
+                  <span className="status__dot" aria-hidden="true" />
+                  <span className="status__text">
+                    <AgentLineText thread={thread} text={line} />
+                  </span>
+                </span>
+              )}
+              {/* Its element is gone from this page, often because the comment asked for that. */}
+              {orphan && (
+                <span className="status status--orphan">
+                  <span className="status__dot" aria-hidden="true" />
+                  <span className="status__text">No longer on the page</span>
+                </span>
+              )}
+            </p>
           )}
         </div>
-      </div>
+      )}
     </>
   );
 }
 
-/** Details in a popover: tooltips name controls, they don't carry data (offering-help.md). */
-export function MetaButton({ thread }: { thread: Thread }) {
-  const [open, setOpen] = useState(false);
-  const btn = useRef<HTMLButtonElement>(null);
-  const pop = useRef<HTMLDivElement>(null);
-  const pos = usePlacement(open, btn, pop, "top", "center", 6);
-  useEscape(open, () => {
-    setOpen(false);
-    btn.current?.focus();
-  });
-  useOutside([btn, pop], open, () => setOpen(false));
+/** What a comment on the page carries: its page, element and where it was left from. */
+function MetaList({ thread }: { thread: Thread }) {
   const a = thread.anchor;
   const m = thread.meta;
   const rows: [string, ReactNode][] = [
@@ -379,69 +398,29 @@ export function MetaButton({ thread }: { thread: Thread }) {
   if (m.browser) rows.push(["Browser", m.browser]);
   if (m.viewport) rows.push(["Viewport", `${m.viewport.width} × ${m.viewport.height}${m.viewport.dpr && m.viewport.dpr !== 1 ? ` @${m.viewport.dpr}x` : ""}`]);
   return (
-    <>
-      <Tip text="Details">
-        {(tip) => (
-          <button
-            {...tip}
-            ref={(el) => {
-              btn.current = el as HTMLButtonElement;
-              tip.ref(el);
-            }}
-            type="button"
-            className="icon-btn"
-            aria-expanded={open}
-            aria-haspopup="dialog"
-            onClick={() => setOpen((o) => !o)}
-          >
-            <Info size={12} />
-          </button>
-        )}
-      </Tip>
-      {open && (
-        <Portal>
-          <div ref={pop} className="popover meta" role="dialog" aria-label={`Details of #${thread.number}`} style={{ left: pos?.left ?? -9999, top: pos?.top ?? -9999, visibility: pos ? "visible" : "hidden" }}>
-            <dl className="meta__list">
-              {rows.map(([k, v]) => (
-                <div key={k} className="meta__row">
-                  <dt>{k}</dt>
-                  <dd>{v}</dd>
-                </div>
-              ))}
-            </dl>
-          </div>
-        </Portal>
-      )}
-    </>
+    <dl className="meta__list sub__body">
+      {rows.map(([k, v]) => (
+        <div key={k} className="meta__row">
+          <dt>{k}</dt>
+          <dd>{v}</dd>
+        </div>
+      ))}
+    </dl>
   );
 }
 
-/** Tags behind an icon beside Details: its tip names them, a press lists
- *  them, each with − to remove it, over a field that adds one on Return
- *  (any name; the site's tags are offered as you type). */
-export function TagButton({ thread }: { thread: Thread }) {
+/** A comment's tags: each with − to remove it, over a field that adds one
+ *  on Return (any name; the site's tags are offered as you type). */
+function TagEditor({ thread }: { thread: Thread }) {
   const session = useApp((s) => s.session);
-  const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState("");
-  const btn = useRef<HTMLButtonElement>(null);
-  const pop = useRef<HTMLDivElement>(null);
   const field = useRef<HTMLInputElement>(null);
-  const pos = usePlacement(open, btn, pop, "top", "center", 6);
-  const close = () => {
-    setOpen(false);
-    setDraft("");
-  };
-  useEscape(open, () => {
-    close();
-    btn.current?.focus();
-  });
-  useOutside([btn, pop], open, close);
   // A pointer that can hover goes straight to the field; a tap only shows the list.
   useEffect(() => {
-    if (!open || !window.matchMedia("(hover: hover)").matches) return;
+    if (!window.matchMedia("(hover: hover)").matches) return;
     const t = requestAnimationFrame(() => field.current?.focus({ preventScroll: true }));
     return () => cancelAnimationFrame(t);
-  }, [open]);
+  }, []);
   const names = thread.tags.map((t) => t.name);
   const save = (next: string[]) => setTags(thread, next).catch((e) => flash(e instanceof Error ? e.message : "Couldn’t change the tags.", "problem"));
   const add = () => {
@@ -452,68 +431,47 @@ export function TagButton({ thread }: { thread: Thread }) {
   const offered = (session?.tags ?? []).filter((t) => !names.includes(t));
   const listId = `tags-${thread.scope}-${thread.number}`;
   return (
-    <>
-      <Tip text={names.length > 0 ? `Tags: ${names.join(", ")}` : "Add a tag"}>
-        {(tip) => (
-          <button
-            {...tip}
-            ref={(el) => {
-              btn.current = el as HTMLButtonElement;
-              tip.ref(el);
-            }}
-            type="button"
-            className="icon-btn"
-            aria-expanded={open}
-            aria-haspopup="dialog"
-            onClick={() => (open ? close() : setOpen(true))}
-          >
-            <Tag size={12} />
-          </button>
-        )}
-      </Tip>
-      {open && (
-        <Portal>
-          <div ref={pop} className="popover tagpop" role="dialog" aria-label={`Tags of #${thread.number}`} style={{ left: pos?.left ?? -9999, top: pos?.top ?? -9999, visibility: pos ? "visible" : "hidden" }}>
-            {thread.tags.length > 0 ? (
-              <ul className="tagpop__list">
-                {thread.tags.map((t) => (
-                  <li key={t.name} className="tagpop__row" title={t.by === "agent" ? "Tagged automatically" : `Tagged by ${displayName(t.by)}`}>
-                    <span className="tagpop__name">{t.name}</span>
-                    <button type="button" className="icon-btn" aria-label={`Remove ${t.name}`} onClick={() => save(names.filter((n) => n !== t.name))}>
-                      <Minus size={12} />
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            ) : (
-              <p className="tagpop__empty">No tags yet.</p>
-            )}
-            <input
-              ref={field}
-              className="input tagpop__field"
-              type="text"
-              placeholder="Add a tag"
-              aria-label="Add a tag"
-              list={listId}
-              enterKeyHint="done"
-              autoComplete="off"
-              value={draft}
-              onChange={(e) => setDraft(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key !== "Enter" || e.nativeEvent.isComposing) return;
-                e.preventDefault();
-                add();
-              }}
-            />
-            <datalist id={listId}>
-              {offered.map((t) => (
-                <option key={t} value={t} />
-              ))}
-            </datalist>
-          </div>
-        </Portal>
+    <div className="tagpop sub__body">
+      {thread.tags.length > 0 ? (
+        <ul className="tagpop__list">
+          {thread.tags.map((t) => (
+            <li key={t.name} className="tagpop__row" title={t.by === "agent" ? "Tagged automatically" : `Tagged by ${displayName(t.by)}`}>
+              <span className="nav__icon" aria-hidden="true">
+                <Tag size={12} />
+              </span>
+              <span className="tagpop__name">{t.name}</span>
+              <button type="button" className="icon-btn" aria-label={`Remove ${t.name}`} onClick={() => save(names.filter((n) => n !== t.name))}>
+                <Minus size={12} />
+              </button>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="tagpop__empty">No tags yet.</p>
       )}
-    </>
+      <input
+        ref={field}
+        className="input tagpop__field"
+        type="text"
+        placeholder="Add a tag"
+        aria-label="Add a tag"
+        list={listId}
+        enterKeyHint="done"
+        autoComplete="off"
+        value={draft}
+        onChange={(e) => setDraft(e.target.value)}
+        onKeyDown={(e) => {
+          if (e.key !== "Enter" || e.nativeEvent.isComposing) return;
+          e.preventDefault();
+          add();
+        }}
+      />
+      <datalist id={listId}>
+        {offered.map((t) => (
+          <option key={t} value={t} />
+        ))}
+      </datalist>
+    </div>
   );
 }
 
