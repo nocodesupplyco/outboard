@@ -159,7 +159,7 @@ function CommentRow({ thread, comment, latest, status }: { thread: Thread; comme
         <Attachments scope={thread.scope} names={paired ? files.slice(1) : files} by={displayName(comment.author)} />
         {status && (
           <p className="msg__status" role="status">
-            <span className={`status status--${status.state}`}>
+            <span className={`status status--${thread.agent?.stopped ? "stopped" : status.state}`}>
               <span className="status__dot" aria-hidden="true" />
               <span className="status__text">
                 <AgentLineText thread={thread} text={status.text} />

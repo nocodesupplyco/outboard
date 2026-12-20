@@ -276,7 +276,7 @@ export function createApi(base: string) {
     createThread: (input: NewThread, onProgress?: (fraction: number) => void) => (input.files?.length && onProgress ? upload<Thread>("/api/threads", input, onProgress) : call<Thread>("POST", "/api/threads", input)),
     reply: (scope: string, n: number, body: string, files?: { name: string; data: string }[], onProgress?: (fraction: number) => void, ref?: CommentRef) =>
       files?.length && onProgress ? upload<Thread>(`${t(scope, n)}/comments`, { body, files, ...(ref ? { ref } : {}) }, onProgress) : call<Thread>("POST", `${t(scope, n)}/comments`, { body, ...(ref ? { ref } : {}) }),
-    patch: (scope: string, n: number, change: { resolved?: boolean; tags?: string[] }) => call<Thread>("PATCH", t(scope, n), change),
+    patch: (scope: string, n: number, change: { resolved?: boolean; tags?: string[]; agent?: "stop" }) => call<Thread>("PATCH", t(scope, n), change),
     /** A review item's action, by label; null undoes it. */
     decide: (scope: string, n: number, action: string | null) => call<Thread>("POST", `${t(scope, n)}/review`, { action }),
     deleteThread: (scope: string, n: number) => call<{ ok: true }>("DELETE", t(scope, n)),

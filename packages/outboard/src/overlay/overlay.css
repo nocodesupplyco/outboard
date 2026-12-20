@@ -172,6 +172,7 @@ b, strong { font-weight: var(--wt); }
 .status--question .status__dot { background: var(--warn); }
 .status--done .status__dot { background: var(--ok); }
 .status--orphan .status__dot { background: var(--faint); }
+.status--stopped .status__dot { background: var(--faint); }
 .status--reading .status__dot { background: var(--faint); animation: breathe 1.4s ease-in-out infinite; }
 .status--seen .status__dot { background: var(--faint); }
 @keyframes breathe { 50% { opacity: 0.3; } }
@@ -870,6 +871,9 @@ b, strong { font-weight: var(--wt); }
 .status__text { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 /* On a comment the state is set like its date stamp: mono at the mono size, in sentence case. */
 .card__status .status__text { font: 400 var(--tm)/var(--lhm) var(--font-mono); }
+/* Calls the agent off: a mini button a step after the state, inside the thread only. */
+.card__stop { flex: none; margin-left: calc(var(--u) * 2); }
+@media (pointer: coarse) { .card__stop::after { inset: -10px -6px; } }
 /* The one borderless text button: faces or an icon lead its words, on the text's left edge. */
 .card__thread { flex: none; gap: calc(var(--u) * 2); margin-left: calc(var(--ui) * -2); border-color: transparent; background: transparent; color: var(--muted); }
 .card__thread.has-faces { color: var(--ink); }

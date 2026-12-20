@@ -11,7 +11,7 @@ import { Fragment, memo, useEffect, useRef, useState, type ReactNode } from "rea
 import { normalizeTag } from "../server/config.js";
 import { followerOf, isChat, tabOf } from "../server/threads.js";
 import type { Thread } from "../server/types.js";
-import { agentName, isAgent, copyLink, isSending, deleteThread, displayName, goToThread, openThread, setResolved, setTags, getApi, flash, editComment, setEditing } from "./actions.js";
+import { agentName, canStop, stopAgent, isAgent, copyLink, isSending, deleteThread, displayName, goToThread, openThread, setResolved, setTags, getApi, flash, editComment, setEditing } from "./actions.js";
 import { EditBox } from "./composer.js";
 import { Face, TaskFace } from "./face.js";
 import { describeAnchor } from "./anchor.js";
@@ -90,10 +90,11 @@ export function agentLine(thread: Thread): string | null {
   if (!a || thread.resolved) return null;
   const name = agentName(a.id);
   if (a.state === "queued") return `Waiting for ${name}`;
-  if (a.state === "working") return `${name} is working…`;
+  // Someone stopped it: a run at work ends at its next turn.
+  if (a.state === "working") return a.stopped ? `Stopping ${name}…` : `${name} is working…`;
   if (a.state === "question") return `${name} has a question`;
   // A reply may change nothing (a question answered, a doc read): its Changes say whether it did.
-  if (a.state === "done") return `${name} replied`;
+  if (a.state === "done") return a.stopped ? `${name} stopped` : `${name} replied`;
   return null;
 }
 
@@ -138,7 +139,7 @@ export function AgentLineText({ thread, text }: { thread: Thread; text: string }
     const t = window.setInterval(() => setNow(Date.now()), 1000);
     return () => clearInterval(t);
   }, [working]);
-  if (!working || !thread.agent) return <>{text}</>;
+  if (!working || !thread.agent || thread.agent.stopped) return <>{text}</>;
   const since = Math.max(0, now - Date.parse(thread.agent.requestedAt));
   const word = workingWord(thread.number, Math.floor(since / WORD_MS));
   return (
@@ -286,6 +287,7 @@ export function CardTop({ thread }: { thread: Thread }) {
           { kind: "separator" as const },
           ...(canEdit ? [{ label: "Edit comment", onSelect: () => setEditing(thread, first.id) }] : []),
           { label: "Copy link", onSelect: () => void copyLink(thread) },
+          ...(canStop(thread) ? [{ label: `Stop ${agentName(thread.agent!.id)}`, onSelect: () => void stop(thread) }] : []),
           { label: tabOf(thread) === "resolved" ? "Reopen" : "Resolve", onSelect: () => void toggleResolved() },
           ...(canDelete ? [{ kind: "separator" as const }, { label: "Delete…", destructive: true, onSelect: () => confirmDelete(thread) }] : []),
         ] satisfies MenuItem[]}
@@ -305,6 +307,9 @@ export function CardTop({ thread }: { thread: Thread }) {
     </div>
   );
 }
+
+/** Stop the thread's agent, saying so when it can't be. */
+const stop = (thread: Thread): Promise<void> => stopAgent(thread).catch((e) => flash(e instanceof Error ? e.message : "Couldn’t stop it.", "problem"));
 
 /** A menu's detail is a glance, not the whole value. */
 const clip = (text: string, max = 22): string => (text.length > max ? `${text.slice(0, max - 1).trimEnd()}…` : text);
@@ -362,7 +367,7 @@ export function CardBody({ thread, orphan, inThread = false }: { thread: Thread;
           {(line || orphan) && (
             <p className="card__status" role={inThread ? "status" : undefined}>
               {line && (
-                <span className={`status status--${thread.agent?.state}`}>
+                <span className={`status status--${thread.agent?.stopped ? "stopped" : thread.agent?.state}`}>
                   <span className="status__dot" aria-hidden="true" />
                   <span className="status__text">
                     <AgentLineText thread={thread} text={line} />
@@ -377,6 +382,12 @@ export function CardBody({ thread, orphan, inThread = false }: { thread: Thread;
                 </span>
               )}
             </p>
+          )}
+          {/* Inside its thread, where the request is read: the one way to call the agent off. In a list it is in the ⋯ menu. */}
+          {inThread && canStop(thread) && (
+            <button type="button" className="btn btn--mini card__stop" onClick={() => void stop(thread)} aria-label={`Stop ${agentName(thread.agent!.id)}`}>
+              Stop
+            </button>
           )}
         </div>
       )}
