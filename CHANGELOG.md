@@ -6,6 +6,9 @@ or a route; this file says so when one does.
 
 ## 0.1.10 (unreleased)
 
+- In a thread, a reply's "Question" label sits at the end of its top
+  row, beside the menu, so a name and its time read the same on every
+  reply.
 - A page can have its own name in Outboard. Add `<meta
   name="outboard:label" content="Home">` to a page's head and Pages,
   search, comments and who's here call it that; its `<title>`, the one

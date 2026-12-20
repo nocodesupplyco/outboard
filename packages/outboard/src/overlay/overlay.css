@@ -892,6 +892,9 @@ b, strong { font-weight: var(--wt); }
 /* A blank line in a comment is a paragraph a short step down, not a whole empty line. */
 .para { display: block; }
 .para + .para { margin-top: calc(var(--u) * 3); }
+/* A reply's label (Question, Task) ends its top row, beside the menu. */
+.msg__label { flex: none; margin-left: auto; white-space: nowrap; }
+.msg__label ~ .msg__label, .msg__label ~ .msg__more { margin-left: 0; }
 .msg__flag { font: var(--wt) var(--ts)/var(--lhs) var(--font-sans); color: var(--warn); }
 .msg__task { font: var(--wts) var(--ts)/var(--lhs) var(--font-sans); color: var(--muted); }
 .msg--question { box-shadow: inset 2px 0 0 var(--warn); background: var(--accent-soft); }
