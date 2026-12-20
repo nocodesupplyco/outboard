@@ -26,7 +26,7 @@ import { liveChanges } from "./live.js";
 import { readPage } from "./site.js";
 import { reviewGuidance } from "./review.js";
 import { followUpGuidance, HANDOFF_WORDS } from "./triggers.js";
-import { agentReply, agentStart, OPTIONS_HELP, replyOptions, chatGuidance, commitMessages, isChat, nextCommentId, parseThreadId, sameElement, type AgentReplyState } from "./threads.js";
+import { agentReply, agentStart, agentStop, OPTIONS_HELP, replyOptions, chatGuidance, commitMessages, isChat, nextCommentId, parseThreadId, sameElement, type AgentReplyState } from "./threads.js";
 import type { AgentConfig, AgentTiming, EntryDoc, LiveChanges, Thread, ThreadAgent } from "./types.js";
 import { extOf, fileLabel, fileType } from "./attachments.js";
 import { findLinks, googleExport, readLink, type LinkRead } from "./links.js";
@@ -69,6 +69,8 @@ export interface AgentDeps {
   qa?: (scope: string, target: "release" | { path: string }, agent: AgentConfig) => Promise<string>;
   /** The most model calls one request may take. Default 40. */
   maxTurns?: number;
+  /** The most tokens one request may use, read and written, cached or not. Default three million. */
+  maxTokens?: number;
 }
 
 const MAX_READ = 60_000;
@@ -95,8 +97,8 @@ const TOOLS: Anthropic.Tool[] = [
   },
   {
     name: "read_file",
-    description: "A text file from the release's branch, with line numbers. `live: true` reads the live site's version instead (to settle what bring_in_live_changes reports both changed).",
-    input_schema: { type: "object", properties: { path: { type: "string" }, live: { type: "boolean" } }, required: ["path"] },
+    description: "A text file from the release's branch, with line numbers. A long file comes as its first part, with how many lines it has: read on with `from` (and `to`), or read only the lines search_files pointed at. `live: true` reads the live site's version instead (to settle what bring_in_live_changes reports both changed).",
+    input_schema: { type: "object", properties: { path: { type: "string" }, from: { type: "integer", description: "The first line to read, counted from 1." }, to: { type: "integer", description: "The last line to read." }, live: { type: "boolean" } }, required: ["path"] },
   },
   {
     name: "search_files",
@@ -218,7 +220,7 @@ export const PROBLEMS_NOTE =
 export const LABEL_NOTE =
   'Outboard lists a page by its <title>. To name a page differently in Outboard alone (in Pages, search, comments), add `<meta name="outboard:label" content="…">` to that page\'s <head> in the site\'s own code and leave its <title> as it is; change the <title> only when the name visitors and search engines see should change.';
 
-function requestText(thread: Thread, branch: string, pageUrl: string, corpusPath: string | null, outboardRoot: string): string {
+function requestText(thread: Thread, branch: string, pageUrl: string, corpusPath: string | null, outboardRoot: string, earlier: string[] = []): string {
   const allow = thread.agent?.allow;
   return [
     `Request ${thread.id} on ${thread.page.path}${thread.page.title ? ` (“${thread.page.title}”)` : ""} — ${pageUrl}`,
@@ -230,6 +232,7 @@ function requestText(thread: Thread, branch: string, pageUrl: string, corpusPath
     followUpGuidance(thread).trim(),
     thread.meta.problems?.length ? PROBLEMS_NOTE : "",
     thread.request?.kind === "page" ? `This is a new-page request: build a page at ${thread.page.path}.` : thread.review ? reviewGuidance(thread, branch) : isChat(thread) ? chatGuidance(thread, branch) : "",
+    earlier.length ? `Already committed on ${branch} for this thread, oldest first — by an earlier request in it, or by a run of this one that was cut off:\n${earlier.map((s) => `- ${s}`).join("\n")}\nThose changes are in the files now: read a file before you change it, and don't make them again.` : "",
     "",
     "The thread:",
     JSON.stringify({ ...(thread.review ? { review: thread.review } : {}), anchor: thread.anchor, meta: thread.meta, tags: thread.tags.map((t) => t.name), comments: thread.comments.filter((c) => c.kind !== "system").map((c) => ({ author: c.author, kind: c.kind ?? (c.task ? "task" : "person"), ...(c.task ? { task: c.task.name } : {}), body: c.body, ...(c.attachments?.length ? { files: c.attachments } : {}), ...(c.ref ? { pointsAt: c.ref } : {}), at: c.at })) }, null, 2),
@@ -427,17 +430,25 @@ interface Claim {
   thread: Thread;
   written: Promise<void>;
 }
-async function pickUp(svc: OutboardService, agent: AgentConfig, scope: string, number: number): Promise<Claim | null> {
+async function pickUp(svc: OutboardService, agent: AgentConfig, scope: string, number: number, run?: string): Promise<Claim | null> {
   let decided!: (thread: Thread | null) => void;
   const decision = new Promise<Thread | null>((resolve) => (decided = resolve));
   const written = svc.withScope(scope, async () => {
     // The thread file as it is where threads live: for General updates, home, not its draft.
     const read = await svc.store.read(await svc.requireBranch(scope), svc.threadPath(scope, number));
     const t = await svc.thread(scope, number);
-    if (!t.agent || t.agent.id !== agent.id || t.resolved || !(t.agent.state === "queued" || stale(t.agent))) return decided(null);
+    // Its own run, tried again after its host stopped it, takes the thread back without waiting for it to go stale.
+    const mine = run !== undefined && t.agent?.state === "working" && t.agent.run === run;
+    if (!t.agent || t.agent.id !== agent.id || t.resolved || !(t.agent.state === "queued" || stale(t.agent) || mine)) return decided(null);
+    // Stopped while its run was cut off: it is over, not picked up again.
+    if (t.agent.state === "working" && t.agent.stopped) {
+      decided(null);
+      await svc.writeThread({ ...t, agent: { ...t.agent, state: "done", updatedAt: new Date().toISOString() } }, [], commitMessages.stop(number, agent.name), agentAuthor(agent), [], { was: read });
+      return;
+    }
     const { threads } = await svc.threads(scope);
     if (threads.some((o) => o.number !== number && !o.resolved && o.agent?.state === "working" && !stale(o.agent) && sameElement(o, t))) return decided(null);
-    const next = agentStart(t, agent, new Date().toISOString());
+    const next = agentStart(t, agent, new Date().toISOString(), run);
     decided(next);
     await svc.writeThread(next, [], commitMessages.start(number, agent.name), agentAuthor(agent), [], { was: read });
   });
@@ -458,7 +469,30 @@ class LostClaim extends Error {
 /** How a run reached its consumer: the milliseconds it spent on the host's queue. */
 export interface RunPickup {
   queue?: number;
+  /** The run's name on its host, the same each time the host tries it again. */
+  run?: string;
 }
+
+/** The commits a thread's requests have already made on its draft, oldest
+ *  first, as their subjects: what a run that starts over — its host
+ *  stopped the last one, or it ran out of turns — and a later request
+ *  in the same thread would otherwise not know. Empty for general updates on
+ *  the live branch, where there is no draft to read them from. */
+async function earlierWork(svc: OutboardService, branch: string, number: number): Promise<string[]> {
+  const live = await svc.store.defaultBranch();
+  if (branch === live) return [];
+  const log = await svc.store.log(live, branch, { paths: false });
+  return log.filter((c) => c.subject.includes(`(#${number})`)).slice(-30).map((c) => `${c.subject} — ${c.author.name}`);
+}
+
+/** The model's answer to a conversation longer than it can read. */
+const TOO_LONG = /prompt is too long|context (window|length)|too many (input )?tokens|exceeds? the (maximum|model)/i;
+
+/** Tools that commit. */
+const WRITES = new Set(["edit_file", "write_file", "use_attachment", "bring_in_live_changes", "release_pages"]);
+
+/** Tools that only read, so several asked for in one turn run side by side. */
+const READS = new Set(["list_files", "read_file", "search_files", "read_page", "read_link", "check_content"]);
 
 export async function runAgent(deps: AgentDeps, agent: AgentConfig, threadId: string, pickup?: RunPickup, attempt = 1): Promise<"done" | "question" | null> {
   return work(deps, agent, { threadId, ...(pickup ? { pickup } : {}), attempt });
@@ -504,12 +538,20 @@ async function work(deps: AgentDeps, agent: AgentConfig, target: WorkTarget): Pr
   const steps: AgentTiming["steps"] = [];
   const timed = async <T>(step: string, work: () => Promise<T>): Promise<T> => {
     const at = Date.now();
+    let failed = false;
     try {
       return await work();
+    } catch (error) {
+      failed = true;
+      throw error;
     } finally {
-      steps.push({ step, ms: Date.now() - at });
+      steps.push({ step, ms: Date.now() - at, ...(failed ? { failed: true as const } : {}) });
     }
   };
+  // What the run used, and how it ended when that wasn't with a reply of its own.
+  const usage = { input: 0, cacheRead: 0, cacheWrite: 0, output: 0 };
+  let turns = 0;
+  let endAs: AgentTiming["end"] | undefined;
   const parsed = conv ? { scope: conv.scope ?? "main", number: 0 } : parseThreadId(threadId);
   if (!parsed) return null;
   let { scope } = parsed;
@@ -528,10 +570,11 @@ async function work(deps: AgentDeps, agent: AgentConfig, target: WorkTarget): Pr
   // The site's instructions and the skills this agent may use, as the draft holds them.
   // Read while the thread is picked up; awaited only when the prompt is written.
   const skillsRead = readSkills(svc.store, branch).catch(() => null);
+  const earlierRead = conv ? Promise.resolve([] as string[]) : earlierWork(svc, branch, number).catch(() => [] as string[]);
 
   // Pick it up: working, unless someone else did.
   // Its commit is written while the run reads and asks its first turn.
-  const claim = conv ? null : await pickUp(svc, agent, scope, number);
+  const claim = conv ? null : await pickUp(svc, agent, scope, number, pickup?.run);
   if (!conv && !claim) return null;
   const started = conv ? conv.thread : claim!.thread;
   let claimed = !claim;
@@ -551,7 +594,7 @@ async function work(deps: AgentDeps, agent: AgentConfig, target: WorkTarget): Pr
   const author = agentAuthor(agent);
   const tag = conv ? conv.where : `#${number}`;
 
-  const first: Anthropic.ContentBlockParam[] = [{ type: "text", text: conv ? conversationText(conv, branch, corpusPath, svc.root) : requestText(started, branch, pageUrl, corpusPath, svc.root) }];
+  const first: Anthropic.ContentBlockParam[] = [{ type: "text", text: conv ? conversationText(conv, branch, corpusPath, svc.root) : requestText(started, branch, pageUrl, corpusPath, svc.root, await earlierRead) }];
   if (started.screenshot) {
     const shot = await svc.readFile(scope, started.screenshot).catch(() => null);
     if (shot) first.push({ type: "image", source: { type: "base64", media_type: imageType(shot), data: bytesToBase64(shot) } });
@@ -646,6 +689,15 @@ async function work(deps: AgentDeps, agent: AgentConfig, target: WorkTarget): Pr
   };
   const capture = async (path: string, selector?: string, view?: Pick<CaptureRequest, "width" | "height" | "scroll">): Promise<Uint8Array> => (await shootDraft(path, selector, view)).png;
 
+  // Why the draft's build failed, when the host says: told once per
+  // failure, with the note that the pages shown are an older build's.
+  let toldLog = "";
+  const noted = (source: PageSource): string | undefined => {
+    if (!source.note || !source.log || source.log === toldLog) return source.note;
+    toldLog = source.log;
+    return `${source.note} The build failed with these lines, from the host’s log; fix what they name:\n${source.log}`;
+  };
+
   let ended: "done" | "question" | null = null;
   // The page as the comment saw it — its size and scroll — so the after
   // picture pairs with the comment's own screenshot.
@@ -700,7 +752,7 @@ async function work(deps: AgentDeps, agent: AgentConfig, target: WorkTarget): Pr
       const askedAgain = t.agent?.id === agent.id && t.agent.state === "queued";
       const said = agentReply(t, agent, body.slice(0, 20_000), state, new Date().toISOString(), name, resolve && !askedAgain, options);
       const replied = askedAgain && said.thread.agent ? { ...said, thread: { ...said.thread, agent: { ...said.thread.agent, state: "queued" as const } } } : said;
-      const next = state === "progress" || !replied.thread.agent ? replied.thread : { ...replied.thread, agent: { ...replied.thread.agent, timing: { queued: Math.max(0, began - Date.parse(t.agent?.requestedAt ?? new Date(began).toISOString())), ...(pickup?.queue !== undefined ? { queue: pickup.queue } : {}), ms: Date.now() - began, steps: [...steps] } } };
+      const next = state === "progress" || !replied.thread.agent ? replied.thread : { ...replied.thread, agent: { ...replied.thread.agent, timing: { queued: Math.max(0, began - Date.parse(t.agent?.requestedAt ?? new Date(began).toISOString())), ...(pickup?.queue !== undefined ? { queue: pickup.queue } : {}), ms: Date.now() - began, steps: [...steps], turns, usage: { ...usage }, end: endAs ?? state } } };
       await svc.writeThread(next, kept && name ? [{ name, bytes: kept.png }] : [], commitMessages.reply(number), author);
       posted = { id: said.comment.id, resolvedByThis: resolve && !askedAgain && state === "done" && !t.resolved };
     });
@@ -772,9 +824,24 @@ async function work(deps: AgentDeps, agent: AgentConfig, target: WorkTarget): Pr
         if (!bytes) throw new ToolFailure(`There is no file ${path} on ${from}.`);
         if (from === branch) seen.set(path, bytes);
         if (!TEXT_FILE.test(path) && bytes.includes(0)) return `${path} is a binary file (${bytes.length} bytes).`;
-        const text = dec.decode(bytes);
-        const lines = text.slice(0, MAX_READ).split("\n");
-        return `${lines.map((l, i) => `${String(i + 1).padStart(4)}  ${l}`).join("\n")}${text.length > MAX_READ ? `\n… (${text.length - MAX_READ} more characters)` : ""}`;
+        const all = dec.decode(bytes).split("\n");
+        const int = (v: unknown) => (typeof v === "number" && Number.isInteger(v) ? v : null);
+        const start = Math.max(1, int(input.from) ?? 1);
+        const to = Math.min(all.length, int(input.to) ?? all.length);
+        if (start > all.length || to < start) throw new ToolFailure(`${path} has ${all.length} line${all.length === 1 ? "" : "s"}; lines ${start}–${int(input.to) ?? all.length} aren’t in it.`);
+        // As many whole lines as fit.
+        const out: string[] = [];
+        let size = 0;
+        let last = start - 1;
+        for (let n = start; n <= to; n++) {
+          const line = `${String(n).padStart(4)}  ${all[n - 1]}`;
+          if (out.length > 0 && size + line.length > MAX_READ) break;
+          out.push(line.length > MAX_READ ? `${line.slice(0, MAX_READ)}…` : line);
+          size += line.length + 1;
+          last = n;
+        }
+        const whole = start === 1 && last === all.length;
+        return `${out.join("\n")}${whole ? "" : `\n… (lines ${start}–${last} of ${all.length}${last < to ? `; read on with from: ${last + 1}` : ""})`}`;
       }
       case "search_files": {
         const needle = typeof input.text === "string" ? input.text.toLowerCase() : "";
@@ -844,7 +911,8 @@ async function work(deps: AgentDeps, agent: AgentConfig, target: WorkTarget): Pr
         if (!path) throw new ToolFailure("`path` must start with /.");
         const live = await livePages().catch(() => null);
         const source = live?.source ?? (await pages());
-        const note = live ? `\n(${BEFORE_BUILD})\n\n${describeLive(live.changes)}` : source.note ? `\n(${source.note})` : "";
+        const said = live ? undefined : noted(source);
+        const note = live ? `\n(${BEFORE_BUILD})\n\n${describeLive(live.changes)}` : said ? `\n(${said})` : "";
         let res: Response;
         try {
           res = await deps.fetch(`${source.origin}${path}`, { headers: { Accept: "text/html", "X-Outboard-Crawl": "1" }, signal: AbortSignal.timeout(10_000) });
@@ -862,7 +930,7 @@ async function work(deps: AgentDeps, agent: AgentConfig, target: WorkTarget): Pr
         const framed = !selector && path === started.page.path;
         const { png, source, live } = await shootDraft(path, selector, framed ? commentView() : undefined);
         if (framed) viewed = { png, source, writes };
-        const note = live ? BEFORE_BUILD : source.note;
+        const note = live ? BEFORE_BUILD : noted(source);
         return [
           { type: "image", source: { type: "base64", media_type: imageType(png), data: bytesToBase64(png) } },
           { type: "text", text: `${path}${selector ? ` (${selector})` : ""} as it renders now on the draft${!selector && path === started.page.path ? ", framed as the comment saw it" : ""}.${note ? ` ${note}` : ""}` },
@@ -894,7 +962,7 @@ async function work(deps: AgentDeps, agent: AgentConfig, target: WorkTarget): Pr
           if (error instanceof CaptureUnavailable) throw new ToolFailure("Inspecting the page isn’t available on this server; use view_page.");
           throw new ToolFailure(`Couldn’t inspect ${path}: ${error instanceof Error ? error.message.split("\n")[0] : String(error)}`);
         }
-        return describeInspection(found, selector, source.note);
+        return describeInspection(found, selector, source.note === BEFORE_BUILD ? source.note : noted(source));
       }
       case "use_attachment": {
         const file = typeof input.file === "string" ? input.file : "";
@@ -997,16 +1065,54 @@ async function work(deps: AgentDeps, agent: AgentConfig, target: WorkTarget): Pr
 
   const model = agent.model ?? writer().model;
   const maxTurns = deps.maxTurns ?? 40;
+  const maxTokens = deps.maxTokens ?? 3_000_000;
+  const spent = () => usage.input + usage.cacheRead + usage.cacheWrite + usage.output;
+  // The same call, made again and again with nothing between: told so at the third, and the run ends at the fifth.
+  let lastCall = "";
+  let repeats = 0;
+  let stuck = false;
+  const repeated = (use: Anthropic.ToolUseBlock): string | null => {
+    const call = `${use.name} ${JSON.stringify(use.input ?? {})}`;
+    repeats = call === lastCall ? repeats + 1 : 1;
+    lastCall = call;
+    if (repeats >= 5) stuck = true;
+    return repeats >= 3 ? `You have made this exact call ${repeats} times in a row, and it answers the same each time, so it wasn't made again. Do something different, or reply with state question and say what is in the way.` : null;
+  };
+  const stopped = (): Promise<ThreadAgent["stopped"] | null> => (conv ? Promise.resolve(null) : svc.thread(scope, number).then((t) => (t.agent?.id === agent.id && t.agent.state === "working" ? (t.agent.stopped ?? null) : null), () => null));
+  const OUT_OF = "the commits so far are on the draft. Mention me again and I’ll carry on from them, or ask someone to take it from here.";
   try {
     for (let turn = 0; turn < maxTurns && ended === null; turn++) {
+      if (spent() > maxTokens) {
+        endAs = "budget";
+        break;
+      }
       const at = Date.now();
+      // Read while the model thinks, so asking costs the run no time: has someone stopped it?
+      const stopAsked = stopped();
       const res = await deps.model({ model, system, messages, tools: conv ? [...TOOLS, USE_RELEASE] : TOOLS, effort: "medium" });
+      turns++;
+      const u = (res.usage ?? {}) as { input_tokens?: number | null; output_tokens?: number | null; cache_read_input_tokens?: number | null; cache_creation_input_tokens?: number | null };
+      usage.input += u.input_tokens ?? 0;
+      usage.cacheRead += u.cache_read_input_tokens ?? 0;
+      usage.cacheWrite += u.cache_creation_input_tokens ?? 0;
+      usage.output += u.output_tokens ?? 0;
       steps.push({ step: "model", ms: Date.now() - at, ...(typeof res.usage?.output_tokens === "number" ? { tokens: res.usage.output_tokens } : {}) });
       // Nothing it says is acted on until the run's claim is written.
       await confirmed();
+      // Stopped: nothing more is done, and the reply says where things stand.
+      // Before it writes, asked once more: a stop is never followed by another commit.
+      const stop = (await stopAsked) ?? (res.content.some((b) => b.type === "tool_use" && WRITES.has(b.name)) ? await stopped() : null);
+      if (stop) {
+        endAs = "stopped";
+        // Said as it is, whatever the page shows.
+        warnedSame = true;
+        await reply(writes > 0 ? `Stopped, as @${stop.by} asked. What I’d changed so far is on the draft.` : `Stopped, as @${stop.by} asked, before I changed anything.`, "done");
+        break;
+      }
       // The whole content goes back, thinking blocks included.
       messages.push({ role: "assistant", content: res.content });
       if (res.stop_reason === "refusal") {
+        endAs = "refusal";
         await reply(`I can’t help with this request. Someone on the team will need to take it.`, "question");
         break;
       }
@@ -1025,18 +1131,31 @@ async function work(deps: AgentDeps, agent: AgentConfig, target: WorkTarget): Pr
         await reply(text || "I stopped without finishing. Could you say more about what you need?", "question");
         break;
       }
-      const results: Anthropic.ToolResultBlockParam[] = [];
-      for (const use of uses) {
+      const call = async (use: Anthropic.ToolUseBlock, again: string | null): Promise<Anthropic.ToolResultBlockParam> => {
+        if (again) return { type: "tool_result", tool_use_id: use.id, content: again, is_error: true };
         try {
-          results.push({ type: "tool_result", tool_use_id: use.id, content: await timed(use.name, () => run(use.name, (use.input ?? {}) as Record<string, unknown>)) });
+          return { type: "tool_result", tool_use_id: use.id, content: await timed(use.name, () => run(use.name, (use.input ?? {}) as Record<string, unknown>)) };
         } catch (error) {
           const message = error instanceof ToolFailure ? error.message : `That failed: ${error instanceof Error ? error.message : String(error)}`;
-          results.push({ type: "tool_result", tool_use_id: use.id, content: message, is_error: true });
+          return { type: "tool_result", tool_use_id: use.id, content: message, is_error: true };
         }
-      }
+      };
+      const asked = uses.map((use) => ({ use, again: repeated(use) }));
+      // Reads asked for together run side by side; anything that writes, or looks at the page, takes its turn.
+      const results: Anthropic.ToolResultBlockParam[] = [];
+      if (asked.length > 1 && asked.every(({ use }) => READS.has(use.name))) results.push(...(await Promise.all(asked.map(({ use, again }) => call(use, again)))));
+      else for (const { use, again } of asked) results.push(await call(use, again));
       messages.push({ role: "user", content: results });
+      if (stuck && ended === null) {
+        endAs = "loop";
+        await reply(`I got stuck repeating one step and stopped. Here’s where it stands: ${OUT_OF}`, "question");
+        break;
+      }
     }
-    if (ended === null) await reply("I ran out of steps before finishing this. Here’s where it stands: the commits so far are on the draft. Tell me what to do next, or ask someone to take it from here.", "question");
+    if (ended === null) {
+      endAs ??= "turns";
+      await reply(`${endAs === "budget" ? "This took more reading and writing than one request may use, so I stopped" : "I ran out of steps before finishing this"}. Here’s where it stands: ${OUT_OF}`, "question");
+    }
   } catch (error) {
     // A turn that failed before the claim was written: the claim decides whose request it is.
     const lost = error instanceof LostClaim ? error : await confirmed().then(() => null, (e: LostClaim) => e);
@@ -1051,6 +1170,12 @@ async function work(deps: AgentDeps, agent: AgentConfig, target: WorkTarget): Pr
       return ended;
     }
     console.error(`[outboard] ${agent.name} on ${label}:`, error);
+    if (error instanceof Error && TOO_LONG.test(error.message)) {
+      endAs = "context";
+      await reply(`This request grew longer than I can read in one go, so I stopped. Here’s where it stands: ${OUT_OF}`, "question").catch(() => undefined);
+      return ended;
+    }
+    endAs = "error";
     await reply(`I couldn’t finish this: ${error instanceof Error ? error.message.split("\n")[0] : "something went wrong"}. Mention me again to retry.`, "question").catch(() => undefined);
   }
   return ended;

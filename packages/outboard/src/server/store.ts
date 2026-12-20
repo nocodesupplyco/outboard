@@ -116,6 +116,9 @@ export interface RepoStore {
   /** Hosted only: how the site's host built one commit of `branch`, timed;
    *  null when it reports nothing of it. */
   build?(sha: string, branch: string): Promise<CommitBuild | null>;
+  /** Hosted only: the error lines of `branch`'s failed build, when the
+   *  host's API gives them to a token the site's owner added; else null. */
+  buildLog?(branch: string): Promise<string | null>;
   /** Hosted only: the pull request that proposes `head` into `base`. */
   proposals?: {
     find(head: string): Promise<Proposal | null>;

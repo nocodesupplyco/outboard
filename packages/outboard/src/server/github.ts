@@ -11,6 +11,7 @@
 // with `force: false`: a branch that moved meanwhile is a StoreConflictError
 // and nothing is saved, exactly like the git store's compare-and-swap.
 
+import { cloudflareBuildLog } from "./build-log.js";
 import { changedSince, joinOrStart, serialised, StoreChangedError, StoreConflictError, type ChangedFile, type CommitBuild, type Preview, type Proposal, type RepoStore, type StoreAuthor, type StoreChange, type StoreLogEntry } from "./store.js";
 import { previewAddress, releaseAddresses } from "./preview.js";
 import { ownPath } from "./own.js";
@@ -79,6 +80,10 @@ export interface GithubStoreOptions {
   /** Where a build found by `previewUrl` says which commit it serves:
    *  Outboard's `GET /api/build` under its base path. Default `/outboard/api/build`. */
   previewBuild?: string;
+  /** Optional: a Cloudflare API token that can read Workers Builds
+   *  (Workers CI Read), so a build that failed says why (`buildLog`).
+   *  Sent only to Cloudflare's API; no route returns it. */
+  cloudflareToken?: string;
 }
 
 export type GithubStore = RepoStore & { proposals: NonNullable<RepoStore["proposals"]>; preview: NonNullable<RepoStore["preview"]> };
@@ -274,6 +279,7 @@ interface GhCheckRun {
   started_at?: string | null;
   completed_at?: string | null;
   app?: { slug?: string; name?: string } | null;
+  details_url?: string | null;
 }
 interface GhPull {
   number: number;
@@ -1209,7 +1215,7 @@ export function githubStore(options: GithubStoreOptions): GithubStore {
     const prefix = corpus === "" ? "" : `${corpus.replace(/^\/+|\/+$/g, "")}/`;
     return path.startsWith(prefix) && /\.(json|md)$/.test(path) && !path.startsWith(`${prefix}assets/`);
   };
-  async function build(sha: string, branch: string): Promise<{ state: Preview["state"]; url: string | null } | null> {
+  async function build(sha: string, branch: string): Promise<{ state: Preview["state"]; url: string | null; details?: string } | null> {
     // A host with an address pattern: its builds are check runs, and a
     // finished one answers at the branch's alias.
     if (options.previewUrl) {
@@ -1226,7 +1232,8 @@ export function githubStore(options: GithubStoreOptions): GithubStore {
       if (runs.length === 0) return null;
       if (runs.some((r) => r.status !== "completed")) return { state: "building", url: null };
       if (runs.some((r) => r.conclusion === "success")) return { state: "ready", url: await previewAddress(options.previewUrl, branch) };
-      return { state: "failed", url: null };
+      const details = runs.find((r) => r.conclusion !== "success" && r.details_url)?.details_url;
+      return { state: "failed", url: null, ...(details ? { details } : {}) };
     }
     for (const d of (await get<GhDeployment[]>(`/deployments?sha=${sha}&per_page=5`)) ?? []) {
       const [status] = (await get<GhDeploymentStatus[]>(`/deployments/${d.id}/statuses?per_page=1`)) ?? [];
@@ -1298,6 +1305,26 @@ export function githubStore(options: GithubStoreOptions): GithubStore {
     // Another request's look may never finish if it was cancelled.
     return (kept && Date.now() - kept.at < 10_000 ? joinOrStart(kept.value, () => look(branch)) : look(branch)).then(named);
   };
+  // -- why a build failed ---------------------------------------------------
+  // GitHub says that a build failed and links to the host's page for it;
+  // the output is the host's to give, to a token the owner added. Kept by
+  // build, since a failed build's output never changes.
+  const failed = new Map<string, string | null>();
+  const logs = new Map<string, Promise<string | null>>();
+  const buildLog = async (branch: string): Promise<string | null> => {
+    const token = options.cloudflareToken;
+    if (!token) return null;
+    if ((await preview(branch).catch(() => null))?.state !== "failed") return null;
+    const details = failed.get(branch);
+    if (!details) return null;
+    let log = logs.get(details);
+    if (!log) {
+      if (logs.size > 50) logs.clear();
+      log = cloudflareBuildLog(details, token, doFetch);
+      logs.set(details, log);
+    }
+    return log;
+  };
   const look = (branch: string): Promise<Preview | null> => {
     const now = Date.now();
     const value = (async (): Promise<Preview | null> => {
@@ -1312,6 +1339,7 @@ export function githubStore(options: GithubStoreOptions): GithubStore {
       // or content a build that renders on request shows as it is.
       if (address && seen && (ignore.length > 0 || seen.onRequest) && (await changes(seen.commit, head).catch(() => null))?.every((f) => keepsCurrent(f.path, seen.onRequest))) return { url: address, current: true, state: "ready" };
       const own = await build(head, branch);
+      failed.set(branch, own?.state === "failed" ? (own.details ?? null) : null);
       // It serves an older one: the head's build is under way, or failed.
       // A head of Outboard's own files builds nothing: the newest commit that
       // did build says, so a failed build never reads as building.
@@ -1323,6 +1351,7 @@ export function githubStore(options: GithubStoreOptions): GithubStore {
             const earlier = await build(sha, branch);
             if (earlier) {
               state = earlier.state;
+              if (earlier.state === "failed") failed.set(branch, earlier.details ?? null);
               break;
             }
           }
@@ -1335,6 +1364,7 @@ export function githubStore(options: GithubStoreOptions): GithubStore {
       let state = own?.state;
       for (const sha of recent) {
         const earlier = await build(sha, branch);
+        if (!state && earlier?.state === "failed") failed.set(branch, earlier.details ?? null);
         state ??= earlier?.state;
         if (earlier?.url) return { url: earlier.url, current: false, state: state === "ready" ? "none" : (state ?? "none") };
       }
@@ -1371,6 +1401,7 @@ export function githubStore(options: GithubStoreOptions): GithubStore {
     apply,
     preview,
     build: commitBuild,
+    buildLog,
     proposals,
   };
 }

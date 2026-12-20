@@ -61,3 +61,9 @@ or agent who made it. A release is a branch, `outboard/<slug>`.
 `pnpm build && pnpm typecheck && pnpm test` before a change is proposed.
 For anything in the overlay, run `pnpm dev` and look at it, on a phone's
 width too.
+
+For anything in the built-in agent (its prompt, its tools, its loop), run
+`pnpm eval:agent` with a writer key before and after: about two dozen
+requests put to the real model on a small site, each checked in the
+files, with the turns, tokens and time each took
+(`packages/outboard/evals/`). Add a case when a real request goes badly.

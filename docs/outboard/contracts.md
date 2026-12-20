@@ -316,13 +316,32 @@ number within its scope: 1, 2, 3… — the next is max+1.
   after the reply is saved (`<Agent> picks up a reply on #n`, as the
   person); without one a keyword rule decides inline. Never while it is
   `queued` or `working`, and never for a role whose `agent` is `none`.
-- The built-in agent's final reply sets `agent.timing`:
-  `{ queued, queue?, ms, steps: [{ step, ms, tokens? }] }` — milliseconds from the
+- The built-in agent's final reply sets `agent.timing`, the run's record:
+  `{ queued, queue?, ms, steps: [{ step, ms, tokens?, failed? }], turns, usage, end }` — milliseconds from the
   request to the run's start (of which `queue` is the time the run spent on
   a host's queue, from `sent` to its consumer), from the start to the reply, and each step
-  in order: `model` (a turn, with the tokens it wrote), a tool by name,
+  in order: `model` (a turn, with the tokens it wrote), a tool by name
+  (`failed: true` when it answered with an error),
   `wait: before picture`, `wait: preview build`, `capture` and `after
-  picture`. It is kept until the next run replaces it.
+  picture`. `turns` counts the model's turns; `usage` is the run's tokens,
+  `{ input, cacheRead, cacheWrite, output }`; `end` is how it ended: `done`
+  or `question` with a reply of its own, else `refusal`, `turns` (40 by
+  default), `budget` (three million tokens by default), `loop` (one call
+  made five times in a row), `context` (the conversation outgrew the
+  model), `error`, or `stopped`. It is kept until the next run replaces it.
+- `PATCH /api/threads/<scope>/<n>` with `{ "agent": "stop" }` stops the
+  agent's request, for anyone whose role may ask an agent. One not yet
+  started is over at once (`done`); one at work gets `agent.stopped`
+  (`{ by, at }`), and its run ends at its next turn with a reply saying
+  so, asking once more before any write so no commit follows a stop. A
+  tool already running finishes. The mark is cleared when a run starts.
+- `agent.run` names the run that has a `working` thread, where its host
+  names runs (a dispatched job, by when it was sent): the same run, tried
+  again after its host stopped it, takes the thread back at once; any
+  other waits until it has been `working` for ten minutes.
+- A run is told what its thread's requests already committed on the
+  draft (the commits whose subject ends `(#n)`), so one that starts
+  over carries on from them.
 - `edited` on a comment is when its author last changed its words;
   absent if never. Only the author edits, never an agent's reply;
   an edit that adds an agent's mention queues it as a new mention would.
@@ -488,6 +507,7 @@ interface RepoStore {
   proposals?: { find(head), open(head, base, title, body), merge(number, message), close?(number) }; // hosted only (§7; close: Delete Release)
   preview?(branch: string): Promise<Preview | null>;      // hosted only: the branch's preview build (§7)
   build?(sha: string, branch: string): Promise<CommitBuild | null>; // hosted only: one commit's build, timed
+  buildLog?(branch: string): Promise<string | null>;      // hosted only: a failed build's error lines, when the host gives them (§7)
 }
 ```
 
@@ -1923,6 +1943,20 @@ head commit's build. The GitHub store reads the Deployments API (the head
 commit's deployments, else the last five commits'), or with `previewUrl`
 the host's check runs and the address it names, kept ten seconds;
 null when the host reports no builds.
+
+`store.buildLog(branch)` → the error lines of the branch's failed build,
+or null. GitHub carries a build's outcome and a link to the host's page
+for it, never its output, so the lines come from the host's API with a
+token the site's owner added: on Cloudflare, `OUTBOARD_CLOUDFLARE_TOKEN`
+(Workers Builds Configuration, Read; a user token) and `GET
+/accounts/<account>/builds/builds/<build>/logs`, the ids taken from the
+failed check's `details_url` and used only when that is a
+`dash.cloudflare.com` build link. At most 3,000 characters, from the
+first line that names an error. `pagesOf` adds them to its `PageSource`
+as `log`, and the built-in agent's `read_page`, `view_page` and
+`inspect_element` say them once per failure, after the note that the
+pages shown are an older build's. No route returns the log or the token.
+Without the token, null.
 
 - `GET /outboard/api/session` adds `hosted` (no checkout), `preview` (the
   active release's, or null) and `changed` (how many of the site's files

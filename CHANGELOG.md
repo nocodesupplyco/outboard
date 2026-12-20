@@ -15,6 +15,33 @@ or a route; this file says so when one does.
   name does. The classes are `tag` with `tag--ok`, `tag--warn` and
   `tag--danger`; `nav__tag`, `msg__flag` and `msg__task` are gone, for
   any mod that used them.
+- The built-in agent holds up better on a long or interrupted request.
+  A run its host stopped and tried again takes its thread back at once
+  (it waited ten minutes before), and any run that starts over is told
+  what its thread already committed on the draft, so it carries on from
+  there. On a long run the oldest tool results are cleared on the
+  server (a beta of Anthropic's API, `context-management-2025-06-27`), so
+  it stays inside what the model can read. A run that makes one call
+  five times in a row, or uses more than three million tokens, stops and
+  says so. `read_file` reads a long file in parts, by line, and reads
+  the model asks for together run side by side.
+- The built-in agent can see why a build failed. On Cloudflare Workers,
+  set the optional secret `OUTBOARD_CLOUDFLARE_TOKEN` (a user API token
+  with Workers Builds Configuration, Read) and a draft whose build fails
+  shows the agent the build's error lines the next time it looks at the
+  page, so it fixes what they name. Without the secret nothing changes.
+  Not yet tried against a real failed build.
+- A request to the built-in agent can be stopped: `PATCH
+  /api/threads/<scope>/<n>` with `{ "agent": "stop" }`. A run at work ends
+  at its next turn and says so; nothing is committed after a stop. The
+  button for it comes with the new status row.
+- Each run's record (`agent.timing` on the thread) now also keeps its
+  turns, its tokens (`usage`), the tools that failed and how it ended
+  (`end`).
+- `pnpm eval:agent` measures the built-in agent: 23 requests put to the
+  real writer on two small sites, each checked in the files, with the
+  time, turns, tokens and cost of each (`packages/outboard/evals/`). It
+  needs a writer key and is not part of the tests.
 - A comment's bottom row is the thread, like a Slack message's: the
   faces of who replied (two, then +N), the reply count, and after it the
   agent's status ("Claude has a question", "Waiting for Claude") while
