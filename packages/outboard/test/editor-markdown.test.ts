@@ -8,6 +8,7 @@ import { describe, expect, it } from "vitest";
 import { pageToDocument } from "@nocodesupplyco/outboard-data/document";
 import { parseMarkdownEntry } from "@nocodesupplyco/outboard-data";
 import { parseInline, parseMarkdown, roundTrip, serializeInline, serializeMarkdown } from "../src/overlay/editor/markdown.js";
+import { imageOf } from "../src/overlay/editor/dom.js";
 import { type Block, setType, toggleMark, caret } from "../src/overlay/editor/model.js";
 
 const FIX = fileURLToPath(new URL("../../../fixtures", import.meta.url));
@@ -196,4 +197,109 @@ describe("lists holding more than lines", () => {
     expect(parseMarkdown(md).blocks.map((b) => b.list ?? b.type)).toEqual(["bullet", "number", "p"]);
     expect(edited(md, 2)).toBe(md);
   });
+});
+
+describe("a body written in HTML", () => {
+  const body = [
+    `<p>I've been sitting with <a href="https://example.com/a?b=1&amp;c=2" target="_blank">this tweet</a> for a <em>few</em> days.</p>`,
+    "",
+    "<h2>The record &amp; the rest</h2>",
+    "",
+    "<p>One<br>two&nbsp;three</p>",
+    "<ul>",
+    "  <li>First</li>",
+    "  <li>Second <strong>bold</strong><ol><li>Inner</li></ol></li>",
+    "</ul>",
+    "",
+    `<figure class="w-richtext-figure-type-image"><div><img src="a.png" loading="lazy"></div></figure>`,
+    "",
+    "<blockquote><p>Quoted</p></blockquote>",
+    "",
+  ].join("\n");
+
+  it("reads plain elements as blocks and keeps the rest raw", () => {
+    const { blocks, source } = parseMarkdown(body);
+    expect(blocks.map((b) => b.type)).toEqual(["p", "h", "p", "li", "li", "li", "raw", "quote"]);
+    expect(blocks[0]!.runs).toEqual([
+      { text: "I've been sitting with " },
+      { text: "this tweet", href: "https://example.com/a?b=1&c=2" },
+      { text: " for a " },
+      { text: "few", marks: ["em"] },
+      { text: " days." },
+    ]);
+    expect(blocks[1]).toMatchObject({ level: 2, runs: [{ text: "The record & the rest" }] });
+    expect(blocks[2]!.runs).toEqual([{ text: "One\ntwo\u00a0three" }]);
+    expect(blocks.slice(3, 6).map((b) => [b.list, b.level])).toEqual([["bullet", 0], ["bullet", 0], ["number", 1]]);
+    expect(blocks[6]!.label).toBe("Image");
+    expect(source.html).toBe(true);
+  });
+
+  it("comes back unchanged when nothing was edited", () => {
+    expect(roundTrip(body)).toBe(body);
+  });
+
+  it("writes an edited block as HTML and leaves the others as they were", () => {
+    const { blocks, source } = parseMarkdown(body);
+    const edited: Block[] = blocks.map((b, i) => (i === 0 ? { ...b, runs: [...b.runs, { text: " <More> & more" }], origin: undefined } : b));
+    edited.splice(2, 0, { key: "new", type: "p", runs: [{ text: "Added" }] }, { key: "li", type: "li", list: "bullet", level: 0, runs: [{ text: "Item" }] });
+    const out = serializeMarkdown(edited, source);
+    expect(out).toBe(
+      body
+        .replace("days.</p>", "days. &lt;More&gt; &amp; more</p>")
+        .replace("<p>One<br>", "<p>Added</p>\n\n<ul>\n<li>Item</li>\n</ul>\n\n<p>One<br>"),
+    );
+    expect(roundTrip(out)).toBe(out);
+    expect(parseMarkdown(out).blocks.map((b) => b.type)).toEqual(["p", "h", "p", "li", "p", "li", "li", "li", "raw", "quote"]);
+  });
+
+  it("stays Markdown when the body is Markdown with a little HTML", () => {
+    const md = "# Title\n\nWords here.\n\nMore words.\n\n<p>One aside</p>\n";
+    const { blocks, source } = parseMarkdown(md);
+    expect(source.html).toBeUndefined();
+    const out = serializeMarkdown([...blocks, { key: "n", type: "p", runs: [{ text: "New" }] }], source);
+    expect(out).toBe("# Title\n\nWords here.\n\nMore words.\n\n<p>One aside</p>\n\nNew\n");
+  });
+
+  it("keeps HTML it can't hold as written", () => {
+    for (const html of [`<p class="lead">Hi</p>`, `<p>Hi <span class="x">there</span></p>`, `<div>Hi</div>`, `<p>Unclosed`, `<p>&bogus; entity</p>`, `<p>Hi <a href="/x" onclick="y()">x</a></p>`]) {
+      const { blocks } = parseMarkdown(`${html}\n`);
+      expect(blocks.map((b) => b.type), html).toEqual(["raw"]);
+    }
+  });
+  it("takes each element as its own block, a picture as a picture", () => {
+    const fig = `<figure class="w-richtext-figure-type-image" style="max-width:3000px"><div><img alt="__wf_reserved_inherit" src="/images/a&amp;b.webp" loading="lazy"></div></figure>`;
+    const embed = `<div data-rt-embed-type='true'><p>\n<a href="https://x.test/" class="btn">View project <span class="btn-arrow">↗</span></a>\n</p>\n\n<div class="note"><p>* A note.</p>\n\n</div></div>`;
+    const md = `<p>One</p>${fig}\n\n${embed}${fig}\n\n<img src="b.png" alt="A cat">\n\n<figure><img src="c.png"><figcaption>A <em>dog</em></figcaption></figure>\n\n<iframe src="https://v.test/1"></iframe>\n\n<!-- note -->\n<p>Two</p>\n`;
+    const { blocks, source } = parseMarkdown(md);
+    expect(blocks.map((b) => [b.type, b.label])).toEqual([
+      ["p", undefined],
+      ["raw", "Image"],
+      ["raw", "HTML"],
+      ["raw", "Image"],
+      ["raw", "Image"],
+      ["raw", "Image"],
+      ["raw", "Embed"],
+      ["raw", "HTML"],
+      ["p", undefined],
+    ]);
+    expect(blocks[1]!.text).toBe(fig);
+    expect(blocks[2]!.text).toBe(embed);
+    expect(imageOf(blocks[1]!.text!)).toEqual({ src: "/images/a&b.webp", alt: "" });
+    expect(imageOf(blocks[4]!.text!)).toEqual({ src: "b.png", alt: "A cat" });
+    expect(imageOf(blocks[5]!.text!)).toEqual({ src: "c.png", alt: "A dog" });
+    expect(roundTrip(md)).toBe(md);
+    // Taking the embed out and typing in the last paragraph leaves every picture as written.
+    const edited = blocks.filter((_, i) => i !== 2).map((b) => (b.runs[0]?.text === "Two" ? { ...b, runs: [{ text: "Two!" }], origin: undefined } : b));
+    const out = serializeMarkdown(edited, source);
+    expect(out).toBe(`<p>One</p>${fig}\n\n${fig}\n\n<img src="b.png" alt="A cat">\n\n<figure><img src="c.png"><figcaption>A <em>dog</em></figcaption></figure>\n\n<iframe src="https://v.test/1"></iframe>\n\n<!-- note -->\n\n<p>Two!</p>\n`);
+    expect(roundTrip(out)).toBe(out);
+  });
+
+  it("leaves Markdown between HTML wrappers to be edited, and unbalanced HTML as it was", () => {
+    const md = `<div class="callout">\n\nSome **bold** words.\n\n</div>\n`;
+    expect(parseMarkdown(md).blocks.map((b) => b.type)).toEqual(["raw", "p", "raw"]);
+    expect(roundTrip(md)).toBe(md);
+    for (const odd of ["<div>\n\n<p>never closed</p>\n", "<p>a</p> words <p>b</p>\n", "<ul><li>One<li>Two</ul>\n", "<script>if (a < b) x('</p>')</script>\n", "<custom-el a=1>hi</custom-el>\n"]) expect(roundTrip(odd), odd).toBe(odd);
+  });
+
 });

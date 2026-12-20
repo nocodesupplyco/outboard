@@ -81,6 +81,25 @@ or a route; this file says so when one does.
   (`POST /outboard/api/auth/claim`), names the site's address in
   `outboard.json` when it has none, and offers a passkey. It closes once
   anyone is in `users.json`.
+- The content editor shows a body written in HTML as formatted text. A
+  Markdown file whose body is a CMS's rich text (`<p>`, `<h2>`, lists,
+  quotes, links, bold and italic) opened as a stack of raw "HTML" boxes;
+  each plain element is now the paragraph, heading or list it is, and an
+  edited or added one is written back as HTML, so the file keeps its
+  format and untouched elements stay byte for byte. An element carrying
+  more than the editor holds (a class, an embed, a wrapper) is kept as
+  written, one block an element however many blank lines it spans, and
+  its card says the words it holds in place of its source.
+- A picture written in HTML shows as the picture: an `<img>` alone or in
+  its wrappers (a `<figure>`, a link, a CMS's own `<div>`s), with its
+  `<figcaption>` or alt text beneath it, and its source kept as written.
+- An Inbox review item's actions sit in two tiers. What gets it done (an
+  item's `agent` actions, the first one primary) and talking it over are
+  buttons; Dismiss, a link, "Go to page" and Undo are quiet links beneath
+  them. Until someone has replied, the second button is "Explain": it asks
+  the item's agent, in the item's own conversation, what the item means
+  and what fixing it would change, and to change nothing. After a reply it
+  is "Discuss" with the reply count, as before.
 
 ## 0.1.9 (2026-12-17)
 

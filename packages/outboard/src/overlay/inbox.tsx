@@ -13,7 +13,8 @@
 import { useMemo, useState, type ReactNode } from "react";
 import { decides, labelOf } from "../server/review.js";
 import type { Comment, Notification, ReviewAction, ReviewBlock, ReviewItem, Thread } from "../server/types.js";
-import { decide, displayName, findThread, flash, goToPage, openAlert, openFromAlert } from "./actions.js";
+import { defaultAgent } from "../server/threads.js";
+import { decide, displayName, findThread, flash, goToPage, openAlert, openFromAlert, reply } from "./actions.js";
 import { agentLine, AgentLineText, Body, ThreadFace } from "./card.js";
 import { TaskFace, taskOf } from "./face.js";
 import { absoluteTime, GENERAL_NAME, plural, relativeTime } from "./format.js";
@@ -365,9 +366,14 @@ function CommentDetail({ n, thread }: { n: Notification; thread: Thread }) {
   );
 }
 
+/** What "Explain" asks the agent, in the item's own conversation. */
+const EXPLAIN = "Explain this: what it means, why it matters, and what fixing it would change. Don’t change anything yet.";
+const isAsk = (a: ReviewAction): a is Extract<ReviewAction, { kind: "agent" }> => a.kind === "agent";
+
 /** An agent's review item: its own words, its blocks (or its type's detail), and what to do. */
 function ReviewDetail({ n, thread, review }: { n: Notification; thread: Thread; review: ReviewItem }) {
   const can = useApp((s) => s.session?.user.can);
+  const agents = useApp((s) => s.session?.agents);
   const [busy, setBusy] = useState(false);
   const type = reviewTypes.get(review.type);
   const summary = thread.comments[0]!;
@@ -386,6 +392,24 @@ function ReviewDetail({ n, thread, review }: { n: Notification; thread: Thread; 
   };
   const line = agentLine(thread);
   const Detail = type?.Detail;
+  const shown = review.actions.filter((a) => !d || !decides(a));
+  // The way out first, then where it leads.
+  const quiet = [...shown.filter((a) => a.kind === "dismiss"), ...shown.filter((a) => !decides(a))];
+  // Nothing said yet and an agent to ask: "Explain" asks it to say more here, changing nothing. After that, the conversation.
+  const asks = review.actions.find(isAsk)?.agent;
+  const explainer = replies === 0 && !thread.agent && can?.agent !== "none" ? ((agents ?? []).find((a) => a.id === asks) ?? defaultAgent<{ id: string; default?: boolean }>(agents ?? [])) : undefined;
+  const explain = async (agent: { id: string }) => {
+    if (busy) return;
+    setBusy(true);
+    try {
+      await reply(thread, `@${agent.id} ${EXPLAIN}`);
+      openFromAlert(n.id, thread.id);
+    } catch (e) {
+      flash(e instanceof Error ? e.message : "Couldn’t ask that. Try again.", "problem");
+    } finally {
+      setBusy(false);
+    }
+  };
   return (
     <>
       <Head thread={thread} n={n} label={`· ${typeLabel(review.type)}`} title={review.title} icon={type?.icon ?? KIND_ICON.review} />
@@ -407,29 +431,40 @@ function ReviewDetail({ n, thread, review }: { n: Notification; thread: Thread; 
           </p>
         )}
       </div>
+      {/* Two tiers: what gets it done and talking it over as buttons; the way out and where it leads as quiet links beneath. Decided, its choices give way to the decision and Undo. */}
       <div className="alert__actions">
-        {/* Decided, its choices give way to the decision and Undo; where it leads stays. */}
-        {review.actions
-          .filter((a) => !d || !decides(a))
-          .map((a, k) => (
-            <ActionButton key={labelOf(a)} action={a} primary={k === 0 && !d} busy={busy} canAsk={can?.agent !== "none"} thread={thread} alertId={n.id} run={run} />
-          ))}
-        <button type="button" className="btn btn--sm" onClick={() => openFromAlert(n.id, thread.id)}>
-          {replies > 0 ? `Discuss · ${plural(replies, "reply", "replies")}` : "Discuss"}
-        </button>
-        {d && (
-          <button type="button" className="btn btn--sm" disabled={busy} onClick={() => void run(null)}>
-            Undo
+        {shown.filter(isAsk).map((a, k) => (
+          <ActionButton key={labelOf(a)} action={a} primary={k === 0 && !d} busy={busy} canAsk={can?.agent !== "none"} thread={thread} alertId={n.id} run={run} />
+        ))}
+        {explainer ? (
+          <button type="button" className="btn btn--sm" disabled={busy} onClick={() => void explain(explainer)}>
+            Explain
           </button>
+        ) : (
+          <button type="button" className="btn btn--sm" onClick={() => openFromAlert(n.id, thread.id)}>
+            {replies > 0 ? `Discuss · ${plural(replies, "reply", "replies")}` : "Discuss"}
+          </button>
+        )}
+        {(quiet.length > 0 || d) && (
+          <div className="alert__more">
+            {quiet.map((a) => (
+              <ActionButton key={labelOf(a)} action={a} primary={false} quiet busy={busy} canAsk thread={thread} alertId={n.id} run={run} />
+            ))}
+            {d && (
+              <button type="button" className="alert__link" disabled={busy} onClick={() => void run(null)}>
+                Undo
+              </button>
+            )}
+          </div>
         )}
       </div>
     </>
   );
 }
 
-function ActionButton({ action, primary, busy, canAsk, thread, alertId, run }: { action: ReviewAction; primary: boolean; busy: boolean; canAsk: boolean; thread: Thread; alertId: string; run: (label: string) => Promise<void> }) {
+function ActionButton({ action, primary, quiet, busy, canAsk, thread, alertId, run }: { action: ReviewAction; primary: boolean; quiet?: boolean; busy: boolean; canAsk: boolean; thread: Thread; alertId: string; run: (label: string) => Promise<void> }) {
   const label = labelOf(action);
-  const cls = `btn btn--sm${primary ? " btn--primary" : ""}`;
+  const cls = quiet ? "alert__link" : `btn btn--sm${primary ? " btn--primary" : ""}`;
   if (decides(action)) {
     const blocked = action.kind === "agent" && !canAsk;
     return (
