@@ -1195,7 +1195,7 @@ audio.shot__media { height: 40px; padding: calc(var(--u) * 3); box-sizing: conte
   100% { box-shadow: 0 0 0 14px var(--pin-bg, var(--ink)); opacity: 0; }
 }
 
-.split-frame { position: fixed; top: 0; height: 100vh; height: 100dvh; border: 0; z-index: calc(var(--z) - 4); background: #fff; color-scheme: normal; transition: left var(--motion-overlay), width var(--motion-overlay); }
+.split-frame { position: fixed; top: 0; height: 100vh; height: 100dvh; border: 0; z-index: calc(var(--z) - 4); background: #fff; color-scheme: light dark; transition: left var(--motion-overlay), width var(--motion-overlay); }
 
 /* ------------------------------------------------------------ device preview
    The other kind of device, in the same frame: on a quiet backdrop below
@@ -1269,7 +1269,7 @@ button.stage__zoom:hover { color: var(--ink); background: var(--hud-active); }
 .tile.is-active { box-shadow: 0 0 0 2px var(--accent), 0 8px 32px color-mix(in oklab, var(--shade) 16%, transparent); }
 .tile__shot { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: top; pointer-events: none; }
 .tile__wait { position: absolute; inset: 0; display: grid; place-items: start center; padding: calc(360px * var(--cz)) calc(48px * var(--cz)) 0; background: linear-gradient(180deg, #fbfaf7, #f3f1ea); color: #8b877d; font: 550 calc(56px * var(--cz))/1.15 var(--font-sans); text-align: center; overflow: hidden; }
-.tile__frame { position: absolute; left: 0; top: 0; border: 0; background: #fff; color-scheme: normal; transform-origin: 0 0; opacity: 0; transition: opacity var(--motion-micro); }
+.tile__frame { position: absolute; left: 0; top: 0; border: 0; background: #fff; color-scheme: light dark; transform-origin: 0 0; opacity: 0; transition: opacity var(--motion-micro); }
 .tile__frame.is-ready { opacity: 1; }
 /* Loading only to be measured (and pictured): laid out, never painted. */
 .tile__frame.is-unseen { visibility: hidden; }
