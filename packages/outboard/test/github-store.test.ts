@@ -556,6 +556,42 @@ describe("githubStore", () => {
     expect(await at(gh.fetch).preview("outboard/q1")).toEqual({ url: "https://outboard-q1-acme-site.acme.workers.dev", current: false, state: "failed" });
   });
 
+  it("reads a failed build's error lines from Cloudflare when a token is set", async () => {
+    const { gh, store } = fakeStore(SEED);
+    await store.createBranch("outboard/q1", "main");
+    const ACCOUNT = "0123456789abcdef0123456789abcdef";
+    const BUILD = "11111111-2222-4333-8444-555555555555";
+    const asked: { url: string; auth: string | null }[] = [];
+    const fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input);
+      if (!url.startsWith("https://api.cloudflare.com/")) return gh.fetch(input, init);
+      asked.push({ url, auth: new Headers(init?.headers).get("authorization") });
+      return Response.json({ success: true, result: { lines: [[1, "Running build command: npm run build"], [2, "\u001b[31merror\u001b[39m: Expected \">\" but found \"<\""], [3, "  src/pages/index.astro:12:4"], [4, "Failed: build command exited with code: 1"]], truncated: false } });
+    }) as typeof gh.fetch;
+    const at = (cloudflareToken?: string) => githubStore({ owner: "acme", repo: "site", token: "test-token", fetch, previewUrl: "https://{branch}-acme-site.acme.workers.dev", ...(cloudflareToken ? { cloudflareToken } : {}) });
+    const run = (conclusion: string, details_url?: string) => ({ name: "Workers Builds: acme-site", status: "completed", conclusion, app: { slug: "cloudflare-workers-and-pages" }, ...(details_url ? { details_url } : {}) });
+    const details = `https://dash.cloudflare.com/${ACCOUNT}/workers/services/view/acme-site/production/builds/${BUILD}`;
+    gh.checkRuns.set(gh.refs.get("outboard/q1")!, [run("success")]);
+    // A build that worked has nothing to explain.
+    expect(await at("cf-token").buildLog!("outboard/q1")).toBeNull();
+    await store.commit("outboard/q1", [{ path: "site/index.html", content: enc.encode("b\n") }], "Q1", author);
+    gh.checkRuns.set(gh.refs.get("outboard/q1")!, [run("failure", details)]);
+    // Without the token, nothing is asked of Cloudflare.
+    expect(await at().buildLog!("outboard/q1")).toBeNull();
+    expect(asked).toEqual([]);
+    const withToken = at("cf-token");
+    const log = await withToken.buildLog!("outboard/q1");
+    expect(log).toBe('Running build command: npm run build\nerror: Expected ">" but found "<"\n  src/pages/index.astro:12:4\nFailed: build command exited with code: 1');
+    expect(asked).toEqual([{ url: `https://api.cloudflare.com/client/v4/accounts/${ACCOUNT}/builds/builds/${BUILD}/logs`, auth: "Bearer cf-token" }]);
+    // A failed build's output is read once.
+    await withToken.buildLog!("outboard/q1");
+    expect(asked).toHaveLength(1);
+    // A check that links anywhere else never gets the token.
+    gh.checkRuns.set(gh.refs.get("outboard/q1")!, [run("failure", `https://evil.example/${ACCOUNT}/workers/services/view/acme-site/production/builds/${BUILD}`)]);
+    expect(await at("cf-token").buildLog!("outboard/q1")).toBeNull();
+    expect(asked).toHaveLength(1);
+  });
+
   it("times a commit's build against the branch's last one", async () => {
     const { gh, store } = fakeStore(SEED);
     const at = githubStore({ owner: "acme", repo: "site", token: "test-token", fetch: gh.fetch, previewUrl: "https://{branch}-acme-site.acme.workers.dev" });

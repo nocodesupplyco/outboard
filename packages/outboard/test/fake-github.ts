@@ -52,7 +52,7 @@ export class FakeGitHub {
   readonly pulls: FPull[] = [];
   /** Builds the site's host reported, newest last; each status list oldest first. */
   readonly deployments: { id: number; sha: string; ref: string; statuses: { state: string; environment_url?: string }[] }[] = [];
-  readonly checkRuns = new Map<string, { name: string; status: string; conclusion: string | null; app: { slug: string }; started_at?: string; completed_at?: string }[]>();
+  readonly checkRuns = new Map<string, { name: string; status: string; conclusion: string | null; app: { slug: string }; started_at?: string; completed_at?: string; details_url?: string }[]>();
   readonly requests: { method: string; path: string; auth: string }[] = [];
   defaultBranch = "main";
   truncate = false;

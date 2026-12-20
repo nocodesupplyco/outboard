@@ -507,6 +507,7 @@ interface RepoStore {
   proposals?: { find(head), open(head, base, title, body), merge(number, message), close?(number) }; // hosted only (§7; close: Delete Release)
   preview?(branch: string): Promise<Preview | null>;      // hosted only: the branch's preview build (§7)
   build?(sha: string, branch: string): Promise<CommitBuild | null>; // hosted only: one commit's build, timed
+  buildLog?(branch: string): Promise<string | null>;      // hosted only: a failed build's error lines, when the host gives them (§7)
 }
 ```
 
@@ -1942,6 +1943,20 @@ head commit's build. The GitHub store reads the Deployments API (the head
 commit's deployments, else the last five commits'), or with `previewUrl`
 the host's check runs and the address it names, kept ten seconds;
 null when the host reports no builds.
+
+`store.buildLog(branch)` → the error lines of the branch's failed build,
+or null. GitHub carries a build's outcome and a link to the host's page
+for it, never its output, so the lines come from the host's API with a
+token the site's owner added: on Cloudflare, `OUTBOARD_CLOUDFLARE_TOKEN`
+(Workers Builds Configuration, Read; a user token) and `GET
+/accounts/<account>/builds/builds/<build>/logs`, the ids taken from the
+failed check's `details_url` and used only when that is a
+`dash.cloudflare.com` build link. At most 3,000 characters, from the
+first line that names an error. `pagesOf` adds them to its `PageSource`
+as `log`, and the built-in agent's `read_page`, `view_page` and
+`inspect_element` say them once per failure, after the note that the
+pages shown are an older build's. No route returns the log or the token.
+Without the token, null.
 
 - `GET /outboard/api/session` adds `hosted` (no checkout), `preview` (the
   active release's, or null) and `changed` (how many of the site's files

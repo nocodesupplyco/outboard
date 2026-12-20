@@ -25,6 +25,12 @@ or a route; this file says so when one does.
   five times in a row, or uses more than three million tokens, stops and
   says so. `read_file` reads a long file in parts, by line, and reads
   the model asks for together run side by side.
+- The built-in agent can see why a build failed. On Cloudflare Workers,
+  set the optional secret `OUTBOARD_CLOUDFLARE_TOKEN` (a user API token
+  with Workers Builds Configuration, Read) and a draft whose build fails
+  shows the agent the build's error lines the next time it looks at the
+  page, so it fixes what they name. Without the secret nothing changes.
+  Not yet tried against a real failed build.
 - A request to the built-in agent can be stopped: `PATCH
   /api/threads/<scope>/<n>` with `{ "agent": "stop" }`. A run at work ends
   at its next turn and says so; nothing is committed after a stop. The

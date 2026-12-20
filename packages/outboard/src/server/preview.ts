@@ -14,6 +14,9 @@ export interface PageSource {
   origin: string;
   /** Said when the pages there aren't the branch's newest. */
   note?: string;
+  /** With a note that the newest change didn't build: the build's error
+   *  lines, when the host gives them (`RepoStore.buildLog`). */
+  log?: string;
 }
 
 export const originOf = (url: string): string | null => {
@@ -46,8 +49,10 @@ export async function pagesOf(
     // start, right after a commit: keep waiting for it, as for one under way.
     if (!preview || preview.state === "failed" || Date.now() >= deadline) {
       if (!preview) return { origin: site, note: "This site’s host reports no preview builds, so these are the published pages, not this draft’s." };
-      if (origin) return { origin, note: preview.state === "failed" ? "The newest change didn’t build, so this is the last version that did." : "The newest change hasn’t built yet, so this is the version before it." };
-      return { origin: site, note: preview.state === "failed" ? "The draft’s preview didn’t build, so these are the published pages." : "The draft’s preview hasn’t built yet, so these are the published pages." };
+      const log = preview.state === "failed" ? await store.buildLog?.(branch).catch(() => null) : null;
+      const why = log ? { log } : {};
+      if (origin) return { origin, note: preview.state === "failed" ? "The newest change didn’t build, so this is the last version that did." : "The newest change hasn’t built yet, so this is the version before it.", ...why };
+      return { origin: site, note: preview.state === "failed" ? "The draft’s preview didn’t build, so these are the published pages." : "The draft’s preview hasn’t built yet, so these are the published pages.", ...why };
     }
     await sleep(options.pollMs ?? 10_000);
   }

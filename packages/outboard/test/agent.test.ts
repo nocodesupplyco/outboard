@@ -639,6 +639,32 @@ describe("the built-in agent", () => {
     expect(asked).toBeLessThan(30);
   });
 
+  it("is told once why the draft's build failed, when the host says", async () => {
+    const { model } = scripted([
+      () => [use("read_page", { path: "/pricing" })],
+      (req) => {
+        expect(lastResults(req)[0]!.text).toMatch(/didn’t build[\s\S]*from the host’s log[\s\S]*Could not resolve "\.\/missing"/);
+        return [use("read_page", { path: "/pricing" })];
+      },
+      (req) => {
+        expect(lastResults(req)[0]!.text).toContain("didn’t build");
+        expect(lastResults(req)[0]!.text).not.toContain("Could not resolve");
+        return [use("reply", { body: "The build is broken.", state: "done" })];
+      },
+    ]);
+    const repo = mkdtempSync(join(tmpdir(), "outboard-agent-"));
+    cpSync(PLAIN, join(repo, "outboard/content"), { recursive: true });
+    const base = memoryStore({ files: { "outboard/users.json": JSON.stringify(USERS), "outboard/outboard.json": JSON.stringify({ ...CONFIG, agents: [{ id: "claude", name: "Claude", context: "", skills: [], runtime: "builtin" }] }) } });
+    const store = { ...base, switchTo: undefined, dirty: undefined, preview: async () => ({ url: "https://main-abc.preview.test", current: false, state: "failed" as const }), buildLog: async () => '[ERROR] Could not resolve "./missing"\n    src/pages/index.astro:3:20' } as typeof base;
+    const siteFetch = (async () => new Response(`<html><head><title>Pricing</title></head><body><main><h1>Plans</h1></main></body></html>`, { headers: { "content-type": "text/html" } })) as typeof fetch;
+    const { outboard } = testOutboard({ store, repoRoot: repo, corpus: "outboard/content", siteFetch, agentModel: model, localUrl: "http://site.test", previewWaitMs: 0 });
+    const cobie = await signIn(outboard, "cobie@example.com");
+    await cobie.json("POST", "/outboard/api/threads", { page: { path: "/pricing" }, anchor: null, meta: {}, body: "@claude check the pricing page" });
+    await outboard.idle();
+    const { body } = await cobie.json("GET", "/outboard/api/threads");
+    expect(body.threads[0].agent.state).toBe("done");
+  });
+
   it("reads a hosted draft's pages on its preview build", async () => {
     const fetched: string[] = [];
     const { model } = scripted([

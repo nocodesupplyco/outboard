@@ -62,6 +62,20 @@ describe("pagesOf", () => {
     expect(await at({ url: null, current: false, state: "building" })).toEqual({ origin: ORIGIN, note: expect.stringMatching(/published pages/) });
     expect(await at(null)).toEqual({ origin: ORIGIN, note: expect.stringMatching(/reports no preview builds/) });
   });
+
+  it("carries a failed build's error lines when the host gives them", async () => {
+    const failed: Preview = { url: PREVIEW, current: false, state: "failed" };
+    const withLog = { ...deployment(seededStore(), { "outboard/q1": failed }), buildLog: async () => "error: Expected \">\" but found \"<\"" } as RepoStore;
+    expect(await pagesOf(withLog, "outboard/q1", ORIGIN)).toEqual({ origin: PREVIEW, note: expect.stringMatching(/didn’t build/), log: 'error: Expected ">" but found "<"' });
+    // A log that can't be read changes nothing.
+    const broken = { ...deployment(seededStore(), { "outboard/q1": failed }), buildLog: async () => Promise.reject(new Error("no")) } as RepoStore;
+    expect(await pagesOf(broken, "outboard/q1", ORIGIN)).toEqual({ origin: PREVIEW, note: expect.stringMatching(/didn’t build/) });
+    // A build still under way has no failure to explain.
+    let asked = 0;
+    const building = { ...deployment(seededStore(), { "outboard/q1": { url: PREVIEW, current: false, state: "building" } }), buildLog: async () => (asked++, "x") } as RepoStore;
+    expect(await pagesOf(building, "outboard/q1", ORIGIN)).not.toHaveProperty("log");
+    expect(asked).toBe(0);
+  });
 });
 
 describe("the handoff to a release's preview", () => {

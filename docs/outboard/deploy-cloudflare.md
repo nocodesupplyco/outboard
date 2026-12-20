@@ -216,6 +216,24 @@ preview says itself which commit it serves, at `GET /outboard/api/build`. A
 publish's progress is then timed against the last publish, not read from
 the build.
 
+### Optional: let the agent read a failed build
+
+When a change the built-in agent makes breaks the build, GitHub tells
+Outboard only that the build failed. Cloudflare keeps the output. Give
+Outboard a token that can read it and the agent is shown the error lines
+the next time it looks at the page, so it can fix what they name:
+
+1. In Cloudflare, open **My Profile › API Tokens › Create Token › Custom
+   token**. It must be a user token: the Builds API refuses account-owned
+   ones.
+2. Permission: **Account › Workers Builds Configuration › Read**. Account
+   resources: the account that owns the Worker. Nothing else.
+3. `npx wrangler secret put OUTBOARD_CLOUDFLARE_TOKEN` and paste it.
+
+Without the secret nothing changes. Outboard sends the token only to
+`api.cloudflare.com`, for the build a failed Workers Builds check links
+to, and no route returns it.
+
 ## 6. The first admin
 
 Add yourself to `outboard/users.json` if `init` has not already:
@@ -628,6 +646,10 @@ entry that builds its own.
   `nodejs_compat` and a `compatibility_date` of 2025-04-01 or later.
 
 ## What was checked, and what was not
+
+Not checked: `OUTBOARD_CLOUDFLARE_TOKEN` against a real failed build. The
+log endpoint and the link a failed check carries are read from
+Cloudflare's documentation and from successful checks.
 
 The binding and option names in this guide are the ones the code reads
 (`packages/outboard/src/cloudflare`). The Wrangler keys (`workflows`,

@@ -689,6 +689,15 @@ async function work(deps: AgentDeps, agent: AgentConfig, target: WorkTarget): Pr
   };
   const capture = async (path: string, selector?: string, view?: Pick<CaptureRequest, "width" | "height" | "scroll">): Promise<Uint8Array> => (await shootDraft(path, selector, view)).png;
 
+  // Why the draft's build failed, when the host says: told once per
+  // failure, with the note that the pages shown are an older build's.
+  let toldLog = "";
+  const noted = (source: PageSource): string | undefined => {
+    if (!source.note || !source.log || source.log === toldLog) return source.note;
+    toldLog = source.log;
+    return `${source.note} The build failed with these lines, from the host’s log; fix what they name:\n${source.log}`;
+  };
+
   let ended: "done" | "question" | null = null;
   // The page as the comment saw it — its size and scroll — so the after
   // picture pairs with the comment's own screenshot.
@@ -902,7 +911,8 @@ async function work(deps: AgentDeps, agent: AgentConfig, target: WorkTarget): Pr
         if (!path) throw new ToolFailure("`path` must start with /.");
         const live = await livePages().catch(() => null);
         const source = live?.source ?? (await pages());
-        const note = live ? `\n(${BEFORE_BUILD})\n\n${describeLive(live.changes)}` : source.note ? `\n(${source.note})` : "";
+        const said = live ? undefined : noted(source);
+        const note = live ? `\n(${BEFORE_BUILD})\n\n${describeLive(live.changes)}` : said ? `\n(${said})` : "";
         let res: Response;
         try {
           res = await deps.fetch(`${source.origin}${path}`, { headers: { Accept: "text/html", "X-Outboard-Crawl": "1" }, signal: AbortSignal.timeout(10_000) });
@@ -920,7 +930,7 @@ async function work(deps: AgentDeps, agent: AgentConfig, target: WorkTarget): Pr
         const framed = !selector && path === started.page.path;
         const { png, source, live } = await shootDraft(path, selector, framed ? commentView() : undefined);
         if (framed) viewed = { png, source, writes };
-        const note = live ? BEFORE_BUILD : source.note;
+        const note = live ? BEFORE_BUILD : noted(source);
         return [
           { type: "image", source: { type: "base64", media_type: imageType(png), data: bytesToBase64(png) } },
           { type: "text", text: `${path}${selector ? ` (${selector})` : ""} as it renders now on the draft${!selector && path === started.page.path ? ", framed as the comment saw it" : ""}.${note ? ` ${note}` : ""}` },
@@ -952,7 +962,7 @@ async function work(deps: AgentDeps, agent: AgentConfig, target: WorkTarget): Pr
           if (error instanceof CaptureUnavailable) throw new ToolFailure("Inspecting the page isn’t available on this server; use view_page.");
           throw new ToolFailure(`Couldn’t inspect ${path}: ${error instanceof Error ? error.message.split("\n")[0] : String(error)}`);
         }
-        return describeInspection(found, selector, source.note);
+        return describeInspection(found, selector, source.note === BEFORE_BUILD ? source.note : noted(source));
       }
       case "use_attachment": {
         const file = typeof input.file === "string" ? input.file : "";
