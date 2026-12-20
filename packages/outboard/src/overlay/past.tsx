@@ -137,7 +137,7 @@ export function PastReleasesView() {
                       <div className="chg__name">
                         <span className="chg__line">
                           <span className="chg__title">{r.name}</span>
-                          {undone && <span className="tag mono nav__tag" title={undone.name}>{undone.live ? "Undone" : "Undo in draft"}</span>}
+                          {undone && <span className="tag mono" title={undone.name}>{undone.live ? "Undone" : "Undo in draft"}</span>}
                         </span>
                         <span className="chg__meta">
                           {publishTime(r.published!.at)} · {nameOf(r.published!.by)}
