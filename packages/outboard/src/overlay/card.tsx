@@ -20,7 +20,7 @@ import { mentionSegments } from "./mentions.js";
 import { useEscape, useOutside } from "./layers.js";
 import { Attachments } from "./files.js";
 import { store, useApp } from "./store.js";
-import { Check, ChevronLeft, Minus, More, ThreadIcon } from "./ui/icons.js";
+import { Check, ChevronLeft, Minus, More, Tag, ThreadIcon } from "./ui/icons.js";
 import { Menu, Portal, Tip, usePlacement, type MenuItem } from "./ui/primitives.js";
 
 /** A comment's words. A blank line starts a paragraph, drawn as its own
@@ -280,9 +280,9 @@ export function CardTop({ thread }: { thread: Thread }) {
         items={[
           // What a comment on the page carries; a message is pinned to nothing.
           ...(pinned ? [{ label: "Metadata", onSelect: () => setSub("meta") }] : []),
-          { label: "Tags", ...(tagNames.length > 0 ? { hint: clip(tagNames.join(", ")) } : {}), onSelect: () => setSub("tags") },
+          { label: "Tags", ...(tagNames.length > 0 ? { detail: String(tagNames.length) } : {}), onSelect: () => setSub("tags") },
           ...(shot ? [{ label: "View screenshot", onSelect: () => store.set({ modal: { kind: "shot", index: 0, images: [{ src: getApi().fileUrl(thread.scope, shot), alt: `Screenshot of ${thread.page.title ?? thread.page.path} when comment #${thread.number} was left` }] } }) }] : []),
-          ...(pinned ? [{ label: "Go to page", hint: clip(thread.page.title ?? thread.page.path), onSelect: () => goToThread(thread) }] : []),
+          ...(pinned ? [{ label: "Go to page", detail: clip(thread.page.path), onSelect: () => goToThread(thread) }] : []),
           { kind: "separator" as const },
           ...(canEdit ? [{ label: "Edit comment", onSelect: () => setEditing(thread, first.id) }] : []),
           { label: "Copy link", onSelect: () => void copyLink(thread) },
@@ -306,7 +306,7 @@ export function CardTop({ thread }: { thread: Thread }) {
   );
 }
 
-/** A menu hint is a glance, not the whole value. */
+/** A menu's detail is a glance, not the whole value. */
 const clip = (text: string, max = 22): string => (text.length > max ? `${text.slice(0, max - 1).trimEnd()}…` : text);
 
 /** The first comment as the card shows it: the words it's on, the body, and
@@ -436,6 +436,9 @@ function TagEditor({ thread }: { thread: Thread }) {
         <ul className="tagpop__list">
           {thread.tags.map((t) => (
             <li key={t.name} className="tagpop__row" title={t.by === "agent" ? "Tagged automatically" : `Tagged by ${displayName(t.by)}`}>
+              <span className="nav__icon" aria-hidden="true">
+                <Tag size={12} />
+              </span>
               <span className="tagpop__name">{t.name}</span>
               <button type="button" className="icon-btn" aria-label={`Remove ${t.name}`} onClick={() => save(names.filter((n) => n !== t.name))}>
                 <Minus size={12} />

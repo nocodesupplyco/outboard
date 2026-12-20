@@ -400,6 +400,8 @@ b, strong { font-weight: var(--wt); }
 .menu__hint.is-key { font: 400 var(--tm)/var(--lhm) var(--font-mono); letter-spacing: 0.04em; }
 /* A shortcut takes the check's column, so the keys line up under the chosen option's check. */
 .menu__item:has(.menu__hint.is-key) .menu__check:empty { display: none; }
+/* A datum opposite the label (a path, a count) wears the mono a row's detail does in Pages. */
+.menu__detail { flex: none; max-width: 50%; padding-left: calc(var(--ui) * 4); font: 400 var(--tm)/var(--lhm) var(--font-mono); font-variant-numeric: tabular-nums; color: var(--faint); overflow: hidden; text-overflow: ellipsis; }
 .menu__hint.is-key { min-width: 14px; padding-left: 0; margin-left: calc(var(--ui) * 4); text-align: center; flex: none; }
 .menu__icon { color: var(--muted); display: grid; }
 /* A leading icon, as a panel's rows lead with theirs (.item__icon): the row's columns, in muted. */
@@ -488,10 +490,10 @@ b, strong { font-weight: var(--wt); }
 .meta__row dd { color: var(--ink); overflow-wrap: anywhere; }
 
 /* A comment's tags: one row each with − to remove it, then a field that adds one on Return. */
-.tagpop { display: grid; gap: calc(var(--u) * 2); padding-inline: calc(var(--ui) + 2px); }
+.tagpop { display: grid; gap: calc(var(--u) * 4); padding-inline: calc(var(--ui) + 2px); }
 .tagpop__list { display: grid; gap: 2px; }
-.tagpop__row { display: flex; align-items: center; justify-content: space-between; gap: calc(var(--u) * 2); min-height: var(--hs); padding-left: calc(var(--ui) * 2); border-radius: var(--rin); }
-.tagpop__name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tagpop__row { display: flex; align-items: center; gap: calc(var(--u) * 3); min-height: var(--hs); padding-left: calc(var(--ui) * 2); border-radius: var(--rin); }
+.tagpop__name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tagpop__field::-webkit-calendar-picker-indicator { display: none !important; }
 .tagpop__empty { padding: var(--u) calc(var(--ui) * 2) 0; color: var(--faint); font-size: var(--ts); font-weight: var(--wts); line-height: var(--lhs); }
 
