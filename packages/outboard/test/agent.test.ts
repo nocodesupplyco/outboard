@@ -796,6 +796,44 @@ describe("the built-in agent", () => {
       expect(text(seen[2]!)).toMatch(/Already committed on outboard\/spring for this thread, oldest first[^\n]*\n- Page title: Plans \(#1\) — Claude\n/);
     });
 
+    it("stops a run at its next turn when someone asks, and a request not yet started at once", async () => {
+      let cobie: Awaited<ReturnType<typeof signIn>>;
+      let n = 0;
+      const model: AgentModel = async (req) => {
+        // Stopped while the first turn's tool runs: the second turn's answer is never acted on.
+        if (++n === 1) return { id: "m1", type: "message", role: "assistant", model: req.model, content: [use("edit_file", { path: PAGE, old_text: '"title": "Pricing"', new_text: '"title": "Plans"', message: "Page title: Plans" })], stop_reason: "tool_use", stop_sequence: null, usage: { input_tokens: 1, output_tokens: 1 } } as unknown as Anthropic.Message;
+        const stopped = await cobie.json("PATCH", "/outboard/api/threads/main/1", { agent: "stop" });
+        expect(stopped.body.agent).toMatchObject({ state: "working", stopped: { by: "cobie" } });
+        return { id: "m2", type: "message", role: "assistant", model: req.model, content: [use("write_file", { path: "never.txt", content: "x", message: "Never" })], stop_reason: "tool_use", stop_sequence: null, usage: { input_tokens: 1, output_tokens: 1 } } as unknown as Anthropic.Message;
+      };
+      const { outboard, store } = setup(model);
+      cobie = await signIn(outboard, "cobie@example.com");
+      await cobie.json("POST", "/outboard/api/threads", { page: { path: "/pricing" }, anchor: null, meta: {}, body: "@claude rename this page and then a lot more" });
+      await outboard.idle();
+      // Asked again before a write: the second turn's file is never written.
+      const thread = (await cobie.json("GET", "/outboard/api/threads")).body.threads[0];
+      expect(n).toBe(2);
+      expect(await store.read("main", "never.txt")).toBeNull();
+      expect(thread.agent).toMatchObject({ state: "done", timing: { end: "stopped" } });
+      expect(thread.comments.at(-1).body).toMatch(/^Stopped, as @cobie asked\. What I’d changed so far is on the draft\./);
+      expect(store.commits.map((c) => c.message)).toContain("Stop Claude on #1");
+
+      // Not yet started: over at once, and never run. A commenter who may ask may stop; nothing to stop changes nothing.
+      const jobs: unknown[] = [];
+      const quiet = scripted([]);
+      const waiting = setup(quiet.model, undefined, { agentDispatch: async (job) => void jobs.push(job) });
+      const ana = await signIn(waiting.outboard, "ana@example.com");
+      await ana.json("POST", "/outboard/api/threads", { page: { path: "/pricing" }, anchor: null, meta: {}, body: "@claude tidy this page" });
+      await waiting.outboard.idle();
+      const over = await ana.json("PATCH", "/outboard/api/threads/main/1", { agent: "stop" });
+      expect(over.body.agent).toMatchObject({ state: "done", stopped: { by: "ana" } });
+      await waiting.outboard.work("main/1");
+      expect(quiet.seen).toHaveLength(0);
+      const commits = waiting.store.commits.length;
+      await ana.json("PATCH", "/outboard/api/threads/main/1", { agent: "stop" });
+      expect(waiting.store.commits).toHaveLength(commits);
+    });
+
     it("lets a run its host tries again take its thread back at once, and no other run", async () => {
       const { model } = scripted([() => [use("reply", { body: "Done after all.", state: "done" })]]);
       const jobs: { thread: string; sent?: number }[] = [];

@@ -328,7 +328,13 @@ number within its scope: 1, 2, 3… — the next is max+1.
   or `question` with a reply of its own, else `refusal`, `turns` (40 by
   default), `budget` (three million tokens by default), `loop` (one call
   made five times in a row), `context` (the conversation outgrew the
-  model) or `error`. It is kept until the next run replaces it.
+  model), `error`, or `stopped`. It is kept until the next run replaces it.
+- `PATCH /api/threads/<scope>/<n>` with `{ "agent": "stop" }` stops the
+  agent's request, for anyone whose role may ask an agent. One not yet
+  started is over at once (`done`); one at work gets `agent.stopped`
+  (`{ by, at }`), and its run ends at its next turn with a reply saying
+  so, asking once more before any write so no commit follows a stop. A
+  tool already running finishes. The mark is cleared when a run starts.
 - `agent.run` names the run that has a `working` thread, where its host
   names runs (a dispatched job, by when it was sent): the same run, tried
   again after its host stopped it, takes the thread back at once; any

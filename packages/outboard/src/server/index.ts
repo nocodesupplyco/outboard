@@ -32,7 +32,7 @@ import { defaultSummarizer, releaseDigest, type Summarizer } from "./summary.js"
 import { defaultFollower, followerOf, followRequest, keywordFollower, queueFollow, type Follower } from "./follow.js";
 import { dueSlot } from "./schedule.js";
 import { dueInThread, handoffTo, mayBeDue, type TaskEvent } from "./triggers.js";
-import { addAgentTags, addReply, agentReply, agentStart, defaultAgent, commitMessages, qaAsk, type QaAsk, passReply, conversationOf, createThread, deleteComment, editComment, isChat, isScope, nextCommentId, parseMentions, parseThreadId, setResolved, setTags, threadAuthor } from "./threads.js";
+import { addAgentTags, addReply, agentReply, agentStart, agentStop, defaultAgent, commitMessages, qaAsk, type QaAsk, passReply, conversationOf, createThread, deleteComment, editComment, isChat, isScope, nextCommentId, parseMentions, parseThreadId, setResolved, setTags, threadAuthor } from "./threads.js";
 import { NOTIFICATION_KINDS, type AgentConfig, type Anchor, type Comment, type CommentRef, type ContentIndex, type SiteCollectionConfig, type OutboardConfig, type SiteLogo, type NotificationKind, type PublishedBuild, type PublishStep, type Release, type TaskConfig, type Thread, type ThreadMeta, type User } from "./types.js";
 import { buildIndex, Corpus, resolveCorpusRoot, searchContent } from "./content.js";
 import { type CorpusFiles, type OutboardData } from "@nocodesupplyco/outboard-data";
@@ -2379,6 +2379,15 @@ export function createOutboard(options: OutboardOptions = {}): Outboard {
           if (typeof body.resolved === "boolean" && body.resolved !== !!thread.resolved) {
             next = setResolved(next, body.resolved, user.handle, new Date().toISOString());
             message = body.resolved ? commitMessages.resolve(n) : commitMessages.reopen(n);
+          }
+          // Stop the agent's request: whoever may ask it may stop it.
+          if (body.agent === "stop") {
+            if (role.agent === "none") throw new HttpError(403, "Your role can’t ask or stop an agent.");
+            const stopped = agentStop(next, user.handle, new Date().toISOString());
+            if (stopped) {
+              next = stopped;
+              message ??= commitMessages.stop(n, settings.config.agents.find((a) => a.id === stopped.agent?.id)?.name ?? "the agent");
+            }
           }
           if (body.tags !== undefined) {
             if (!Array.isArray(body.tags) || body.tags.length > 20) throw new HttpError(400, "`tags` must be a list of at most 20 names.");

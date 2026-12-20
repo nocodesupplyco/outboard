@@ -367,6 +367,10 @@ export interface ThreadAgent {
    *  names it: the same run, tried again after its host stopped it, takes
    *  the thread back at once. Absent where runs have no name. */
   run?: string;
+  /** Someone stopped the request: a run at work ends at its next turn
+   *  and says so; one not yet started never starts. Gone when it is
+   *  asked again. */
+  stopped?: { by: string; at: string };
 }
 
 /** One built-in run's record: `queued` from the request to the start,
@@ -388,8 +392,9 @@ export interface AgentTiming {
   /** How the run ended: with its own reply (`done`, `question`), or
    *  because the model declined (`refusal`), it ran out of turns (`turns`)
    *  or tokens (`budget`), repeated one call (`loop`), outgrew what the
-   *  model can read (`context`), or failed (`error`). */
-  end?: "done" | "question" | "refusal" | "turns" | "budget" | "loop" | "context" | "error";
+   *  model can read (`context`), failed (`error`), or someone stopped
+   *  it (`stopped`). */
+  end?: "done" | "question" | "refusal" | "turns" | "budget" | "loop" | "context" | "error" | "stopped";
 }
 
 export interface AgentUsage {

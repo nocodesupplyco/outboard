@@ -26,7 +26,7 @@ import { liveChanges } from "./live.js";
 import { readPage } from "./site.js";
 import { reviewGuidance } from "./review.js";
 import { followUpGuidance, HANDOFF_WORDS } from "./triggers.js";
-import { agentReply, agentStart, OPTIONS_HELP, replyOptions, chatGuidance, commitMessages, isChat, nextCommentId, parseThreadId, sameElement, type AgentReplyState } from "./threads.js";
+import { agentReply, agentStart, agentStop, OPTIONS_HELP, replyOptions, chatGuidance, commitMessages, isChat, nextCommentId, parseThreadId, sameElement, type AgentReplyState } from "./threads.js";
 import type { AgentConfig, AgentTiming, EntryDoc, LiveChanges, Thread, ThreadAgent } from "./types.js";
 import { extOf, fileLabel, fileType } from "./attachments.js";
 import { findLinks, googleExport, readLink, type LinkRead } from "./links.js";
@@ -440,6 +440,12 @@ async function pickUp(svc: OutboardService, agent: AgentConfig, scope: string, n
     // Its own run, tried again after its host stopped it, takes the thread back without waiting for it to go stale.
     const mine = run !== undefined && t.agent?.state === "working" && t.agent.run === run;
     if (!t.agent || t.agent.id !== agent.id || t.resolved || !(t.agent.state === "queued" || stale(t.agent) || mine)) return decided(null);
+    // Stopped while its run was cut off: it is over, not picked up again.
+    if (t.agent.state === "working" && t.agent.stopped) {
+      decided(null);
+      await svc.writeThread({ ...t, agent: { ...t.agent, state: "done", updatedAt: new Date().toISOString() } }, [], commitMessages.stop(number, agent.name), agentAuthor(agent), [], { was: read });
+      return;
+    }
     const { threads } = await svc.threads(scope);
     if (threads.some((o) => o.number !== number && !o.resolved && o.agent?.state === "working" && !stale(o.agent) && sameElement(o, t))) return decided(null);
     const next = agentStart(t, agent, new Date().toISOString(), run);
@@ -481,6 +487,9 @@ async function earlierWork(svc: OutboardService, branch: string, number: number)
 
 /** The model's answer to a conversation longer than it can read. */
 const TOO_LONG = /prompt is too long|context (window|length)|too many (input )?tokens|exceeds? the (maximum|model)/i;
+
+/** Tools that commit. */
+const WRITES = new Set(["edit_file", "write_file", "use_attachment", "bring_in_live_changes", "release_pages"]);
 
 /** Tools that only read, so several asked for in one turn run side by side. */
 const READS = new Set(["list_files", "read_file", "search_files", "read_page", "read_link", "check_content"]);
@@ -1059,6 +1068,7 @@ async function work(deps: AgentDeps, agent: AgentConfig, target: WorkTarget): Pr
     if (repeats >= 5) stuck = true;
     return repeats >= 3 ? `You have made this exact call ${repeats} times in a row, and it answers the same each time, so it wasn't made again. Do something different, or reply with state question and say what is in the way.` : null;
   };
+  const stopped = (): Promise<ThreadAgent["stopped"] | null> => (conv ? Promise.resolve(null) : svc.thread(scope, number).then((t) => (t.agent?.id === agent.id && t.agent.state === "working" ? (t.agent.stopped ?? null) : null), () => null));
   const OUT_OF = "the commits so far are on the draft. Mention me again and I’ll carry on from them, or ask someone to take it from here.";
   try {
     for (let turn = 0; turn < maxTurns && ended === null; turn++) {
@@ -1067,6 +1077,8 @@ async function work(deps: AgentDeps, agent: AgentConfig, target: WorkTarget): Pr
         break;
       }
       const at = Date.now();
+      // Read while the model thinks, so asking costs the run no time: has someone stopped it?
+      const stopAsked = stopped();
       const res = await deps.model({ model, system, messages, tools: conv ? [...TOOLS, USE_RELEASE] : TOOLS, effort: "medium" });
       turns++;
       const u = (res.usage ?? {}) as { input_tokens?: number | null; output_tokens?: number | null; cache_read_input_tokens?: number | null; cache_creation_input_tokens?: number | null };
@@ -1077,6 +1089,16 @@ async function work(deps: AgentDeps, agent: AgentConfig, target: WorkTarget): Pr
       steps.push({ step: "model", ms: Date.now() - at, ...(typeof res.usage?.output_tokens === "number" ? { tokens: res.usage.output_tokens } : {}) });
       // Nothing it says is acted on until the run's claim is written.
       await confirmed();
+      // Stopped: nothing more is done, and the reply says where things stand.
+      // Before it writes, asked once more: a stop is never followed by another commit.
+      const stop = (await stopAsked) ?? (res.content.some((b) => b.type === "tool_use" && WRITES.has(b.name)) ? await stopped() : null);
+      if (stop) {
+        endAs = "stopped";
+        // Said as it is, whatever the page shows.
+        warnedSame = true;
+        await reply(writes > 0 ? `Stopped, as @${stop.by} asked. What I’d changed so far is on the draft.` : `Stopped, as @${stop.by} asked, before I changed anything.`, "done");
+        break;
+      }
       // The whole content goes back, thinking blocks included.
       messages.push({ role: "assistant", content: res.content });
       if (res.stop_reason === "refusal") {

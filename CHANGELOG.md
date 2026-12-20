@@ -25,6 +25,10 @@ or a route; this file says so when one does.
   five times in a row, or uses more than three million tokens, stops and
   says so. `read_file` reads a long file in parts, by line, and reads
   the model asks for together run side by side.
+- A request to the built-in agent can be stopped: `PATCH
+  /api/threads/<scope>/<n>` with `{ "agent": "stop" }`. A run at work ends
+  at its next turn and says so; nothing is committed after a stop. The
+  button for it comes with the new status row.
 - Each run's record (`agent.timing` on the thread) now also keeps its
   turns, its tokens (`usage`), the tools that failed and how it ended
   (`end`).
