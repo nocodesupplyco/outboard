@@ -119,6 +119,19 @@ export class SiteCollections {
     return Promise.all(this.list.map(async (collection) => ({ collection, entries: await this.entries(store, branch, collection).catch(() => []) })));
   }
 
+  /** Every entry that reads, with its body: what the content check looks through (formatting.ts). */
+  async bodies(store: RepoStore, branch: string): Promise<{ id: string; title: string; group: string; file: string; body: string; path?: string }[]> {
+    const out: { id: string; title: string; group: string; file: string; body: string; path?: string }[] = [];
+    for (const { collection: c, entries } of await this.all(store, branch)) {
+      for (const e of entries) {
+        if (e.broken) continue;
+        const path = pathOf(c, e);
+        out.push({ id: e.id, title: titleOf(e), group: c.label, file: e.file, body: e.body, ...(path ? { path } : {}) });
+      }
+    }
+    return out;
+  }
+
   /** What the Content panel lists: each collection, and its entries with the page that shows each. */
   async index(store: RepoStore, branch: string): Promise<{ collections: { name: string; label: string; count: number }[]; items: IndexItem[] }> {
     const collections: { name: string; label: string; count: number }[] = [];

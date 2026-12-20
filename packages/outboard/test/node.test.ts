@@ -125,7 +125,7 @@ describe("MCP SDK conformance", () => {
       expect(client.getServerCapabilities()).toMatchObject({ tools: {}, prompts: {} });
 
       const { tools } = await client.listTools();
-      expect(tools.map((t) => t.name)).toEqual(["queue", "get_request", "start", "reply", "release_pages", "run_qa", "post_review", "capture"]);
+      expect(tools.map((t) => t.name)).toEqual(["queue", "get_request", "start", "reply", "release_pages", "check_formatting", "run_qa", "post_review", "capture"]);
 
       const queue = await client.callTool({ name: "queue", arguments: {} });
       const waiting = JSON.parse((queue.content as { type: string; text: string }[])[0]!.text);

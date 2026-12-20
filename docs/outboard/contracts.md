@@ -375,7 +375,7 @@ number within its scope: 1, 2, 3… — the next is max+1.
     blocks: (                // the detail, in order (≤40)
       | { kind: "text"; text }                 // the comments' light Markdown
       | { kind: "quote"; text; cite? }
-      | { kind: "diff"; label?; before; after } // a word diff
+      | { kind: "diff"; label?; before; after; show?: "sides" } // a word diff; `sides`: each whole, as written
       | { kind: "list"; items: string[] }
       | { kind: "facts"; items: { label; value }[] }
       | { kind: "changes"; scope; thread? }    // a release's (or one request's) changes, live
@@ -391,6 +391,18 @@ number within its scope: 1, 2, 3… — the next is max+1.
     decided?: { by, at, label } | null;
   }
   ```
+
+  Outboard posts review items of its own, as the site's first agent:
+  the **content check** (`docs/content-formatting.md`), type
+  `content.check`, one item a kind of finding with the key
+  `content-check:<kind>` (`unbalanced`, `alt`, `leftover`, `html-body`,
+  `as-written`). It runs once a week for the whole site in `main`, and
+  when a release's review is read, for the entries that release changed,
+  in the release's scope. An open item is updated in place and resolved
+  when its finding is gone; one a person dismissed or resolved is never
+  raised again in that scope; one an agent was asked to fix is left alone
+  while the agent works. A check that finds nothing new commits nothing,
+  and no finding is part of the publish check.
 
   Undoing a decision (`action: null`, §3) reopens the item; an ask the agent
   hasn't started is taken back with it, work it started stands.
@@ -556,7 +568,7 @@ sign-in needs the session cookie.
 | `GET /outboard/api/live` | `?from=<the build's commit>`; `If-None-Match` | `LiveChanges` — `{ version, entries: [{ id, before, after, build? }], code }`: every entry, global and claim the active draft changed since `from`, as `EntryDoc`s (null where it is new or gone; assets left to the build; `build: true` where the entry changed in what its document doesn't hold — a block's attribute, a binding — so only its build shows it), and whether files outside the corpus changed too. ETag by `from` and the draft's head, kept server-side for every viewer; 304 when nothing changed. Signed in; 404 when `from` can't be compared |
 | `GET /outboard/api/session` | — | `{ user, users, agents, tags, roles, site, qaDescription, scope, release, releases, mail? }` — `qaDescription` is the QA sheet's line; `user` carries my email and my passkeys (`{ id, name, added }`), `users` never do; `agents` are `{ id, name, runtime, avatar? }`; `theme` is outboard.json's, when set; no agent key rides along (`POST /outboard/api/agents/:id/token`); `mail` (admins only) is whether Outboard can email someone their sign-in link |
 | `GET /outboard/api/threads` | `?scope=` (default: active) | `{ scope, threads: Thread[] }`, with an `ETag`; `If-None-Match` → 304 |
-| `POST /outboard/api/tasks/tick` | — | `{ opened: string[] }`, the threads of the scheduled runs it started. Public: no one signs in, and it only starts what's due, so a host's cron or any timer may call it; a cross-origin call is refused |
+| `POST /outboard/api/tasks/tick` | — | `{ opened: string[] }`, the threads of the scheduled runs it started. It also starts the weekly content check when one is due. Public: no one signs in, and it only starts what's due, so a host's cron or any timer may call it; a cross-origin call is refused |
 | `POST /outboard/api/tasks/:id/run` | `{ page?, meta? }` | The run's `Thread`, 201: the task's words as a chat message on the active scope from the caller, mentioning its agent, `task` set. 403 for a role whose mentions trigger nothing; 404 for no such task; 409 when its agent is gone |
 | `POST /outboard/api/threads` | `{ page, anchor, meta, body, screenshot? (data URL, image/webp or png), files? ([{ name, data (base64) }]), scope? (default: active), request? (§6) }` — `body` may be empty when `files` aren't, or when `anchor` and `screenshot` are (a pick from the chat's box) | `Thread`, 201 |
 | `POST /outboard/api/threads/:scope/:n/comments` | `{ body, files?, ref? ({ page, anchor }: what the reply points at, kept on the comment as `ref`; its screenshot goes as the last of `files`) }` — `body` may be empty with `files` or `ref` | `Thread` |
@@ -997,6 +1009,7 @@ claude mcp add --transport http outboard-claude <origin>/outboard/mcp --header "
 | `reply` | `{ thread, body, state: "done" \| "question" \| "progress", options?: string[], screenshot?: { url, selector? } \| { data: base64 }, resolve?: boolean }` | Posts the agent's comment (with an attachment when given); `options` with `question` are two to four answers to choose from, kept on the comment; `done`/`question` set the state; `resolve` with `done` resolves the thread as the agent — only a clear request whose change it saw work |
 | `release_pages` | `{ scope?, add?: string[], remove?: string[] }` | The release's pages — changed, commented on, added by hand — after adding or taking out hand-added ones, as the agent. `scope` defaults to the token's |
 | `run_qa` | `{ path?, release?: true, scope? }` | §7's QA, the QA sheet's own run, on a page or on every page the release points at; each finding filed as a comment from the agent; the report in words. `scope` defaults to the token's |
+| `check_formatting` | `{ scope? }` | The content check (`docs/content-formatting.md`) in words: entries whose body is HTML, pictures with no alt text, another editor's leftover markup, blocks the editor keeps as written and HTML that doesn't close, each with its files. `main` is the whole site, a release's slug the entries it changed; default the token's scope (`main` for `*`). Reads and files nothing |
 | `post_review` | `{ type, title, summary?, key?, to?, page?, scope?, blocks?, actions?, data? }` | Puts a review item (§1) in the inbox of the people it's for, as the agent, in `scope` (default: the token's; `main` for `*`). The same `key` again updates its open item, and leaves a decided one alone. When someone takes an `agent` action, the item is queued for the agent like any request, its `review` in `get_request` |
 | `capture` | `{ url, selector?, width?, height?, colorScheme? }` | A screenshot (Playwright, when installed) as an image block, in `colorScheme` (light when absent; pass the thread's `meta.colorScheme`). A path resolves against the Outboard server itself when it serves the site (the node adapter), else the site's URL. Only the site's own pages load — the site, this server, the live Outboard, a preview matching `OUTBOARD_PREVIEW_URL` or the host's preview of a draft — and `reply`'s `{ url }` keeps to the same |
 

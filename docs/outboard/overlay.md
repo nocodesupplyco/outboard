@@ -154,3 +154,10 @@ built in: a type no one registered reads by its blocks, and
 `registerReviewType(type, { label, icon, Detail })` (`src/overlay/inbox.tsx`)
 gives one its own word, icon or detail.
 
+Outboard posts some itself. The content check (`docs/content-formatting.md`)
+files what it notices about how entries are written as review items like
+any agent's: one a kind, "Fix with Claude" first, then Explain, with the
+guideline and the way out as quiet links. Its HTML item shows a line
+before and after whole (a diff block with `show: "sides"`), since a word
+diff of a change of format reads as noise.
+

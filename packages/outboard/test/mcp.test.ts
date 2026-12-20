@@ -75,7 +75,7 @@ describe("MCP wire", () => {
     const { outboard } = testOutboard();
     const token = await outboard.agentToken("claude");
     const tools = await rpc(outboard, token, { jsonrpc: "2.0", id: 1, method: "tools/list" });
-    expect(tools.body.result.tools.map((t: { name: string }) => t.name)).toEqual(["queue", "get_request", "start", "reply", "release_pages", "run_qa", "post_review", "capture"]);
+    expect(tools.body.result.tools.map((t: { name: string }) => t.name)).toEqual(["queue", "get_request", "start", "reply", "release_pages", "check_formatting", "run_qa", "post_review", "capture"]);
     for (const t of tools.body.result.tools) expect(t.inputSchema.type).toBe("object");
     const prompts = await rpc(outboard, token, { jsonrpc: "2.0", id: 2, method: "prompts/list" });
     expect(prompts.body.result.prompts[0].name).toBe("work_queue");

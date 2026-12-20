@@ -34,7 +34,7 @@ import { dueSlot } from "./schedule.js";
 import { dueInThread, handoffTo, mayBeDue, type TaskEvent } from "./triggers.js";
 import { addAgentTags, addReply, agentReply, agentStart, agentStop, defaultAgent, commitMessages, qaAsk, type QaAsk, passReply, conversationOf, createThread, deleteComment, editComment, isChat, isScope, nextCommentId, parseMentions, parseThreadId, setResolved, setTags, threadAuthor } from "./threads.js";
 import { NOTIFICATION_KINDS, type AgentConfig, type Anchor, type Comment, type CommentRef, type ContentIndex, type SiteCollectionConfig, type OutboardConfig, type SiteLogo, type NotificationKind, type PublishedBuild, type PublishStep, type Release, type TaskConfig, type Thread, type ThreadMeta, type User } from "./types.js";
-import { buildIndex, Corpus, resolveCorpusRoot, searchContent } from "./content.js";
+import { buildIndex, Corpus, resolveCorpusRoot, searchContent, titleOf } from "./content.js";
 import { type CorpusFiles, type OutboardData } from "@nocodesupplyco/outboard-data";
 import { SiteCollections } from "./collections.js";
 import { addAsset, applyEdit, SAVED_SINCE, applyField, applyFieldRuns, applyFields, fieldValues, applyMove, entryOrders, entryView, replaceAsset, versionOf } from "./entries.js";
@@ -44,6 +44,7 @@ import { findText, textElements, parseSource, replaceText } from "./markup.js";
 import { blankPage, cleanPagePath, SiteIndex } from "./site.js";
 import { releaseChanges } from "./changes.js";
 import { checkCorpus, type CorpusCheck } from "./check.js";
+import { checkFormatting, type FormattingFinding, formattingWords, reconcileFormatting } from "./formatting.js";
 import { qaPage, qaReportWords, type QaReport, type SpellChecker } from "./qa.js";
 import { AgentRunner, pictureAfter, runConversation, runtimeOf, STALE_RUN_MS, servedCommit, writerModel, type AgentDeps, type AgentModel, type Conversation } from "./agent.js";
 import { askOf, fromSlack, isAsk, optionsText, releaseFooter, releaseName, SlackApi, slackFromEnv, toMrkdwn, verifySlack, type SlackAsk, type SlackConfig } from "./slack.js";
@@ -76,6 +77,7 @@ export { playwrightCapturer, findChromium, CaptureUnavailable, type Capturer, ty
 export { OutboardService, HttpError, pagePathOf, slugify, type ReleasePage } from "./service.js";
 export { releaseChanges, threadRefs, codeLabel, entryIdOf, type ReleaseChanges, type ContentChange, type CodeChange, type DiffItem } from "./changes.js";
 export { checkCorpus, type CorpusCheck } from "./check.js";
+export * from "./formatting.js";
 export { AgentRunner, runAgent, runtimeOf, writerModel, type AgentModel, type AgentDeps } from "./agent.js";
 export { qaPage, writerSpellChecker, parseSpelling, type QaFinding, type QaResult, type SpellChecker } from "./qa.js";
 export { roleOf, DEFAULT_ROLES } from "./config.js";
@@ -824,6 +826,65 @@ export function createOutboard(options: OutboardOptions = {}): Outboard {
     return runQa(r, settings, { scope, release: await r.service.readRelease(scope), target, agent, origin });
   };
 
+  /** The content check (docs/content-formatting.md): how a scope's Markdown
+   *  entries are written, as findings. The site's own collections and a
+   *  corpus's Markdown entries, read on the scope's work branch; for a
+   *  release, only the entries it changed, so a release answers for its
+   *  own words and General updates for the site's. */
+  const formattingOf = async (r: Ready, settings: Settings, scope: string): Promise<FormattingFinding[]> => {
+    const svc = r.service;
+    const branch = await svc.workBranch(scope);
+    const entries = await ownCollections(settings.config.collections).bodies(svc.store, branch);
+    if (r.corpus) {
+      const data = (await r.corpus.on(svc.store, branch)).data;
+      const taken = new Set(data.collections());
+      const prefix = r.corpus.repoPath ? `${r.corpus.repoPath}/` : "";
+      const mine = entries.filter((e) => !taken.has(e.id.slice(0, e.id.indexOf("/"))));
+      entries.length = 0;
+      entries.push(...mine);
+      for (const name of taken) {
+        const label = data.collection(name)?.label ?? name;
+        for (const e of data.entries(name)) if (e.kind === "markdown") entries.push({ id: e.id, title: titleOf(e), group: label, file: `${prefix}${e.file}`, body: e.body });
+      }
+    }
+    if (scope === "main") return checkFormatting(entries);
+    const release = await svc.readRelease(scope);
+    if (!release) return [];
+    const changed = new Set((await svc.store.changes(await svc.baseOf(release), branch)).map((f) => f.path));
+    return checkFormatting(entries.filter((e) => changed.has(e.file)));
+  };
+  /** The check's findings put in the scope's inbox, as the site's first
+   *  agent: one review item a kind, updated in place, resolved when its
+   *  finding is gone, and left as it is once someone dismissed it. A check
+   *  that finds what the last one found writes nothing. */
+  const fileFormatting = async (r: Ready, settings: Settings, scope: string): Promise<FormattingFinding[]> => {
+    const svc = r.service;
+    const findings = await formattingOf(r, settings, scope);
+    const agent = defaultAgent(settings.config.agents);
+    if (!agent) return findings;
+    await svc.withScope(scope, async () => {
+      const writes = reconcileFormatting((await svc.threads(scope)).threads, findings, { scope, next: await svc.nextNumber(scope), agent, at: new Date().toISOString() });
+      await svc.writeThreads(writes, commitMessages.contentCheck(writes.length), agentAuthor(agent));
+    });
+    return findings;
+  };
+  /** The content check as an agent or `doctor` reads it: in words, filing nothing. */
+  const formattingFor = async (scope: string): Promise<string> => {
+    const r = await ready();
+    return formattingWords(await formattingOf(r, await r.service.settings(), scope));
+  };
+  // The weekly content check: General updates' entries, once a week
+  // while this process lives and once when it starts. Nothing records a
+  // run, because a run that finds nothing new writes nothing.
+  let lastContentCheck = 0;
+  const WEEK_MS = 7 * 24 * 60 * 60_000;
+  const contentCheckDue = (r: Ready, settings: Settings) => Date.now() - lastContentCheck > WEEK_MS && (!!settings.config.collections?.length || r.corpus !== null);
+  const weeklyContentCheck = async (): Promise<void> => {
+    lastContentCheck = Date.now();
+    const r = await ready();
+    await fileFormatting(r, await r.service.settings(), "main");
+  };
+
   // The built-in agent: Outboard works an agent's queue itself when its runtime is builtin.
   let lastOrigin: string | null = null;
   let swept = false;
@@ -1502,6 +1563,7 @@ export function createOutboard(options: OutboardOptions = {}): Outboard {
         releasePages: (scope: string) => quickReleasePages(r, scope),
         capturable: (target: string) => capturable(r, target, here, siteUrl),
         qa: async (scope: string, target: "release" | { path: string }, agent: AgentConfig) => qaReportWords(await qaFor(scope, target, agent, options.localUrl ?? here)),
+        formatting: formattingFor,
       };
       // An agent's key: its agent still in outboard.json, within its 90
       // days, and minted after the agent's `tokensFrom`.
@@ -1681,7 +1743,10 @@ export function createOutboard(options: OutboardOptions = {}): Outboard {
     if (sub === "/api/tasks/tick" && method === "POST") {
       const bad = checkOrigin(req, siteUrl);
       if (bad) return bad;
-      return json({ opened: await tick(ctx) }, 200, { "Cache-Control": "no-store" });
+      const opened = await tick(ctx);
+      const r = await ready();
+      if (contentCheckDue(r, await r.service.settings())) background(weeklyContentCheck, ctx);
+      return json({ opened }, 200, { "Cache-Control": "no-store" });
     }
 
     const mutating = method !== "GET" && method !== "HEAD";
@@ -1836,6 +1901,8 @@ export function createOutboard(options: OutboardOptions = {}): Outboard {
     // A host with no cron still runs its schedules: someone signed in
     // and working is the next best clock, at most every few minutes.
     if (Date.now() - lastTick > TICK_EVERY_MS && settings.config.tasks?.some((t) => t.schedule && !t.paused)) background(async () => void (await tick(ctx)), ctx);
+    // The weekly content check rides the same clock.
+    if (contentCheckDue(r, settings)) background(weeklyContentCheck, ctx);
     const svc = r.service;
     // Hosted (no checkout): the release each person works in is their cookie.
     const chosen = svc.store.switchTo ? undefined : (parseCookies(req.headers.get("cookie"))[RELEASE_COOKIE] ?? null);
@@ -2554,6 +2621,8 @@ export function createOutboard(options: OutboardOptions = {}): Outboard {
         // General updates count as their chat does: what's live already isn't in draft,
         // asked for a bounded time as the session asks — the report never waits on the count.
         const [{ threads }, checked, proposal, ahead, draftSince] = await Promise.all([svc.threads(slug), check(), changes.release.pr ? null : (svc.store.proposals?.find(release.branch).catch(() => null) ?? null), svc.liveAhead(release), slug === "main" ? waitAtMost(svc.draftSince(), DRAFT_SINCE_MS).then((r) => r?.value).catch(() => undefined) : undefined]);
+        // Reviewing a release checks how its entries are written: findings go to its inbox, and hold nothing up.
+        background(async () => void (await fileFormatting(r, settings, slug)), ctx);
         const pr = changes.release.pr ?? (proposal?.state === "open" ? proposal.url : null);
         // A proposed change opens off the commit's path: until one is seen, the next read looks again.
         const cacheable = etag !== null && (pr !== null || !svc.store.proposals);

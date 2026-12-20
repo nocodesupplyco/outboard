@@ -348,6 +348,7 @@ export function excerpt(text: string, max = 120): string {
 export const commitMessages = {
   comment: (n: number, path: string) => `Comment #${n} on ${path}`,
   task: (n: number, name: string) => `Run “${name}” as #${n}`,
+  contentCheck: (n: number) => `Content check: ${n} review item${n === 1 ? "" : "s"}`,
   taskReply: (n: number, name: string) => `Run “${name}” on #${n}`,
   handoff: (n: number, to: string) => `Hand #${n} to @${to}`,
   reply: (n: number) => `Reply on #${n}`,

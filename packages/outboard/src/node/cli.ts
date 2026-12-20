@@ -15,7 +15,9 @@ import { createOutboard, connectCommand } from "../server/index.js";
 import { VERSION } from "../server/version.js";
 import { gitToplevel } from "../server/store.js";
 import { checkBuildSkips, checkHosting, connectBuilds, deployCloudflare, buildSettingsText, runIn } from "./deploy.js";
+import { checkContentFiles } from "./content-check.js";
 import { doctor, eject, PIECES } from "./eject.js";
+import { formattingWords } from "../server/formatting.js";
 import { serve } from "./index.js";
 import { initOutboard } from "./init.js";
 
@@ -208,6 +210,9 @@ async function main(): Promise<void> {
       for (const m of r.missing) console.log(`  @nocodesupplyco/outboard/mods/internal/${m} isn't in this version of Outboard.`);
       bad ||= r.missing.length > 0 || !!r.conflicts || (r.changed && r.conflicts === undefined);
     }
+    // How the content is written: said, never failed on (docs/content-formatting.md).
+    const written = checkContentFiles(top, outboardDir, relative(top, outboardDir).split("\\").join("/") || "outboard");
+    if (written.length) console.log(`\n${formattingWords(written, { files: 12 })}\n\nNone of this stops the site working. Ask your agent to fix a line, or leave it.`);
     if (bad) process.exitCode = 1;
     return;
   }

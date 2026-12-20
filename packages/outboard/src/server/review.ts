@@ -39,7 +39,8 @@ function block(raw: unknown, i: number): ReviewBlock {
     }
     case "diff": {
       const label = str(b.label, `${at}.label`, LIMITS.title, false);
-      return { kind: "diff", ...(label ? { label } : {}), before: str(b.before, `${at}.before`, LIMITS.text, false), after: str(b.after, `${at}.after`, LIMITS.text, false) };
+      if (b.show !== undefined && b.show !== "sides") throw new ReviewError(`${at}.show must be sides, or left out.`);
+      return { kind: "diff", ...(label ? { label } : {}), before: str(b.before, `${at}.before`, LIMITS.text, false), after: str(b.after, `${at}.after`, LIMITS.text, false), ...(b.show ? { show: "sides" as const } : {}) };
     }
     case "list": {
       if (!Array.isArray(b.items) || b.items.length === 0 || b.items.length > LIMITS.items) throw new ReviewError(`${at}.items must list 1 to ${LIMITS.items} lines.`);
