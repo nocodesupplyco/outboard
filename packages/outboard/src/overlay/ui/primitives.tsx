@@ -105,7 +105,7 @@ export function usePlacement(open: boolean, anchor: RefObject<HTMLElement | null
 // ---------------------------------------------------------------- Menu
 
 export type MenuItem =
-  | { kind?: "item"; label: string; onSelect: () => void; disabled?: boolean; destructive?: boolean; checked?: boolean; hint?: string; icon?: ReactNode; lead?: ReactNode; dot?: string; sub?: string }
+  | { kind?: "item"; label: string; onSelect: () => void; disabled?: boolean; destructive?: boolean; checked?: boolean; hint?: string; /** A datum on the right (a path, a count), in the mono a row's detail wears. */ detail?: string; icon?: ReactNode; lead?: ReactNode; dot?: string; sub?: string }
   | { kind: "separator" }
   | { kind: "label"; label: string }
   /** The upper layer: what you're on and what you do with it, lifted on a card (design-brief §3c). */
@@ -213,6 +213,7 @@ export function Menu({ items, open, onClose, anchor, box, gap = 4, prefer = "bot
               </span>
               {/* A shortcut or an icon, last on the right; on the chosen item the check takes its place. */}
               {item.hint && !item.checked && <span className={`menu__hint${item.hint.length <= 3 ? " is-key" : ""}`}>{item.hint}</span>}
+              {item.detail && <span className="menu__detail">{item.detail}</span>}
               {item.icon && !item.checked && <span className="menu__icon">{item.icon}</span>}
               {hasChecks && <span className="menu__check">{item.checked ? <Check size={12} /> : null}</span>}
             </div>
