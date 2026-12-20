@@ -350,7 +350,7 @@ export function Navigator() {
                         </span>
                         <span className="nav__text">
                           <span className="nav__title">{title}</span>
-                          {tag && d.status && <span className={`tag mono nav__tag nav__tag--${d.status}`}>{tag}</span>}
+                          {tag && d.status && <span className={`tag mono tag--${d.status === "added" ? "ok" : "danger"}`}>{tag}</span>}
                           <span className={`nav__detail${pending ? " is-pending" : ""}`}>
                             {pending && <span className="nav__dot" aria-hidden="true" />}
                             {pending ? "Unsaved" : d.path}

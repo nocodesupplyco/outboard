@@ -32,7 +32,7 @@ import { defaultSummarizer, releaseDigest, type Summarizer } from "./summary.js"
 import { defaultFollower, followerOf, followRequest, keywordFollower, queueFollow, type Follower } from "./follow.js";
 import { dueSlot } from "./schedule.js";
 import { dueInThread, handoffTo, mayBeDue, type TaskEvent } from "./triggers.js";
-import { addAgentTags, addReply, agentReply, agentStart, defaultAgent, commitMessages, qaAsk, type QaAsk, passReply, conversationOf, createThread, deleteComment, editComment, isChat, isScope, nextCommentId, parseMentions, parseThreadId, setResolved, setTags, threadAuthor } from "./threads.js";
+import { addAgentTags, addReply, agentReply, agentStart, agentStop, defaultAgent, commitMessages, qaAsk, type QaAsk, passReply, conversationOf, createThread, deleteComment, editComment, isChat, isScope, nextCommentId, parseMentions, parseThreadId, setResolved, setTags, threadAuthor } from "./threads.js";
 import { NOTIFICATION_KINDS, type AgentConfig, type Anchor, type Comment, type CommentRef, type ContentIndex, type SiteCollectionConfig, type OutboardConfig, type SiteLogo, type NotificationKind, type PublishedBuild, type PublishStep, type Release, type TaskConfig, type Thread, type ThreadMeta, type User } from "./types.js";
 import { buildIndex, Corpus, resolveCorpusRoot, searchContent } from "./content.js";
 import { type CorpusFiles, type OutboardData } from "@nocodesupplyco/outboard-data";
@@ -2380,6 +2380,15 @@ export function createOutboard(options: OutboardOptions = {}): Outboard {
             next = setResolved(next, body.resolved, user.handle, new Date().toISOString());
             message = body.resolved ? commitMessages.resolve(n) : commitMessages.reopen(n);
           }
+          // Stop the agent's request: whoever may ask it may stop it.
+          if (body.agent === "stop") {
+            if (role.agent === "none") throw new HttpError(403, "Your role can’t ask or stop an agent.");
+            const stopped = agentStop(next, user.handle, new Date().toISOString());
+            if (stopped) {
+              next = stopped;
+              message ??= commitMessages.stop(n, settings.config.agents.find((a) => a.id === stopped.agent?.id)?.name ?? "the agent");
+            }
+          }
           if (body.tags !== undefined) {
             if (!Array.isArray(body.tags) || body.tags.length > 20) throw new HttpError(400, "`tags` must be a list of at most 20 names.");
             const names = body.tags.map((t) => (typeof t === "string" ? normalizeTag(t) : null)).filter((t): t is string => t !== null);
@@ -3173,8 +3182,10 @@ export function createOutboard(options: OutboardOptions = {}): Outboard {
       }
       if (!thread?.agent || thread.resolved) return;
       // A run that stopped half done (its host stopped it) is picked up again.
-      const stuck = thread.agent.state === "working" && Date.parse(thread.agent.updatedAt) < Date.now() - STALE_RUN_MS;
-      await runner.run(stuck ? { ...thread, agent: { ...thread.agent, state: "queued" } } : thread, settings.config.agents, typeof sent === "number" && sent <= received ? { queue: received - sent } : undefined);
+      // So is this very run, tried again by its host: a job is named by when it was sent.
+      const run = typeof sent === "number" ? String(sent) : undefined;
+      const stuck = thread.agent.state === "working" && (Date.parse(thread.agent.updatedAt) < Date.now() - STALE_RUN_MS || (run !== undefined && thread.agent.run === run));
+      await runner.run(stuck ? { ...thread, agent: { ...thread.agent, state: "queued" } } : thread, settings.config.agents, typeof sent === "number" ? { ...(sent <= received ? { queue: received - sent } : {}), run } : undefined);
     },
   };
 }

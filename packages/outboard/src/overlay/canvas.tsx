@@ -598,7 +598,7 @@ export function Canvas({ stage, bottom }: { stage: Stage; bottom: number }) {
             <div key={`l-${t.id}`} className={`tile__label${active?.id === t.id ? " is-active" : ""}`} style={{ left: r.left, top: r.top - 24, width: r.width }} data-tile={t.id}>
               <span className="tile__name">
                 <span className="tile__title">{t.title}</span>
-                {info?.status === "added" && <span className="tag mono nav__tag nav__tag--added">New</span>}
+                {info?.status === "added" && <span className="tag mono tag--ok">New</span>}
                 {r.width > 220 && <span className="tile__path">{t.path}</span>}
                 {pins > 0 && <span className="nav__pins mono">{pins}</span>}
               </span>

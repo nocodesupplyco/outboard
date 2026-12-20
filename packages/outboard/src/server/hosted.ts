@@ -132,6 +132,8 @@ export function githubStoreFromEnv(env: Env = process.env, overrides: { repo?: s
   if (releaseUrl && !previewUrl) throw new Error("OUTBOARD_RELEASE_URL names where a release is opened; OUTBOARD_PREVIEW_URL must say where its build answers.");
   if (releaseUrl && !releaseAddresses(previewUrl!, releaseUrl)) throw new Error(`OUTBOARD_RELEASE_URL must be an https address with {branch} in its host and no path, like https://{branch}.example.com, not “${releaseUrl}”.`);
   const apiUrl = env.OUTBOARD_GITHUB_API_URL?.trim();
+  // Optional: lets a failed build say why (Workers CI Read).
+  const cloudflareToken = env.OUTBOARD_CLOUDFLARE_TOKEN?.trim();
   return githubStore({
     owner: m[1]!,
     repo: m[2]!,
@@ -142,6 +144,7 @@ export function githubStoreFromEnv(env: Env = process.env, overrides: { repo?: s
     ...(previewUrl ? { previewUrl, ...(releaseUrl ? { releaseUrl } : {}), ...(overrides.previewBuild ? { previewBuild: overrides.previewBuild } : {}), ...(overrides.previewIgnore ? { previewIgnore: overrides.previewIgnore } : {}), ...(overrides.previewContent ? { previewContent: overrides.previewContent } : {}) } : {}),
     // GitHub Enterprise Server, or a stand-in.
     ...(apiUrl ? { apiUrl } : {}),
+    ...(cloudflareToken && previewUrl ? { cloudflareToken } : {}),
     ...(overrides.objects ? { objects: overrides.objects } : {}),
   });
 }

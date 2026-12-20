@@ -278,10 +278,21 @@ export function deleteComment(thread: Thread, commentId: string): Thread | null 
 
 /** The agent picks a thread up: `working`. No line is written: the agent's
  *  status row says it is working, and its reply carries its own time. */
-export function agentStart(thread: Thread, agent: AgentConfig, at: string): Thread {
+export function agentStart(thread: Thread, agent: AgentConfig, at: string, run?: string): Thread {
   const current = thread.agent;
-  const state: ThreadAgent = current && current.id === agent.id ? { ...current, state: "working", updatedAt: at } : { id: agent.id, state: "working", requestedBy: current?.requestedBy ?? thread.comments[0]?.author ?? agent.id, requestedAt: current?.requestedAt ?? at, updatedAt: at };
-  return { ...thread, agent: state };
+  const { run: _was, stopped: _stopped, ...kept } = current ?? ({} as Partial<ThreadAgent>);
+  const state: ThreadAgent = current && current.id === agent.id ? { ...(kept as ThreadAgent), state: "working", updatedAt: at } : { id: agent.id, state: "working", requestedBy: current?.requestedBy ?? thread.comments[0]?.author ?? agent.id, requestedAt: current?.requestedAt ?? at, updatedAt: at };
+  return { ...thread, agent: run ? { ...state, run } : state };
+}
+
+/** Someone stops the agent's request. One that hasn't started is over
+ *  at once; one at work is marked, and its run ends at its next turn with
+ *  a reply saying so. Null when the agent has nothing under way. */
+export function agentStop(thread: Thread, by: string, at: string): Thread | null {
+  const a = thread.agent;
+  // A mark left on a queued request is an earlier one's: a run's start clears it.
+  if (!a || (a.state !== "queued" && a.state !== "working") || (a.state === "working" && a.stopped)) return null;
+  return { ...thread, agent: { ...a, ...(a.state === "queued" ? { state: "done" as const, updatedAt: at } : {}), stopped: { by, at } } };
 }
 
 /** The site's default agent: the one marked, else the first. */
@@ -342,6 +353,7 @@ export const commitMessages = {
   reply: (n: number) => `Reply on #${n}`,
   picture: (n: number) => `Picture for #${n}`,
   resolve: (n: number) => `Resolve #${n}`,
+  stop: (n: number, agentName: string) => `Stop ${agentName} on #${n}`,
   reopen: (n: number) => `Reopen #${n}`,
   tag: (n: number) => `Tag #${n}`,
   deleteThread: (n: number) => `Delete #${n}`,

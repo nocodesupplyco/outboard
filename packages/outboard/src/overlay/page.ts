@@ -90,9 +90,14 @@ export function setProblemsBase(base: string): void {
   problemsBase = base;
 }
 
+/** What Outboard calls this page: its `outboard:label` meta tag when it has one, else its title. */
+export function pageName(doc: Document = current.doc): string {
+  return doc.querySelector<HTMLMetaElement>('meta[name="outboard:label"]')?.content.replace(/\s+/g, " ").trim().slice(0, 200) || doc.title.trim();
+}
+
 export function pageMeta(ctx: PageCtx = current): { page: { path: string; title?: string }; meta: ThreadMeta } {
   const w = ctx.win;
-  const title = ctx.doc.title.trim();
+  const title = pageName(ctx.doc);
   let colorScheme: "light" | "dark" = "light";
   try {
     if (w.matchMedia("(prefers-color-scheme: dark)").matches) colorScheme = "dark";
