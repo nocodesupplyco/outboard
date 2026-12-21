@@ -27,7 +27,7 @@ import { readPage } from "./site.js";
 import { reviewGuidance } from "./review.js";
 import { followUpGuidance, HANDOFF_WORDS } from "./triggers.js";
 import { agentReply, agentStart, agentStop, OPTIONS_HELP, replyOptions, chatGuidance, commitMessages, isChat, nextCommentId, parseThreadId, sameElement, type AgentReplyState } from "./threads.js";
-import type { AgentConfig, AgentTiming, EntryDoc, LiveChanges, Thread, ThreadAgent } from "./types.js";
+import type { AgentConfig, AgentTiming, Comment, EntryDoc, LiveChanges, Thread, ThreadAgent } from "./types.js";
 import { extOf, fileLabel, fileType } from "./attachments.js";
 import { findLinks, googleExport, readLink, type LinkRead } from "./links.js";
 import { officeText } from "./office.js";
@@ -705,6 +705,23 @@ async function work(deps: AgentDeps, agent: AgentConfig, target: WorkTarget): Pr
   };
 
   let ended: "done" | "question" | null = null;
+  // What people have said that the run has read. A reply made while it
+  // works (`agent.said`: from someone who may ask it) reaches it at its
+  // next turn: a correction changes the work under way instead of waiting
+  // for it to finish the wrong thing.
+  const heard = new Set(started.comments.map((c) => c.id));
+  const unheard = (t: Thread): Comment[] => {
+    const said = t.agent?.id === agent.id ? (t.agent.said ?? []) : [];
+    return said.length ? t.comments.filter((c) => said.includes(c.id) && !heard.has(c.id)) : [];
+  };
+  const hear = (said: Comment[]): string => {
+    for (const c of said) heard.add(c.id);
+    return [
+      `While you worked, ${said.length === 1 ? "a reply was" : "replies were"} added to the thread, newest last:`,
+      JSON.stringify(said.map((c) => ({ author: c.author, kind: "person", body: c.body, ...(c.attachments?.length ? { files: c.attachments } : {}), ...(c.ref ? { pointsAt: c.ref } : {}), at: c.at })), null, 2),
+      "Read it before anything else. When it corrects or changes what was asked (a different choice, more, less, never mind), the newest word wins: do that instead, and undo what you already committed that it no longer wants. When it is for someone else or changes nothing, carry on.",
+    ].join("\n");
+  };
   // The page as the comment saw it — its size and scroll — so the after
   // picture pairs with the comment's own screenshot.
   const commentView = (): Pick<CaptureRequest, "width" | "height" | "scroll"> => {
@@ -732,7 +749,7 @@ async function work(deps: AgentDeps, agent: AgentConfig, target: WorkTarget): Pr
   // it after: the change on the page, then the words, then the rest.
   // A picture already in hand (view_page's, nothing committed since) goes
   // with the reply as before.
-  const reply = async (body: string, state: AgentReplyState, shot?: { path: string; selector?: string }, resolve = false, options?: string[]) => {
+  const reply = async (body: string, state: AgentReplyState, shot?: { path: string; selector?: string }, resolve = false, options?: string[], own = false) => {
     // A conversation outside Outboard is answered there, and nothing is kept.
     if (conv) {
       await conv.post(body, state, options);
@@ -753,14 +770,17 @@ async function work(deps: AgentDeps, agent: AgentConfig, target: WorkTarget): Pr
     let posted: { id: string; resolvedByThis: boolean } | null = null;
     await svc.withScope(scope, async () => {
       const t = await svc.thread(scope, number);
+      // The model's own reply never lands over words it hasn't read: someone replied as it wrote.
+      const said = own ? unheard(t) : [];
+      if (said.length) throw new ToolFailure(`Not posted. ${hear(said)}`);
       const name = kept ? fileName(nextCommentId(t.comments), kept.png) : undefined;
       // Asked again while this ran: the thread stays queued, and the runner picks it up next.
       const askedAgain = t.agent?.id === agent.id && t.agent.state === "queued";
-      const said = agentReply(t, agent, body.slice(0, 20_000), state, new Date().toISOString(), name, resolve && !askedAgain, options);
-      const replied = askedAgain && said.thread.agent ? { ...said, thread: { ...said.thread, agent: { ...said.thread.agent, state: "queued" as const } } } : said;
+      const wrote = agentReply(t, agent, body.slice(0, 20_000), state, new Date().toISOString(), name, resolve && !askedAgain, options);
+      const replied = askedAgain && wrote.thread.agent ? { ...wrote, thread: { ...wrote.thread, agent: { ...wrote.thread.agent, state: "queued" as const } } } : wrote;
       const next = state === "progress" || !replied.thread.agent ? replied.thread : { ...replied.thread, agent: { ...replied.thread.agent, timing: { queued: Math.max(0, began - Date.parse(t.agent?.requestedAt ?? new Date(began).toISOString())), ...(pickup?.queue !== undefined ? { queue: pickup.queue } : {}), ms: Date.now() - began, steps: [...steps], turns, usage: { ...usage }, end: endAs ?? state } } };
       await svc.writeThread(next, kept && name ? [{ name, bytes: kept.png }] : [], commitMessages.reply(number), author);
-      posted = { id: said.comment.id, resolvedByThis: resolve && !askedAgain && state === "done" && !t.resolved };
+      posted = { id: wrote.comment.id, resolvedByThis: resolve && !askedAgain && state === "done" && !t.resolved };
     });
     if (state === "progress") return;
     ended = state;
@@ -1062,7 +1082,7 @@ async function work(deps: AgentDeps, agent: AgentConfig, target: WorkTarget): Pr
         if (state !== "done" && state !== "question" && state !== "progress") throw new ToolFailure("`state` must be done, question or progress.");
         const s = input.screenshot as { path?: unknown; selector?: unknown } | undefined;
         const shot = s && typeof s.path === "string" && s.path.startsWith("/") ? { path: s.path, ...(typeof s.selector === "string" ? { selector: s.selector } : {}) } : undefined;
-        await reply(body, state, shot, input.resolve === true, replyOptions(input.options));
+        await reply(body, state, shot, input.resolve === true, replyOptions(input.options), true);
         return state === "progress" ? "Posted. Keep going." : `Posted${state === "done" && input.resolve === true ? " and resolved" : ""}. The request is finished.`;
       }
     }
@@ -1084,7 +1104,9 @@ async function work(deps: AgentDeps, agent: AgentConfig, target: WorkTarget): Pr
     if (repeats >= 5) stuck = true;
     return repeats >= 3 ? `You have made this exact call ${repeats} times in a row, and it answers the same each time, so it wasn't made again. Do something different, or reply with state question and say what is in the way.` : null;
   };
-  const stopped = (): Promise<ThreadAgent["stopped"] | null> => (conv ? Promise.resolve(null) : svc.thread(scope, number).then((t) => (t.agent?.id === agent.id && t.agent.state === "working" ? (t.agent.stopped ?? null) : null), () => null));
+  /** The thread as it is now: whether someone stopped the run, and what people said since it last read. */
+  const NOTHING_NEW = { stop: null as ThreadAgent["stopped"] | null, said: [] as Comment[] };
+  const news = (): Promise<typeof NOTHING_NEW> => (conv ? Promise.resolve(NOTHING_NEW) : svc.thread(scope, number).then((t) => ({ stop: t.agent?.id === agent.id && t.agent.state === "working" ? (t.agent.stopped ?? null) : null, said: unheard(t) }), () => NOTHING_NEW));
   const OUT_OF = "the commits so far are on the draft. Mention me again and I’ll carry on from them, or ask someone to take it from here.";
   try {
     for (let turn = 0; turn < maxTurns && ended === null; turn++) {
@@ -1093,8 +1115,8 @@ async function work(deps: AgentDeps, agent: AgentConfig, target: WorkTarget): Pr
         break;
       }
       const at = Date.now();
-      // Read while the model thinks, so asking costs the run no time: has someone stopped it?
-      const stopAsked = stopped();
+      // Read while the model thinks, so asking costs the run no time: has someone stopped it, or replied?
+      const asking = news();
       const res = await deps.model({ model, system, messages, tools: conv ? [...TOOLS, USE_RELEASE] : TOOLS, effort: "medium" });
       turns++;
       const u = (res.usage ?? {}) as { input_tokens?: number | null; output_tokens?: number | null; cache_read_input_tokens?: number | null; cache_creation_input_tokens?: number | null };
@@ -1107,7 +1129,8 @@ async function work(deps: AgentDeps, agent: AgentConfig, target: WorkTarget): Pr
       await confirmed();
       // Stopped: nothing more is done, and the reply says where things stand.
       // Before it writes, asked once more: a stop is never followed by another commit.
-      const stop = (await stopAsked) ?? (res.content.some((b) => b.type === "tool_use" && WRITES.has(b.name)) ? await stopped() : null);
+      const early = await asking;
+      const { stop, said } = !early.stop && res.content.some((b) => b.type === "tool_use" && WRITES.has(b.name)) ? await news() : early;
       if (stop) {
         endAs = "stopped";
         // Said as it is, whatever the page shows.
@@ -1123,6 +1146,14 @@ async function work(deps: AgentDeps, agent: AgentConfig, target: WorkTarget): Pr
         break;
       }
       const uses = res.content.filter((b): b is Anthropic.ToolUseBlock => b.type === "tool_use");
+      // Someone replied while it worked: it reads that before it writes or answers.
+      // What it only asked to read is still read; the rest waits for it to decide again.
+      const told = said.length ? hear(said) : null;
+      const held = told !== null && !uses.every((u) => READS.has(u.name));
+      if (told && uses.length === 0) {
+        messages.push({ role: "user", content: told });
+        continue;
+      }
       if (uses.length === 0) {
         if (res.stop_reason === "max_tokens") {
           messages.push({ role: "user", content: "Continue." });
@@ -1138,6 +1169,7 @@ async function work(deps: AgentDeps, agent: AgentConfig, target: WorkTarget): Pr
         break;
       }
       const call = async (use: Anthropic.ToolUseBlock, again: string | null): Promise<Anthropic.ToolResultBlockParam> => {
+        if (held) return { type: "tool_result", tool_use_id: use.id, content: "Not run: someone replied in the thread while you worked. Read the reply below, then decide again.", is_error: true };
         if (again) return { type: "tool_result", tool_use_id: use.id, content: again, is_error: true };
         try {
           return { type: "tool_result", tool_use_id: use.id, content: await timed(use.name, () => run(use.name, (use.input ?? {}) as Record<string, unknown>)) };
@@ -1146,12 +1178,12 @@ async function work(deps: AgentDeps, agent: AgentConfig, target: WorkTarget): Pr
           return { type: "tool_result", tool_use_id: use.id, content: message, is_error: true };
         }
       };
-      const asked = uses.map((use) => ({ use, again: repeated(use) }));
+      const asked = uses.map((use) => ({ use, again: held ? null : repeated(use) }));
       // Reads asked for together run side by side; anything that writes, or looks at the page, takes its turn.
       const results: Anthropic.ToolResultBlockParam[] = [];
       if (asked.length > 1 && asked.every(({ use }) => READS.has(use.name))) results.push(...(await Promise.all(asked.map(({ use, again }) => call(use, again)))));
       else for (const { use, again } of asked) results.push(await call(use, again));
-      messages.push({ role: "user", content: results });
+      messages.push({ role: "user", content: told ? [...results, { type: "text", text: told }] : results });
       if (stuck && ended === null) {
         endAs = "loop";
         await reply(`I got stuck repeating one step and stopped. Here’s where it stands: ${OUT_OF}`, "question");
