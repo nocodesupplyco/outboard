@@ -224,7 +224,8 @@ For someone who manages Outboard, a built-in agent also changes Outboard's
 own settings when asked: it sets up or changes agents, tasks, skills,
 prompts and the theme, with the same checks Settings makes ("@claude set
 up a task that checks every page for broken links each Monday").
-Settings › Ask an agent opens the chat with the agent named. People,
+Settings › Ask an agent opens the chat with the agent named and an
+"Outboard settings" chip on the message. People,
 roles and `outboard/mods/` stay out of its reach, and a task's own run
 never changes settings.
 

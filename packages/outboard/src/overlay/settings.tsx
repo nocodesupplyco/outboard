@@ -200,7 +200,7 @@ function SettingsHome({ layout, splitPossible }: { layout: Layout; splitPossible
             ),
           )}
           {/* Settings by asking: the chat opens with the agent named, and what it changes shows here. */}
-          {asks && <Row icon={<Bubble />} title="Ask an agent" detail="Updates settings for you" onClick={() => draftMessage(`@${asks.id} `)} />}
+          {asks && <Row icon={<Bubble />} title="Ask an agent" detail="Updates settings for you" onClick={() => draftMessage(`@${asks.id} `, "settings")} />}
         </div>
       )}
       {/* A phone draws at its own size; its sheet floats or is split, attached to the bottom edge. */}

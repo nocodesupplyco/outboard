@@ -256,6 +256,7 @@ function requestText(thread: Thread, branch: string, pageUrl: string, corpusPath
     allow === "content" ? "The person who asked may change content only: change corpus entries, claims and assets, never the site's code. If the request needs code, reply with a question saying so, and that someone whose role allows it can ask." : "",
     LABEL_NOTE,
     manages ? SETTINGS_NOTE : "",
+    thread.about === "settings" ? "This message was started from Settings › Ask an agent: it is about Outboard's own settings." : "",
     followUpGuidance(thread).trim(),
     thread.meta.problems?.length ? PROBLEMS_NOTE : "",
     thread.request?.kind === "page" ? `This is a new-page request: build a page at ${thread.page.path}.` : thread.review ? reviewGuidance(thread, branch) : isChat(thread) ? chatGuidance(thread, branch) : "",

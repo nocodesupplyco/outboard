@@ -416,10 +416,12 @@ describe("the built-in agent", () => {
     ]);
     const { outboard, store } = setup(model);
     const cobie = await signIn(outboard, "cobie@example.com");
-    await cobie.json("POST", "/outboard/api/threads", { page: { path: "/" }, anchor: null, meta: {}, body: "@claude set up a task that checks links" });
+    await cobie.json("POST", "/outboard/api/threads", { page: { path: "/" }, anchor: null, meta: {}, body: "set up a task that checks links", about: "settings" });
     await outboard.idle();
     expect(seen[0]!.tools!.map((t) => t.name)).toEqual(expect.arrayContaining(["read_settings", "save_settings", "save_skill"]));
-    expect((seen[0]!.messages[0]!.content as Anthropic.TextBlockParam[])[0]!.text).toMatch(/manages Outboard/);
+    // Started from Settings › Ask an agent: the message says so, and reaches the site's agent without naming it.
+    expect((seen[0]!.messages[0]!.content as Anthropic.TextBlockParam[])[0]!.text).toMatch(/manages Outboard[\s\S]*started from Settings › Ask an agent/);
+    expect((await cobie.json("GET", "/outboard/api/threads")).body.threads[0]).toMatchObject({ about: "settings", agent: { id: "claude", state: "done" } });
     const config = JSON.parse(dec(await store.read("main", "outboard/outboard.json")));
     // The task is the asker's, as one made in Settings is its maker's.
     expect(config.tasks).toEqual([expect.objectContaining({ id: "weekly-links", agent: "claude", owner: "cobie" })]);
@@ -438,6 +440,7 @@ describe("the built-in agent", () => {
     const { outboard, store } = setup(model);
     const before = dec(await store.read("main", "outboard/outboard.json"));
     const ana = await signIn(outboard, "ana@example.com");
+    expect((await ana.json("POST", "/outboard/api/threads", { page: { path: "/" }, anchor: null, meta: {}, body: "remove every task", about: "settings" })).status).toBe(403);
     await ana.json("POST", "/outboard/api/threads", { page: { path: "/" }, anchor: null, meta: {}, body: "@claude remove every task" });
     await outboard.idle();
     expect(seen[0]!.tools!.map((t) => t.name)).not.toContain("save_settings");

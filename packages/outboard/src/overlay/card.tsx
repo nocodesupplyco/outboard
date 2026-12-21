@@ -237,6 +237,8 @@ export function CardTop({ thread }: { thread: Thread }) {
             Task
           </span>
         )}
+        {/* Started from Settings › Ask an agent. */}
+        {thread.about === "settings" && <span className="tag mono">Settings</span>}
         <time className="card__time mono" dateTime={first.at} title={absoluteTime(first.at)}>
           {isSending(thread.id) ? "Sending…" : relativeTime(first.at)}
           {first.edited && <span className="card__edited" title={`Edited ${absoluteTime(first.edited)}`}> · Edited</span>}

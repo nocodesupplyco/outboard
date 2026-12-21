@@ -772,8 +772,8 @@ function shotOf(ref: PageRef): Promise<string | null> {
 const refOf = (ref: PageRef): CommentRef => ({ page: ref.page, anchor: ref.anchor });
 
 /** Put a message in the chat's box, unsent: the chat opens on it, and the person reads, edits and sends it. */
-export function draftMessage(text: string): void {
-  store.set({ chatDraft: { text, nonce: ++draftSeq }, view: { kind: "list" }, query: "", tagFilter: [], popover: null, palette: null });
+export function draftMessage(text: string, about: "settings" | null = null): void {
+  store.set({ chatDraft: { text, nonce: ++draftSeq }, chatAbout: about, view: { kind: "list" }, query: "", tagFilter: [], popover: null, palette: null });
   setSidebar(true);
   announce("A message is drafted in the chat. Send it when it reads right.");
 }
@@ -1158,7 +1158,7 @@ async function withFiles<T>(keys: string[], files: PendingFile[], send: (files: 
 /** Show a new thread at once, numbered as the server will most likely
  *  number it, and save it in the background. Resolves with the
  *  thread as saved; a failure takes it away and rejects with the reason. */
-function postThread(input: Pick<Thread, "page" | "anchor" | "meta" | "task"> & { body: string; attachments?: string[] }, save: (scope: string) => Promise<Thread>, w: NonNullable<ReturnType<typeof writerOf>>, noun: "Comment" | "Message"): Promise<Thread> {
+function postThread(input: Pick<Thread, "page" | "anchor" | "meta" | "task" | "about"> & { body: string; attachments?: string[] }, save: (scope: string) => Promise<Thread>, w: NonNullable<ReturnType<typeof writerOf>>, noun: "Comment" | "Message"): Promise<Thread> {
   const s = store.get();
   const scope = s.scope;
   const temp = `${scope}/sending-${++sendSeq}`;
@@ -1242,7 +1242,7 @@ export function postDraft(): void {
 /** Post to the release's chat: a thread pinned to nothing, on the
  *  active release, remembering the page it was posted from. It shows at
  *  once; a failure rejects, and the chat's box takes its words back. */
-export function postMessage(text: string, attached: PendingFile[] = [], ref: PageRef | null = null): Promise<Thread> {
+export function postMessage(text: string, attached: PendingFile[] = [], ref: PageRef | null = null, about: "settings" | null = null): Promise<Thread> {
   const w = writerOf();
   if (!w) return Promise.reject(new Error("Sign in to post."));
   const body = text.trim();
@@ -1251,10 +1251,10 @@ export function postMessage(text: string, attached: PendingFile[] = [], ref: Pag
   const anchor = ref?.anchor ?? null;
   const keys = standIns(attached);
   return postThread(
-    { page: at, anchor, meta, body, attachments: keys },
+    { page: at, anchor, meta, body, attachments: keys, ...(about ? { about } : {}) },
     async (scope) => {
       const shot = ref ? await shotOf(ref) : null;
-      const thread = await withFiles(keys, attached, (files, onProgress) => api.createThread({ page: at, anchor, meta, body, ...(shot ? { screenshot: shot } : {}), ...(files ? { files } : {}), scope }, onProgress));
+      const thread = await withFiles(keys, attached, (files, onProgress) => api.createThread({ page: at, anchor, meta, body, ...(shot ? { screenshot: shot } : {}), ...(files ? { files } : {}), ...(about ? { about } : {}), scope }, onProgress));
       adopt(keys, thread.comments[0]?.attachments);
       return thread;
     },

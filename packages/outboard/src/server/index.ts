@@ -915,7 +915,8 @@ export function createOutboard(options: OutboardOptions = {}): Outboard {
     const agent = thread.agent?.state === "queued" ? settings.config.agents.find((a) => a.id === thread.agent!.id) : undefined;
     const model = quickOf(agent);
     // QA asked for runs by code: no turn to ask.
-    if (!agent || !model || (!thread.request && !thread.review && qaAsk(requestOf(thread)))) return null;
+    // A message about Outboard's settings is the thinking run's: the quick turn has no settings to change.
+    if (!agent || !model || thread.about || (!thread.request && !thread.review && qaAsk(requestOf(thread)))) return null;
     return ready()
       .then((r) => {
         const deps = quickDeps(r, model, settings);
@@ -981,7 +982,7 @@ export function createOutboard(options: OutboardOptions = {}): Outboard {
       background(async () => void (await done), ctx);
       return done;
     }
-    const model = quickOf(agent);
+    const model = thread.about ? null : quickOf(agent);
     const decided: Promise<Thread | null> =
       agent && model
         ? ready().then(async (r) => {
@@ -2247,6 +2248,10 @@ export function createOutboard(options: OutboardOptions = {}): Outboard {
       const page = cleanPage(body.page);
       const anchor = cleanAnchor(body.anchor);
       const request = cleanRequest(body.request, page, anchor);
+      // Started from Settings › Ask an agent: a mark on the message, for someone who manages Outboard.
+      if (body.about !== undefined && body.about !== "settings") return fail(400, "`about` can only be \"settings\".");
+      if (body.about && !isAdmin) return fail(403, "Your role can’t ask an agent to change Outboard’s settings.");
+      const about = body.about ? ("settings" as const) : undefined;
       const meta = cleanMeta(body.meta);
       const uploads = decodeUploads(body.files);
       const shot = body.screenshot === undefined || body.screenshot === null ? null : decodeDataUrl(body.screenshot);
@@ -2258,7 +2263,7 @@ export function createOutboard(options: OutboardOptions = {}): Outboard {
       const write = (n: number, at: string) => {
         const screenshot = shot ? screenshotName(n, shot.type) : null;
         const names = attachmentNames(n, "c1", uploads.map((f) => f.name));
-        return { screenshot, names, thread: createThread({ scope, number: n, page, anchor, meta, body: text, author: user.handle, at, known, agents: settings.config.agents, screenshot, attachments: names, allow: role.agent, ...(request ? { request } : {}) }) };
+        return { screenshot, names, thread: createThread({ scope, number: n, page, anchor, meta, body: text, author: user.handle, at, known, agents: settings.config.agents, screenshot, attachments: names, allow: role.agent, ...(request ? { request } : {}), ...(about ? { about } : {}) }) };
       };
       // Its agent's quick turn is asked now, while the comment is saved.
       const early = pickEarly(write(0, new Date().toISOString()).thread, settings);

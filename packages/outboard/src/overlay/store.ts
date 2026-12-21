@@ -168,6 +168,8 @@ export interface State {
   suggest: Suggestions | null;
   /** Words put in the chat's box for the person to read and send — a review's "Resolve with"; the nonce repeats it. */
   chatDraft: { text: string; nonce: number } | null;
+  /** What the chat box's next message is about, shown as a chip in it: Outboard's settings, from Settings › Ask an agent. */
+  chatAbout: "settings" | null;
   /** The card and pin shown as current. */
   selected: string | null;
   /** A pulse request for a pin: the nonce restarts the animation. */
@@ -410,6 +412,7 @@ export const store = createStore<State>({
   picked: {},
   suggest: null,
   chatDraft: null,
+  chatAbout: null,
   selected: null,
   pulse: null,
   orphans: [],

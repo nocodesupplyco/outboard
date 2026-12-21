@@ -113,6 +113,7 @@ export interface NewThreadInput {
   attachments?: string[];
   tags?: Tag[];
   request?: Thread["request"];
+  about?: Thread["about"];
   /** What the author's role lets a mention ask for (default: anything). */
   allow?: "none" | AgentAllowance;
 }
@@ -134,13 +135,14 @@ export function createThread(input: NewThreadInput): Thread {
     agent: null,
     resolved: null,
     ...(input.request ? { request: input.request } : {}),
+    ...(input.about ? { about: input.about } : {}),
   };
   const allow = input.allow ?? "anything";
   const queued = applyMentions(thread, mentions, input.agents, input.author, input.at, allow);
   // A page request is for an agent whether or not it names one, and so is a
   // chat message asking for QA: the site's default agent takes it.
   const first = defaultAgent(input.agents);
-  const forAgent = input.request?.kind === "page" || (isChat(thread) && !input.agents.some((a) => a.id === input.author) && qaAsk(input.body) !== null);
+  const forAgent = input.request?.kind === "page" || input.about === "settings" || (isChat(thread) && !input.agents.some((a) => a.id === input.author) && qaAsk(input.body) !== null);
   if (forAgent && !queued.agent && first && allow !== "none") {
     return { ...queued, agent: { id: first.id, state: "queued", requestedBy: input.author, requestedAt: input.at, updatedAt: input.at, ...(allow === "content" ? { allow } : {}) } };
   }

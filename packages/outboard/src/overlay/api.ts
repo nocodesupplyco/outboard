@@ -80,6 +80,7 @@ export interface NewThread {
   files?: { name: string; data: string }[];
   scope?: string;
   request?: { kind: "page" };
+  about?: "settings";
 }
 
 export type Api = ReturnType<typeof createApi>;

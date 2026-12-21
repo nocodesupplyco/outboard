@@ -16,7 +16,7 @@ import { quoteEnd } from "./quote.js";
 import { store, useApp, type PageRef } from "./store.js";
 import { askSuggestions, SuggestAnswer } from "./suggest.js";
 import { Portal, Tip, usePlacement } from "./ui/primitives.js";
-import { Close, Info, MicIcon, Paperclip, PickIcon, SendIcon } from "./ui/icons.js";
+import { Close, Info, MicIcon, Paperclip, PickIcon, SendIcon, SettingIcon } from "./ui/icons.js";
 import { useDictation, type Dictation } from "./dictate.js";
 import { GENERAL_NAME, relVars } from "./format.js";
 
@@ -277,6 +277,24 @@ function PickedChip({ picked, onRemove }: { picked: PageRef; onRemove: () => voi
   );
 }
 
+/** What the message is about, when it was started from Settings › Ask an
+ *  agent: drawn as a pick's chip is, with nothing to open. Its ✕ takes it out. */
+function AboutChip({ onRemove }: { onRemove: () => void }) {
+  return (
+    <li className="filepill filepill--picked">
+      <span className="filepill__open">
+        <span className="filepill__lead" aria-hidden="true">
+          <SettingIcon size={12} />
+        </span>
+        <span className="filepill__name">Outboard settings</span>
+      </span>
+      <button type="button" className="filepill__remove" aria-label="Remove Outboard settings" onClick={onRemove}>
+        <Close size={12} />
+      </button>
+    </li>
+  );
+}
+
 /** The voice while dictating: nine bars beside the microphone that
  *  rise with it, written straight to the bars each frame. */
 const BARS = [0.4, 0.6, 0.8, 0.95, 1, 0.9, 0.75, 0.55, 0.4];
@@ -362,6 +380,7 @@ export function ComposeBox({
   const card = useRef<HTMLDivElement>(null);
   const picked = useApp((s) => (box ? s.picked[box] : undefined));
   const picking = useApp((s) => !!box && s.picking?.box === box);
+  const about = useApp((s) => (box === "chat" ? s.chatAbout : null));
   // The canvas shows pictures of pages, not a page to pick on.
   const canPick = useApp((s) => !!box && !s.canvas);
   // Back from a pick, the words take the keys again.
@@ -425,7 +444,14 @@ export function ComposeBox({
     <div ref={card} className={`composer__card${className ? ` ${className}` : ""}`} onPaste={onPaste} onKeyDown={onKeyDown}>
       <PendingStrip
         files={files}
-        lead={picked && box ? <PickedChip picked={picked} onRemove={() => { dropPick(box); field.current?.focus(); }} /> : null}
+        lead={
+          about || (picked && box) ? (
+            <>
+              {about && <AboutChip onRemove={() => { store.set({ chatAbout: null }); field.current?.focus(); }} />}
+              {picked && box && <PickedChip picked={picked} onRemove={() => { dropPick(box); field.current?.focus(); }} />}
+            </>
+          ) : null
+        }
         onRemove={(id) => {
           release(files.filter((f) => f.id === id));
           onFiles(files.filter((f) => f.id !== id));
