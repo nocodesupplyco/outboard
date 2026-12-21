@@ -19,7 +19,7 @@ import type { SkillsView } from "../server/types.js";
 import { allThemes, pickTheme, settingShown, setThemeSetting, useTheme, useThemeSettings } from "./themes/index.js";
 import { describeTrigger, sameTrigger, TRIGGERS, type TaskEvent, type Trigger } from "../server/triggers.js";
 import { dayIn, describeSchedule, MAX_INTERVAL, nextSlot, parseSchedule, sameSchedule, upcomingSlots, type Schedule } from "../server/schedule.js";
-import { flash, getApi, handleChanged, muteKind, openSettings, openThread, pickTextSize, runTask, setPrefs, setSidebar, signOut, togglePanel } from "./actions.js";
+import { draftMessage, flash, getApi, handleChanged, muteKind, openSettings, openThread, pickTextSize, runTask, setPrefs, setSidebar, signOut, togglePanel } from "./actions.js";
 import { usePill } from "./panel-registry.js";
 import { KIND_DETAIL, KIND_ICON, KIND_NAMES } from "./inbox.js";
 import { isCompact, useCoarse, useEscape, useScrollEdges, useViewport } from "./layers.js";
@@ -180,6 +180,8 @@ function SettingsHome({ layout, splitPossible }: { layout: Layout; splitPossible
   const edges = useScrollEdges();
   const agents = settings?.agents ?? session?.agents ?? [];
   const canManage = !!session?.user.can?.manage;
+  // An agent changes Outboard's settings only for someone who manages Outboard.
+  const asks = canManage ? defaultAgent<{ id: string; default?: boolean }>(agents) : undefined;
   const skills = useSkills();
   useSiteExtensions();
   // The site's own pages: those for everyone, and to someone who manages Outboard, the rest.
@@ -187,7 +189,7 @@ function SettingsHome({ layout, splitPossible }: { layout: Layout; splitPossible
   return (
     <div className={`set${edges.top ? " is-scrolled" : ""}`} ref={edges.ref} onScroll={edges.onScroll}>
       {/* What a phone's pill has no room for: Search, and a site's tabs past the fourth tool. */}
-      {over.length > 0 && (
+      {(over.length > 0 || asks) && (
         <div className="set__group">
           {over.map(({ panel, label }) =>
             panel.id === "search" ? (
@@ -196,6 +198,8 @@ function SettingsHome({ layout, splitPossible }: { layout: Layout; splitPossible
               <Row key={panel.id} icon={panel.icon()} title={label} onClick={() => togglePanel(panel.id)} />
             ),
           )}
+          {/* Settings by asking: the chat opens with the agent named, and what it changes shows here. */}
+          {asks && <Row icon={<Bubble />} title="Ask an agent" detail="Updates settings for you" onClick={() => draftMessage(`@${asks.id} `)} />}
         </div>
       )}
       {/* A phone draws at its own size; its sheet floats or is split, attached to the bottom edge. */}

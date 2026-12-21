@@ -6,6 +6,15 @@ or a route; this file says so when one does.
 
 ## 0.1.10 (unreleased)
 
+- Settings by asking. For someone who manages Outboard, the built-in
+  agent now sets up and changes Outboard's own settings when asked in
+  any message: agents and their instructions, tasks with their words and
+  schedule, skills, Outboard's prompts and the theme. It goes through
+  the same checked saves Settings uses, in a commit under its own name,
+  and a new task belongs to whoever asked. Settings has a new first row,
+  "Ask an agent", that opens the chat with the agent named. People, roles
+  and `outboard/mods/` stay out of its reach; nobody else's request gets
+  the tools; and a task's own run never changes settings.
 - The content check. Outboard notices how a site's Markdown entries are
   written and says so in the Inbox: HTML that doesn't close, pictures
   with no description, markup left over from another editor (Webflow,

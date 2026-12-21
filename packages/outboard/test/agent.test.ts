@@ -349,7 +349,7 @@ describe("the built-in agent", () => {
     expect(first.model).toBe("claude-sonnet-5-5");
     expect(first.effort).toBe("medium");
     expect((first.messages[0]!.content as Anthropic.TextBlockParam[])[0]!.text).toMatch(/Request main\/1 on \/pricing[\s\S]*Commit on: main[\s\S]*The corpus is at outboard\/content\//);
-    expect(first.tools.map((x) => x.name)).toEqual(["list_files", "read_file", "search_files", "edit_file", "write_file", "read_page", "view_page", "inspect_element", "use_attachment", "read_link", "check_content", "bring_in_live_changes", "release_pages", "run_qa", "reply"]);
+    expect(first.tools.map((x) => x.name)).toEqual(["list_files", "read_file", "search_files", "edit_file", "write_file", "read_page", "view_page", "inspect_element", "use_attachment", "read_link", "check_content", "bring_in_live_changes", "release_pages", "run_qa", "reply", "read_settings", "save_settings", "save_skill"]);
   });
 
   it("brings the live site's changes into the release it works in, and reads a file's live version", async () => {
@@ -388,6 +388,61 @@ describe("the built-in agent", () => {
     expect(dec(await store.read("main", "src/pages/pricing.astro"))).toBe("<h1>Pricing</h1>\n");
     const { body } = await bo.json("GET", "/outboard/api/threads");
     expect(body.threads[0].agent).toMatchObject({ state: "question", allow: "content" });
+  });
+
+  it("changes Outboard's settings for someone who manages Outboard: a task set up by asking, checked as Settings checks it", async () => {
+    const { model, seen } = scripted([
+      () => [use("read_settings", {})],
+      (req) => {
+        expect(JSON.parse(lastResults(req)[0]!.text)).toMatchObject({ agents: [{ id: "claude" }], tasks: [] });
+        return [use("save_settings", { tasks: [{ id: "weekly-links", name: "Weekly link check", prompt: "Check every page for broken links and list what you find.", agent: "nobody" }] })];
+      },
+      (req) => {
+        // Refused in Settings' own words: the task names an agent the site doesn't have.
+        expect(lastResults(req)[0]).toMatchObject({ error: true });
+        expect(lastResults(req)[0]!.text).toMatch(/no agent @nobody/);
+        return [use("save_settings", { tasks: [{ id: "weekly-links", name: "Weekly link check", prompt: "Check every page for broken links and list what you find.", agent: "claude" }] })];
+      },
+      (req) => {
+        expect(lastResults(req)[0]).toMatchObject({ error: false });
+        // Its own files stay out of reach by hand, and so do people.
+        return [use("write_file", { path: "outboard/users.json", content: "{}", message: "people" })];
+      },
+      (req) => {
+        expect(lastResults(req)[0]).toMatchObject({ error: true });
+        return [use("save_skill", { name: "House voice", description: "Use when writing any words for the site.", body: "Short sentences. No exclamation marks." })];
+      },
+      () => [use("reply", { body: "Set up: Weekly link check, in Settings › Tasks.", state: "done" })],
+    ]);
+    const { outboard, store } = setup(model);
+    const cobie = await signIn(outboard, "cobie@example.com");
+    await cobie.json("POST", "/outboard/api/threads", { page: { path: "/" }, anchor: null, meta: {}, body: "@claude set up a task that checks links" });
+    await outboard.idle();
+    expect(seen[0]!.tools!.map((t) => t.name)).toEqual(expect.arrayContaining(["read_settings", "save_settings", "save_skill"]));
+    expect((seen[0]!.messages[0]!.content as Anthropic.TextBlockParam[])[0]!.text).toMatch(/manages Outboard/);
+    const config = JSON.parse(dec(await store.read("main", "outboard/outboard.json")));
+    // The task is the asker's, as one made in Settings is its maker's.
+    expect(config.tasks).toEqual([expect.objectContaining({ id: "weekly-links", agent: "claude", owner: "cobie" })]);
+    expect(JSON.parse(dec(await store.read("main", "outboard/users.json")))).toEqual(USERS);
+    expect(dec(await store.read("main", ".claude/skills/house-voice/SKILL.md"))).toMatch(/Short sentences/);
+  });
+
+  it("keeps Outboard's settings from anyone who doesn't manage Outboard", async () => {
+    const { model, seen } = scripted([
+      () => [use("save_settings", { tasks: [] })],
+      (req) => {
+        expect(lastResults(req)[0]).toMatchObject({ error: true });
+        return [use("reply", { body: "An admin can ask for that.", state: "question" })];
+      },
+    ]);
+    const { outboard, store } = setup(model);
+    const before = dec(await store.read("main", "outboard/outboard.json"));
+    const ana = await signIn(outboard, "ana@example.com");
+    await ana.json("POST", "/outboard/api/threads", { page: { path: "/" }, anchor: null, meta: {}, body: "@claude remove every task" });
+    await outboard.idle();
+    expect(seen[0]!.tools!.map((t) => t.name)).not.toContain("save_settings");
+    expect((seen[0]!.messages[0]!.content as Anthropic.TextBlockParam[])[0]!.text).not.toMatch(/manages Outboard/);
+    expect(dec(await store.read("main", "outboard/outboard.json"))).toBe(before);
   });
 
   it("resolves what it's sure of, leaves the rest open, and pictures the page as the comment saw it", async () => {
