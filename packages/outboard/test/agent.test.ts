@@ -708,12 +708,12 @@ describe("the built-in agent", () => {
     for (const r of got) expect(r.text).toMatch(/isn’t a file to read/);
   });
 
-  it("works a request made while it was running", async () => {
+  it("takes a mention made while it was running into the same run", async () => {
     let cobie: Awaited<ReturnType<typeof signIn>>;
     let turns = 0;
     const model: AgentModel = async (req) => {
       turns += 1;
-      // The second request lands while the first is being worked.
+      // The second ask lands while the first is being worked: its reply waits until that is read too.
       if (turns === 1) await cobie.json("POST", "/outboard/api/threads/main/1/comments", { body: "@claude and the subtitle too" });
       const content = [use("reply", { body: turns === 1 ? "Headline done." : "Subtitle done.", state: "done" })];
       return { id: `m${turns}`, type: "message", role: "assistant", model: req.model, content, stop_reason: "tool_use", stop_sequence: null, usage: { input_tokens: 1, output_tokens: 1 } } as unknown as Anthropic.Message;
@@ -724,7 +724,8 @@ describe("the built-in agent", () => {
     await outboard.idle();
     const { body } = await cobie.json("GET", "/outboard/api/threads");
     const said = body.threads[0].comments.filter((c: { kind: string }) => c.kind === "agent").map((c: { body: string }) => c.body);
-    expect(said).toEqual(["Headline done.", "Subtitle done."]);
+    expect(said).toEqual(["Subtitle done."]);
+    expect(turns).toBe(2);
     expect(body.threads[0].agent.state).toBe("done");
   });
   describe("the run's record and its limits", () => {
@@ -820,6 +821,44 @@ describe("the built-in agent", () => {
       const text = (req: Parameters<AgentModel>[0]) => (req.messages[0]!.content as Anthropic.TextBlockParam[])[0]!.text;
       expect(text(seen[0]!)).not.toMatch(/Already committed/);
       expect(text(seen[2]!)).toMatch(/Already committed on outboard\/spring for this thread, oldest first[^\n]*\n- Page title: Plans \(#1\) — Claude\n/);
+    });
+
+    it("gives a run at work the replies made meanwhile: before it writes, and before its own reply", async () => {
+      let cobie: Awaited<ReturnType<typeof signIn>>;
+      let n = 0;
+      const seen: Parameters<AgentModel>[0][] = [];
+      const turn = (req: Parameters<AgentModel>[0], content: Anthropic.ContentBlock[]) => ({ id: `m${n}`, type: "message", role: "assistant", model: req.model, content, stop_reason: "tool_use", stop_sequence: null, usage: { input_tokens: 1, output_tokens: 1 } }) as unknown as Anthropic.Message;
+      const model: AgentModel = async (req) => {
+        seen.push(structuredClone(req));
+        n++;
+        if (n === 1) {
+          // A correction as the first turn is asked: the write it answers with is never made.
+          const replied = await cobie.json("POST", "/outboard/api/threads/main/1/comments", { body: "Sorry, no: call it Prices" });
+          expect(replied.body.agent).toMatchObject({ state: "working", said: ["c2"] });
+          return turn(req, [use("write_file", { path: "never.txt", content: "x", message: "Never" })]);
+        }
+        if (n === 2) return turn(req, [use("edit_file", { path: PAGE, old_text: '"title": "Pricing"', new_text: '"title": "Prices"', message: "Page title: Prices" })]);
+        if (n === 3) {
+          // Another as it writes its reply: the reply isn't posted over words it hasn't read.
+          await cobie.json("POST", "/outboard/api/threads/main/1/comments", { body: "@claude and thank you" });
+          return turn(req, [use("reply", { body: "Renamed to Prices.", state: "done" })]);
+        }
+        return turn(req, [use("reply", { body: "Renamed to Prices. You're welcome.", state: "done" })]);
+      };
+      const { outboard, store } = setup(model);
+      cobie = await signIn(outboard, "cobie@example.com");
+      await cobie.json("POST", "/outboard/api/threads", { page: { path: "/pricing" }, anchor: null, meta: {}, body: "@claude call this page Plans" });
+      await outboard.idle();
+      expect(n).toBe(4);
+      expect(await store.read("main", "never.txt")).toBeNull();
+      expect(lastResults(seen[1]!)[0]).toMatchObject({ error: true, text: expect.stringMatching(/^Not run: someone replied/) });
+      expect((seen[1]!.messages.at(-1)!.content as Anthropic.TextBlockParam[]).at(-1)!.text).toMatch(/While you worked, a reply was added[\s\S]*Sorry, no: call it Prices[\s\S]*the newest word wins/);
+      expect(lastResults(seen[3]!)[0]).toMatchObject({ error: true, text: expect.stringMatching(/^Not posted\. While you worked[\s\S]*and thank you/) });
+      // One run answered all of it: the mention queued no second request.
+      const thread = (await cobie.json("GET", "/outboard/api/threads")).body.threads[0];
+      expect(thread.agent).toMatchObject({ state: "done", said: ["c2", "c3"] });
+      expect(thread.comments.map((c: { body: string }) => c.body)).toEqual(["@claude call this page Plans", "Sorry, no: call it Prices", "@claude and thank you", "Renamed to Prices. You're welcome."]);
+      expect(new TextDecoder().decode((await store.read("main", PAGE))!)).toContain('"title": "Prices"');
     });
 
     it("stops a run at its next turn when someone asks, and a request not yet started at once", async () => {

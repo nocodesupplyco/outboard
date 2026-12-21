@@ -276,6 +276,12 @@ number within its scope: 1, 2, 3… — the next is max+1.
 - `agent.passed`, when present, is the id of the newest reply
   that named no agent and that the agent's follower found nothing
   to do in; the thread shows "Seen by" the agent under it.
+- `agent.said`, when present, lists the replies made while the built-in
+  agent's run was at work, by people whose role lets them ask for what
+  that run may change. The run reads each at its next turn and before
+  its own reply, so a correction changes the work under way; such a
+  reply queues no second request, and the agent's status line stays
+  under it. A run's start empties the list.
 - `anchor.source` comes from the nearest `data-outboard-src="file:line:column"`
   (Outboard's Astro integration adds it in dev), else Astro's
   `data-astro-source-file` / `-loc`.

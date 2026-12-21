@@ -219,6 +219,10 @@ export interface ReplyInput {
   attachments?: string[];
   /** Something on a page it points at. */
   ref?: CommentRef;
+  /** The thread's agent is at work in a run that reads replies as they
+   *  come, and the author may ask it for what the run may change: the
+   *  reply goes to that run instead of queueing another. */
+  heard?: boolean;
 }
 
 /** The agent read a reply and found nothing to do. */
@@ -231,7 +235,11 @@ export function addReply(thread: Thread, input: ReplyInput): { thread: Thread; c
   const mentions = parseMentions(input.body, input.known);
   const comment: Comment = { id: nextCommentId(thread.comments), author: input.author, body: input.body, ...(mentions.length > 0 ? { mentions } : {}), ...(input.attachments?.length ? { attachments: input.attachments } : {}), ...(input.ref ? { ref: input.ref } : {}), at: input.at };
   let next: Thread = { ...thread, comments: [...thread.comments, comment], resolved: null };
-  next = applyMentions(next, mentions, input.agents, input.author, input.at, input.allow);
+  const asked = mentions.find((m) => input.agents.some((a) => a.id === m));
+  const working = thread.agent?.state === "working" && !thread.agent.stopped ? thread.agent : null;
+  // To the run at work, unless the reply names another agent.
+  if (input.heard && working && (!asked || asked === working.id)) next = { ...next, agent: { ...working, said: [...(working.said ?? []), comment.id] } };
+  else next = applyMentions(next, mentions, input.agents, input.author, input.at, input.allow);
   return { thread: next, comment };
 }
 
@@ -280,7 +288,7 @@ export function deleteComment(thread: Thread, commentId: string): Thread | null 
  *  status row says it is working, and its reply carries its own time. */
 export function agentStart(thread: Thread, agent: AgentConfig, at: string, run?: string): Thread {
   const current = thread.agent;
-  const { run: _was, stopped: _stopped, ...kept } = current ?? ({} as Partial<ThreadAgent>);
+  const { run: _was, stopped: _stopped, said: _said, ...kept } = current ?? ({} as Partial<ThreadAgent>);
   const state: ThreadAgent = current && current.id === agent.id ? { ...(kept as ThreadAgent), state: "working", updatedAt: at } : { id: agent.id, state: "working", requestedBy: current?.requestedBy ?? thread.comments[0]?.author ?? agent.id, requestedAt: current?.requestedAt ?? at, updatedAt: at };
   return { ...thread, agent: run ? { ...state, run } : state };
 }

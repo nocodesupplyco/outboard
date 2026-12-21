@@ -113,8 +113,9 @@ export function replyLine(thread: Thread, now = Date.now()): { id: string; state
   if (!last || last === thread.comments[0] || last.kind || isAgent(last.author)) return null;
   const name = agentName(a.id);
   if (a.state === "queued" || a.state === "working") {
-    // A request from before the reply is the agent's earlier work, not this.
-    if (Date.parse(a.requestedAt) < Date.parse(last.at)) return null;
+    // A request from before the reply is the agent's earlier work, not this,
+    // unless the reply went to the run at work, which reads it at its next turn.
+    if (Date.parse(a.requestedAt) < Date.parse(last.at) && !a.said?.includes(last.id)) return null;
     return { id: last.id, state: a.state, text: agentLine(thread)! };
   }
   if (a.passed === last.id) return { id: last.id, state: "seen", text: `Seen by ${name}` };

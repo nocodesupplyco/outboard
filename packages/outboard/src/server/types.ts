@@ -360,6 +360,10 @@ export interface ThreadAgent {
    *  that names no agent, which the follower answered no. Its
    *  thread shows "Seen by" under that reply. */
   passed?: string;
+  /** Replies made while its run was at work, by people who may ask
+   *  it: the run reads each at its next turn, so a correction changes the
+   *  work under way. Empty again when a run starts. */
+  said?: string[];
   /** How the built-in agent's last run spent its time, set with its
    *  final reply: the whole run and each step, in milliseconds. */
   timing?: AgentTiming;

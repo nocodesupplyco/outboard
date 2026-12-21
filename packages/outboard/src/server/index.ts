@@ -2365,7 +2365,10 @@ export function createOutboard(options: OutboardOptions = {}): Outboard {
           const thread = await svc.thread(scope, n);
           const names = attachmentNames(n, nextCommentId(thread.comments), uploads.map((f) => f.name));
           const at = new Date().toISOString();
-          let { thread: next, comment } = addReply(thread, { body: text, author: user.handle, at, known, agents: settings.config.agents, allow: role.agent, attachments: names, ...(ref ? { ref } : {}) });
+          // A built-in run at work reads a reply as it comes, from someone who may ask it for what that run may change.
+          const atWork = thread.agent?.state === "working" && Date.parse(thread.agent.updatedAt) >= Date.now() - STALE_RUN_MS ? settings.config.agents.find((a) => a.id === thread.agent!.id) : undefined;
+          const heard = !!atWork && runtimeOf(atWork) === "builtin" && (role.agent === "anything" || (role.agent === "content" && thread.agent!.allow === "content"));
+          let { thread: next, comment } = addReply(thread, { body: text, author: user.handle, at, known, agents: settings.config.agents, allow: role.agent, attachments: names, ...(ref ? { ref } : {}), ...(heard ? { heard } : {}) });
           // The thread's agent keeps following it: without a writer to
           // ask, a reply that reads as a request reaches it at once.
           const follows = role.agent === "none" ? null : followerOf(next, comment, settings.config.agents);
