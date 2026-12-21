@@ -25,6 +25,7 @@ import { dockBox, Pill, useMenuSide, type PillPart } from "./pill.js";
 import { DockNotice } from "./notice.js";
 import { PresenceStack } from "./presence.js";
 import { PageStepper } from "./pager.js";
+import { MINIMIZE_PULL, setMinimized, swipeDock } from "./minimize.js";
 
 const LABEL = { live: "Live", draft: "Draft", building: "Building", failed: "Build failed", publishing: "Publishing" } as const;
 
@@ -313,7 +314,7 @@ function canSplitHere(e: RPointerEvent): boolean {
  * travel (the open dock's top follows it). Carried to a window edge on a
  * desktop, it offers split on that side, and let go there, becomes it.
  */
-export function dragDock(e: RPointerEvent, el: HTMLElement | null, onRise?: (dy: number) => void): void {
+export function dragDock(e: RPointerEvent, el: HTMLElement | null, onRise?: (dy: number) => void, minimizes = false): void {
   if (!el || e.button !== 0) return;
   e.preventDefault();
   const sx = e.clientX;
@@ -326,8 +327,11 @@ export function dragDock(e: RPointerEvent, el: HTMLElement | null, onRise?: (dy:
   let side: "left" | "right" | null = null;
   el.classList.add("is-dragging");
   el.style.transition = "none";
+  let down = 0;
   const move = (ev: PointerEvent) => {
-    el.style.translate = `${ev.clientX - sx}px 0`;
+    // The closed dock follows the pointer down too: let go there, it minimizes.
+    down = minimizes ? Math.max(0, ev.clientY - sy) : 0;
+    el.style.translate = `${ev.clientX - sx}px ${down}px`;
     onRise?.(ev.clientY - sy);
     if (!zone) return;
     const x = centre + ev.clientX - sx;
@@ -348,6 +352,11 @@ export function dragDock(e: RPointerEvent, el: HTMLElement | null, onRise?: (dy:
       setPrefs({ layout: "split", side });
       if (!store.get().sidebarOpen) setSidebar(true);
       announce(`Split layout, on the ${side}`);
+      return;
+    }
+    // Pulled down more than across: minimized, from where it was let go.
+    if (ev.type === "pointerup" && down > u(MINIMIZE_PULL) && down > Math.abs(ev.clientX - sx)) {
+      setMinimized(true);
       return;
     }
     placeDock(el, dockZone(centre + ev.clientX - sx, window.innerWidth));
@@ -372,10 +381,10 @@ export function dockKey(e: RKeyboardEvent, el: HTMLElement | null, onRise?: (d: 
 }
 
 const PLACE_NAME: Record<DockAt, string> = { left: "on the left", center: "in the centre", right: "on the right" };
-export const gripLabel = (at: DockAt, open: boolean) => `Move the dock${open ? " or change its height" : ""}. Left and Right arrows move it${open ? "; Up and Down change its height" : ""}. It is ${PLACE_NAME[at]}.`;
+export const gripLabel = (at: DockAt, open: boolean) => `Move the dock${open ? " or change its height" : ""}. Left and Right arrows move it${open ? "; Up and Down change its height" : "; drag it down to minimize the dock"}. It is ${PLACE_NAME[at]}.`;
 
 /** The dock with no panel open: the release row over the pill, where the dock stands. */
-export function ClosedDock({ style, at, onHeight, head = true, part = "all", className = "" }: { style: CSSProperties; at: DockAt | null; onHeight?: (px: number) => void; head?: boolean; part?: PillPart; className?: string }) {
+export function ClosedDock({ style, at, onHeight, head = true, part = "all", className = "", swipe = false }: { style: CSSProperties; at: DockAt | null; onHeight?: (px: number) => void; head?: boolean; part?: PillPart; className?: string; swipe?: boolean }) {
   const vars = useDockVars();
   const ref = useRef<HTMLDivElement>(null);
   // Its height, for the room a split phone's page keeps below it.
@@ -387,9 +396,9 @@ export function ClosedDock({ style, at, onHeight, head = true, part = "all", cla
     return () => ro.disconnect();
   }, [onHeight]);
   return (
-    <div ref={ref} className={`dock dock--closed${at ? ` is-${at}` : ""}${className ? ` ${className}` : ""}`} style={{ ...style, ...vars }}>
+    <div ref={ref} className={`dock dock--closed${at ? ` is-${at}` : ""}${className ? ` ${className}` : ""}${swipe ? " dock--swipe" : ""}`} style={{ ...style, ...vars }} {...(swipe ? { onPointerDown: (e: RPointerEvent) => swipeDock(e, ref.current) } : {})}>
       {at && (
-        <button type="button" className="grip" aria-label={gripLabel(at, false)} onPointerDown={(e) => dragDock(e, ref.current)} onKeyDown={(e) => dockKey(e, ref.current)}>
+        <button type="button" className="grip" aria-label={gripLabel(at, false)} onPointerDown={(e) => dragDock(e, ref.current, undefined, true)} onKeyDown={(e) => dockKey(e, ref.current)}>
           <span className="grip__bar" />
         </button>
       )}

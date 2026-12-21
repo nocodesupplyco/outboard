@@ -27,6 +27,7 @@ import { openPalette } from "./palette.js";
 import { TEXT_SIZES } from "./scale.js";
 import { store, useApp } from "./store.js";
 import { addToClaude } from "./connect.js";
+import { MINIMIZE_KEY, setMinimized } from "./minimize.js";
 import { ArrowLeft, ArrowRight, ArrowUpRight, Bubble, Check, ChevronDown, ChevronLeft, ChevronRight, Copy, CornerIcon, DropletIcon, EventIcon, LayoutIcon, LinkIcon, MailIcon, MoonIcon, PageIcon, PaletteIcon, PlugIcon, Plus, PromptIcon, ResetIcon, Robot, RulerIcon, SchemeIcon, Search, SettingIcon, SignOut, SkillsIcon, StackIcon, SunIcon, TaskIcon, TextIcon, Trash, Tray, UserIcon, UsersIcon } from "./ui/icons.js";
 import { cancelled, canSavePasskey, savePasskeyHere } from "./passkey.js";
 import { peer, publishTime, relativeTime } from "./format.js";
@@ -1846,6 +1847,18 @@ function ThemeSettings({ layout, splitPossible }: { layout: Layout; splitPossibl
           />
         </Pref>
       )}
+      {/* Every theme can be put away: its release stays as a tab at the edge (minimize.tsx). */}
+      <Pref icon={<ChevronDown />} label="Dock">
+        <Segmented
+          label={`Dock (${MINIMIZE_KEY})`}
+          value={prefs.minimized ? "min" : "open"}
+          options={[
+            { id: "open", label: "Open" },
+            { id: "min", label: "Minimized" },
+          ]}
+          onChange={(v) => setMinimized(v === "min")}
+        />
+      </Pref>
       {layout !== "sheet" &&
         own.map(([key, def]) => (
           <Pref key={key} icon={<SettingIcon />} label={def.label}>

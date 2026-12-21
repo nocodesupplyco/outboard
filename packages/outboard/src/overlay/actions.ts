@@ -667,7 +667,8 @@ export function openSettings(to: SettingsTo = {}): void {
 
 export function setSidebar(open: boolean): void {
   store.set({ sidebarOpen: open, popover: null, ...(open ? {} : { palette: null }) });
-  setPrefs({ sidebarOpen: open });
+  // A panel asked for (a tool's key, a link to a thread) opens the minimized dock with it.
+  setPrefs({ sidebarOpen: open, ...(open ? { minimized: false } : {}) });
 }
 
 /** A pill tool: open its panel, or close the dock's panel when it is the one showing. */

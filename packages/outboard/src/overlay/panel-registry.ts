@@ -87,7 +87,7 @@ export function panelById(id: string): PanelDef | undefined {
 
 type Tabs = NonNullable<NonNullable<State["session"]>["ui"]>["tabs"];
 
-function tabsOf(tabs: Tabs | undefined): { panel: PanelDef; label: string }[] {
+export function tabsOf(tabs: Tabs | undefined): { panel: PanelDef; label: string }[] {
   if (!tabs) return list.map((panel) => ({ panel, label: panel.label }));
   return tabs.flatMap((t) => {
     const panel = panelById(t.show);

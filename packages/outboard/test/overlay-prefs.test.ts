@@ -49,3 +49,16 @@ describe("the page editor's width", () => {
     expect(loadPrefs().editorWidth).toBe(0);
   });
 });
+
+describe("the minimized dock", () => {
+  it("is open until minimized, and stays minimized across a reload", () => {
+    expect(loadPrefs().minimized).toBe(false);
+    savePrefs({ ...DEFAULT_PREFS, minimized: true });
+    expect(loadPrefs().minimized).toBe(true);
+  });
+
+  it("goes along to a release's preview with the layout", () => {
+    location.hash = carryPrefs("https://preview.example/pricing", { ...DEFAULT_PREFS, minimized: true }).split("#")[1]!;
+    expect(loadPrefs().minimized).toBe(true);
+  });
+});
