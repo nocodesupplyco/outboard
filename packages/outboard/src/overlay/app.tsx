@@ -7,7 +7,7 @@ import { u } from "./scale.js";
 import { editorWidthOf, MIN_SITE } from "./prefs.js";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { activateTile, apiBase, closeCanvas, handleHash, navigateTo, setMode, setPreview, stopPicking, takeLeaveStay, takeLeaveTo, togglePanel } from "./actions.js";
-import { onTabKey } from "./panel-registry.js";
+import { onTabKey, tabsOf } from "./panel-registry.js";
 import { Composer } from "./composer.js";
 import { escapeTop, isCompact, shadow, useViewport } from "./layers.js";
 import { onPageChange, page, setFramePage } from "./page.js";
@@ -22,6 +22,7 @@ import { useTheme, useThemeSettings } from "./themes/index.js";
 import { framePlacement } from "./device.js";
 import { Canvas, DeviceStage, MoveLayer } from "./lazy.js";
 import { MODE_KEYS } from "./pill.js";
+import { MINIMIZE_KEY, MinTab, setMinimized } from "./minimize.js";
 import { SelectionButton } from "./selection.js";
 import { NewReleaseDialog, overlayDrawn, Sidebar, type Layout } from "./sidebar.js";
 import { store, useApp, type Shot } from "./store.js";
@@ -479,6 +480,13 @@ export function App() {
   // The render that closes it already folds (before the effect above runs): the panel
   // stays mounted, at the height it had, rather than mounting again at its default.
   const folding = leaving || (!showSidebar && wasShown.current && layout !== "split");
+  // Minimized: the theme's shapes are put away, and its release stands as a tab at the edge (minimize.tsx).
+  const min = prefs.minimized && !showSidebar;
+  // Something went wrong while the dock is away: it comes back to say so.
+  const problem = useApp((s) => (s.flash.tone === "problem" ? s.flash.id : 0));
+  useEffect(() => {
+    if (problem && store.get().prefs.minimized) setMinimized(false);
+  }, [problem]);
   const onLeft = useCallback(() => setLeaving(false), []);
   const frameLeft = layout === "split" && showSidebar && prefs.side === "left" ? width : 0;
   const frameWidth = layout === "split" && showSidebar ? viewport.w - width : viewport.w;
@@ -517,13 +525,17 @@ export function App() {
     const onModeKey = (e: KeyboardEvent) => {
       if (e.defaultPrevented || e.metaKey || e.ctrlKey || e.altKey || e.repeat) return;
       const key = e.key.toUpperCase();
-      if (key !== MODE_KEYS.commenting && key !== MODE_KEYS.editing && key !== MODE_KEYS.qa) return;
+      if (key !== MODE_KEYS.commenting && key !== MODE_KEYS.editing && key !== MODE_KEYS.qa && key !== MINIMIZE_KEY) return;
       const s = store.get();
       if (!s.session || s.modal || (s.sidebarOpen && s.view.kind === "search") || s.draft?.open || s.mode === "editing") return;
       const target = e.composedPath()[0];
       if (target instanceof Element && target.closest("input, textarea, select, [contenteditable]:not([contenteditable='false'])")) return;
       const can = s.session.user.can;
-      if (key === MODE_KEYS.commenting) setMode(s.mode === "commenting" ? "idle" : "commenting");
+      // H minimizes the dock and opens it again, unless a site's own tab took the key.
+      if (key === MINIMIZE_KEY) {
+        if (tabsOf(s.session.ui?.tabs).some((t) => t.panel.key === MINIMIZE_KEY)) return;
+        setMinimized(!s.prefs.minimized);
+      } else if (key === MODE_KEYS.commenting) setMode(s.mode === "commenting" ? "idle" : "commenting");
       else if (key === MODE_KEYS.editing && can?.edit) setMode("editing");
       else if (key === MODE_KEYS.qa && can?.agent !== "none") store.set({ popover: "qa" });
       else return;
@@ -574,7 +586,7 @@ export function App() {
   const onSite = !canvas || framed;
 
   // A bar across the top of the window (Banner, Dial's release) pushes the site down, never over it.
-  const topBar = (kind === "bar" && (compact || themeSet.edge !== "bottom")) || kind === "dial";
+  const topBar = !min && ((kind === "bar" && (compact || themeSet.edge !== "bottom")) || kind === "dial");
   const topRoom = topBar ? u(kind === "dial" ? 32 : 44) : 0;
   useLayoutEffect(() => {
     if (!topRoom) return;
@@ -622,14 +634,14 @@ export function App() {
   const frameStyle: React.CSSProperties = placed
     ? { left: placed.box.left, top: placed.box.top, width: placed.box.width, height: placed.box.height, ...(preview?.device === "phone" ? { transform: placed.scale < 1 ? `scale(${placed.scale})` : "none" } : {}) }
     : attached
-      ? { left: 0, width: viewport.w, ...(attachedHeight > 0 ? { height: `calc(100dvh - ${attachedHeight}px)` } : {}) }
+      ? { left: 0, width: viewport.w, ...(attachedHeight > 0 && !min ? { height: `calc(100dvh - ${attachedHeight}px)` } : {}) }
       : { left: frameLeft, width: frameWidth };
 
   return (
     <div
       className={`app lay-${kind} theme-${theme.id} surf-${theme.surface}${(compact ? [] : Object.entries(themeSet))
         .map(([k, v]) => ` t-${k}-${v}`)
-        .join("")}${kind === "dial" ? (dial.left + dial.size / 2 > viewport.w / 2 ? " dial-pl" : " dial-pr") : ""}${compact ? " is-compact" : ""}${attached ? " is-attached" : ""}${picking ? ` is-picking${layout === "split" ? "" : " is-picking-hidden"}` : ""}`}
+        .join("")}${kind === "dial" ? (dial.left + dial.size / 2 > viewport.w / 2 ? " dial-pl" : " dial-pr") : ""}${compact ? " is-compact" : ""}${attached ? " is-attached" : ""}${min ? " is-min" : ""}${picking ? ` is-picking${layout === "split" ? "" : " is-picking-hidden"}` : ""}`}
       style={{ "--dock-bottom": dockBottom, ...(prefs.floatWidth > 0 ? { "--float-w": `${u(prefs.floatWidth)}px` } : {}), "--wide-w": `${u(editorWidthOf(prefs))}px`, "--top-room": `${topRoom}px`, "--dial-left": `${dial.left}px`, "--dial-top": `${dial.top}px`, "--dial-size": `${dial.size}px` } as React.CSSProperties}
     >
       {canvas && <Canvas stage={stage} bottom={dockRoom} />}
@@ -643,19 +655,20 @@ export function App() {
       {onSite && <NewPageCanvas />}
       {(showSidebar || folding) && <Sidebar layout={layout} splitPossible={splitPossible} side={prefs.side} frameWidth={frameWidth} width={width} wide={wide} leaving={folding && !showSidebar} onLeft={onLeft} kind={kind} />}
       {/* The theme's shapes (themes): the closed dock where it has one, and what stays while a panel is open. */}
-      {kind === "dock" && !showSidebar && !folding && <ClosedDock style={pillStyle} at={at} {...(attached ? { onHeight: setAttachedHeight } : {})} />}
-      {kind === "rail" && !showSidebar && !folding && <ClosedDock style={{}} at={null} className="dock--rail" />}
-      {kind === "bar" && !compact && <ClosedDock style={{}} at={null} className="dock--bar" />}
+      {!min && kind === "dock" && !showSidebar && !folding && <ClosedDock style={pillStyle} at={at} swipe {...(attached ? { onHeight: setAttachedHeight } : {})} />}
+      {!min && kind === "rail" && !showSidebar && !folding && <ClosedDock style={{}} at={null} className="dock--rail" />}
+      {!min && kind === "bar" && !compact && <ClosedDock style={{}} at={null} className="dock--bar" />}
       {/* A phone: the release and the mode along the top, the tools as a labelled tab bar along the bottom; both stay with a panel open. */}
-      {kind === "bar" && compact && <ClosedDock style={{}} at={null} part="mode" className="dock--bar dock--bartop" />}
-      {kind === "bar" && compact && <ClosedDock style={{}} at={null} head={false} part="tools" className="dock--bar dock--tabbar" />}
-      {kind === "dial" && <ReleaseOutline />}
-      {kind === "dial" && <ReleaseShape className="dock--topbar" />}
-      {kind === "dial" && (!compact || (!showSidebar && !folding)) && <Dial />}
-      {kind === "islands" && compact && !showSidebar && !folding && <ClosedDock style={{}} at={null} className="dock--capsule" />}
-      {kind === "islands" && !compact && <ReleaseShape className="dock--island dock--island-release" />}
-      {kind === "islands" && !compact && <ClosedDock style={{}} at={null} head={false} part="mode" className="dock--island dock--island-mode" />}
-      {kind === "islands" && !compact && !showSidebar && !folding && <ClosedDock style={{}} at={null} head={false} part="tools" className="dock--island dock--island-tools" />}
+      {!min && kind === "bar" && compact && <ClosedDock style={{}} at={null} part="mode" className="dock--bar dock--bartop" />}
+      {!min && kind === "bar" && compact && <ClosedDock style={{}} at={null} head={false} part="tools" className="dock--bar dock--tabbar" />}
+      {!min && kind === "dial" && <ReleaseOutline />}
+      {!min && kind === "dial" && <ReleaseShape className="dock--topbar" />}
+      {!min && kind === "dial" && (!compact || (!showSidebar && !folding)) && <Dial />}
+      {!min && kind === "islands" && compact && !showSidebar && !folding && <ClosedDock style={{}} at={null} className="dock--capsule" swipe />}
+      {!min && kind === "islands" && !compact && <ReleaseShape className="dock--island dock--island-release" />}
+      {!min && kind === "islands" && !compact && <ClosedDock style={{}} at={null} head={false} part="mode" className="dock--island dock--island-mode" />}
+      {!min && kind === "islands" && !compact && !showSidebar && !folding && <ClosedDock style={{}} at={null} head={false} part="tools" className="dock--island dock--island-tools" />}
+      {min && !folding && <MinTab />}
       {onSite && <SelectionButton />}
       {picking && <PickBar compact={compact} left={!compact && (framed || (layout === "split" && showSidebar)) ? frameLeft + frameWidth / 2 : null} />}
       <Composer />

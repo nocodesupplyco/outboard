@@ -6,6 +6,16 @@ or a route; this file says so when one does.
 
 ## 0.1.10 (unreleased)
 
+- The dock can be minimized. Settings › Appearance › Dock (Open or
+  Minimized) or the H key puts everything away but the release you are
+  in, which stays as a small tab against the window's edge; one press on
+  it opens the dock again. The closed dock also minimizes when its grip is
+  dragged down, and on a phone when it is swiped down by any part that
+  isn't a button. Every theme has its own: the release's selector on the
+  bottom edge (Harbor, Ledger, Capsule), the mark on Rail's side, a small
+  round in Dial's corner, a tab under the top edge for Banner. Kept in
+  the browser, like the layout. Pins stay on the page while it is
+  minimized.
 - The content check. Outboard notices how a site's Markdown entries are
   written and says so in the Inbox: HTML that doesn't close, pictures
   with no description, markup left over from another editor (Webflow,
