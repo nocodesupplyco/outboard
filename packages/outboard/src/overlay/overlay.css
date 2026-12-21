@@ -1564,6 +1564,15 @@ button.stage__zoom:hover { color: var(--ink); background: var(--hud-active); }
 /* Its facts wrap on a narrow panel; Replace keeps its size beside them. */
 .ed__facts { font: 400 var(--tm)/var(--lhm) var(--font-mono); color: var(--faint); min-width: 0; overflow-wrap: anywhere; }
 .ed__asset > .btn { flex: none; }
+/* A picture as one field among others: a lower well, its address and its buttons beneath. */
+.ed__stage--field { min-height: 120px; max-height: 220px; padding: calc(var(--u) * 4); }
+.ed__stage--field img { max-height: calc(220px - var(--u) * 8); }
+.ed__asset--field { margin-top: 0; }
+.ed__actions { display: flex; gap: calc(var(--u) * 2); flex: none; justify-content: flex-end; }
+.ed__help--error { color: var(--danger); }
+/* A heading over a group of fields, a rule above all but the first. */
+.ed__group { margin: 0; font-size: var(--t); line-height: var(--lh); font-weight: var(--wt); color: var(--ink); }
+.ed__group:not(:first-child), .ed__ask { padding-top: calc(var(--u) * 4); border-top: 1px solid var(--rule-c); }
 /* A page's settings: label beside field, as a form on the Mac; stacked when narrow. */
 .ed__settings { display: grid; gap: calc(var(--u) * 2); padding: calc(var(--u) * 3) calc(var(--ui) * 4); border-radius: var(--rseg); background: var(--surface); box-shadow: inset 0 0 0 1px var(--rule-c); container-type: inline-size; }
 .ed__row { display: grid; grid-template-columns: 112px minmax(0, 1fr); align-items: center; gap: calc(var(--u) * 3); }

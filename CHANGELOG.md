@@ -6,6 +6,19 @@ or a route; this file says so when one does.
 
 ## 0.1.10 (unreleased)
 
+- Page settings on every page. The pencil in Pages now shows on every
+  page, not only those with content, and opens what the page doesn't
+  show: its name in Outboard, title, description and social image (shown
+  as a picture you can replace by upload). A save goes into the page's own
+  code: its HTML file's head, or the one place its Astro or Next route
+  file says the old value; what Outboard can't find it hands to the agent
+  in the release's chat. "Ask for a setting" asks the agent for a control
+  of your own (a switch that hides a section, a choice of layout): it
+  declares it in the page's settings file, `outboard/pages/<path>.json`,
+  which the page's code reads, and it appears in the list, saved at once
+  from then on. A page with content opens one editor: its page settings
+  first, then its content. New: `POST /outboard/api/page-image`, entry ids
+  `page:<path>`, the field kind `image`, `group` on a field.
 - The content check. Outboard notices how a site's Markdown entries are
   written and says so in the Inbox: HTML that doesn't close, pictures
   with no description, markup left over from another editor (Webflow,
