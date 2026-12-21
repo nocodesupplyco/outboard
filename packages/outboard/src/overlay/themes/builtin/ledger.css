@@ -21,3 +21,5 @@
 .sheet__grabber { background: color-mix(in oklab, var(--rel) 45%, transparent); }
 /* Inter runs a touch wider than Geist: a phone's row gives the mode's word a little less room, so every tool still fits. */
 .app.is-compact .dock__card > .pill .pill__mode { padding-left: calc(var(--uf) * 2); }
+/* Minimized: the same flat tone, no line, corners nearly square. */
+.mintab__bg { border-color: transparent; border-radius: 3px 3px 0 0; }

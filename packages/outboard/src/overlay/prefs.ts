@@ -44,9 +44,11 @@ export interface Prefs {
   themeSettings: Record<string, Record<string, string>>;
   /** Dial, dragged anywhere: where its centre was let go, as fractions of the window. */
   dialAt: { x: number; y: number } | null;
+  /** The dock put away: only its release shows, as a small tab at the window's edge, until it is opened again. */
+  minimized: boolean;
 }
 
-export const DEFAULT_PREFS: Prefs = { layout: "floating", side: "right", dock: "center", floatHeight: 0, floatWidth: 0, splitWidth: 380, editorWidth: 0, sidebarOpen: false, sheet: "large", textSize: 1, textSizes: {}, view: null, themeSettings: {}, dialAt: null };
+export const DEFAULT_PREFS: Prefs = { layout: "floating", side: "right", dock: "center", floatHeight: 0, floatWidth: 0, splitWidth: 380, editorWidth: 0, sidebarOpen: false, sheet: "large", textSize: 1, textSizes: {}, view: null, themeSettings: {}, dialAt: null, minimized: false };
 
 /** The floating dock's widths, in the design's px: its own (the closed dock's) and how far an edge takes it. */
 export const FLOAT_WIDTH = 350;
@@ -124,6 +126,7 @@ export function loadPrefs(): Prefs {
       view: savedView(p.view),
       themeSettings: themeSettings(p.themeSettings),
       dialAt: p.dialAt && typeof p.dialAt.x === "number" && typeof p.dialAt.y === "number" ? { x: Math.min(1, Math.max(0, p.dialAt.x)), y: Math.min(1, Math.max(0, p.dialAt.y)) } : null,
+      minimized: p.minimized === true,
     };
   } catch {
     return { ...DEFAULT_PREFS };

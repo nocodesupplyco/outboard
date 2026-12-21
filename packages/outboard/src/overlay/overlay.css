@@ -214,6 +214,64 @@ b, strong { font-weight: var(--wt); }
 /* Closed, the page ends above it (app.tsx: the room it keeps), so nothing to lift it off. */
 .app.is-attached .dock--closed { box-shadow: none; }
 
+/* Minimized (minimize.tsx): the dock put away, its release left as a small tab at the
+   window's edge, flush against it, as tall as the release's selector and no more: it is
+   meant to be out of the way. One press opens the dock. Its shell is a layer of its own,
+   so the dock can shrink into it and grow out of it without anything inside being laid out again. */
+.mintab {
+  --tab-h: calc(var(--row) + 2px);
+  position: fixed; z-index: calc(var(--z) + 2); left: 50%; bottom: 0; translate: -50% 0; display: flex; align-items: center; height: var(--tab-h);
+  padding: 0 calc(var(--uf) * 2.5 + var(--uf) + 2px); max-width: min(240px, calc(100vw - 24px));
+  font-weight: var(--wt); color: color-mix(in oklab, var(--rel) 55%, var(--ink)); white-space: nowrap; cursor: pointer; -webkit-user-select: none; user-select: none;
+}
+/* A finger gets 44pt of it, reaching up over the page; the tab stays the size it is drawn. */
+.mintab::before { content: ""; position: absolute; inset: calc(var(--tab-h) - max(100%, 44px)) -8px 0; }
+.mintab.is-left { left: 12px; translate: none; }
+.mintab.is-right { left: auto; right: 12px; translate: none; }
+.mintab__bg {
+  position: absolute; inset: 0; box-sizing: border-box; pointer-events: none;
+  background: color-mix(in oklab, var(--rel) 13%, var(--paper)); border: 1px solid color-mix(in oklab, var(--rel) 26%, transparent); border-bottom-width: 0;
+  border-radius: var(--rdock) var(--rdock) 0 0; box-shadow: var(--hud-shadow); transition: background var(--motion-micro);
+}
+.mintab:hover > .mintab__bg { background: color-mix(in oklab, var(--rel) 20%, var(--paper)); }
+.mintab:focus-visible { outline: none; }
+.mintab:focus-visible > .mintab__bg { outline: 2px solid var(--focus, var(--rel)); outline-offset: 1px; }
+.mintab__in { position: relative; display: inline-flex; align-items: center; gap: calc(var(--uf) * 1.5); min-width: 0; }
+.mintab__in > .dot { height: 9px; -webkit-mask-image: var(--mark); mask-image: var(--mark); }
+.mintab__name { overflow: hidden; text-overflow: ellipsis; }
+/* The mark alone (Rail, Dial): no words to make room for. */
+.mintab--mark { padding: 0 calc(var(--uf) * 3); }
+/* Hanging from the top (Banner), the release's line across its top as the bar has it. */
+.mintab--top { top: 0; bottom: auto; }
+.mintab--top > .mintab__bg { border-width: 0 1px 1px; border-radius: 0 0 var(--rdock) var(--rdock); box-shadow: inset 0 2px 0 var(--rel), var(--hud-shadow); }
+.mintab--top .mintab__in > svg { rotate: 180deg; }
+.mintab--top::before { inset: 0 -8px calc(var(--tab-h) - max(100%, 44px)); }
+/* On a side (Rail): half way up, against the edge the rail stood on. */
+.mintab--side, .mintab--side.is-left { top: 50%; bottom: auto; left: 0; translate: 0 -50%; height: calc(var(--tab-h) + 6px); padding: 0 calc(var(--uf) * 2.5); }
+.mintab--side.is-right { left: auto; right: 0; translate: 0 -50%; }
+.mintab--side > .mintab__bg { border-width: 1px 1px 1px 0; border-radius: 0 var(--rdock) var(--rdock) 0; }
+.mintab--side.is-right > .mintab__bg { border-width: 1px 0 1px 1px; border-radius: var(--rdock) 0 0 var(--rdock); }
+.mintab--side::before { inset: -8px calc(100% - max(100%, 44px)) -8px 0; }
+.mintab--side.is-right::before { inset: -8px 0 -8px calc(100% - max(100%, 44px)); }
+.app.is-compact .mintab--side { top: auto; bottom: calc(var(--safe-bottom) + 40px); translate: none; }
+/* A small round in the corner (Dial). */
+.mintab--disc { left: 14px; bottom: calc(var(--safe-bottom) + 14px); translate: none; width: 32px; height: 32px; padding: 0; justify-content: center; }
+.mintab--disc.is-right { left: auto; right: 14px; }
+.mintab--disc > .mintab__bg { border-width: 1px; border-radius: 50%; }
+.mintab--disc .mintab__in > .dot { height: 11px; }
+.mintab--disc::before { inset: -6px; }
+/* A phone: a touch smaller, so it takes as little of the page as it can and still reads. */
+.app.is-compact .mintab--tab, .app.is-compact .mintab--top { --tab-h: calc(var(--row) * 0.86); font-size: 0.86em; }
+.app.is-compact .mintab--tab .mintab__in > .dot, .app.is-compact .mintab--top .mintab__in > .dot { height: 8px; }
+/* While the dock grows out of the tab, a stand-in shell is what grows; the dock's own shows when it arrives. */
+.mintab__bg--grow { position: fixed; inset: auto; z-index: calc(var(--z) + 1); border-bottom-width: 1px; }
+.dock.is-morphing { background: transparent; border-color: transparent; box-shadow: none; }
+/* What the dock held, fading where it stood while the tab's shell shrinks under it. */
+.dock--ghost { background: transparent; border-color: transparent; box-shadow: none; pointer-events: none; }
+.dock--ghost .dock__card { box-shadow: none; }
+/* The closed dock swiped down to minimize: the swipe is the dock's, not the page's scroll. */
+.dock--swipe { touch-action: none; }
+
 /* The release row: the release in one corner and Publish in the other, each flush
    with the card below, so the selector's hover and open fill starts where the card
    does, as Review's ends where it ends. */
