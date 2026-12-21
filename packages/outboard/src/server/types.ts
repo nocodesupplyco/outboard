@@ -593,7 +593,8 @@ export interface SearchHit extends IndexItem {
 
 /** How a field is edited: from the collection's declared type, or
  *  guessed from the value when it declares none. */
-export type FieldKind = "text" | "number" | "boolean" | "date" | "choice" | "list" | "entry" | "asset" | "claim";
+/** `image`: a picture by its address on the site (`/og/home.png`), previewed and replaced by upload. */
+export type FieldKind = "text" | "number" | "boolean" | "date" | "choice" | "list" | "entry" | "asset" | "claim" | "image";
 
 /** What one item of a `list` field is: free text, a value from `options`, or a reference. */
 export type ListItemKind = "text" | "choice" | "number" | "date" | "entry" | "asset" | "claim";
@@ -643,6 +644,8 @@ export interface EntryField {
   missing?: true;
   /** For a list of words: what the collection's other entries hold, most used first. */
   suggest?: string[];
+  /** A heading the editor shows above the first field of each group. */
+  group?: string;
 }
 
 /** An entry as the fallback editor edits it (contracts §6). A page is a
@@ -683,6 +686,8 @@ export interface EntryView {
   doc: EntryDoc;
   /** Why it can't be edited here, when it can't. */
   readOnly?: string;
+  /** After a save of a page's settings: what Outboard couldn't write itself, as words for an agent. */
+  ask?: string;
 }
 
 // ---------------------------------------------------------------------------

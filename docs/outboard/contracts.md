@@ -1229,6 +1229,39 @@ page, who's here), and its `<title>` stays what visitors see. `SearchHit = Index
 snippet, match: [start, end], count }`; words match where a word starts
 ("team" finds "teams", never "steam"), accents and case ignored.
 
+**Page settings.** Every page has settings, with or without content:
+the pencil on its row in Pages opens them as an entry with the id
+`page:<path>` (`GET`/`PUT /outboard/api/entries?id=page:/work`, a `json`
+doc of fields). Four are standard, read from the page's head: `label`
+(its name in Outboard, `outboard:label`), `title`, `description` and
+`image` (`og:image`, a field of kind `image`: the picture shown, replaced
+by upload). The rest are whatever its settings file declares:
+`<root>/pages/<path>.json` (`pages/index.json` for `/`), `{ "fields": {
+"showNews": { "type": "boolean", "label": "Show latest news" } },
+"values": { "showNews": true } }`, fields typed as a collection's are
+(string with `options`, number, boolean, date, list). The page's own code
+reads `values`; an agent asked for a setting writes the file and the code
+that reads it. These files are the site's, like its content: a release
+shows them, an agent may write them, and a change to one builds a preview.
+
+A save goes where the value lives, as one commit by the person: the
+settings file when its `values` hold the key; else the page's HTML file,
+its head rewritten (Open Graph and Twitter tags that repeated the old
+value follow); else the page's route file (`.astro`, `.jsx`, `.tsx`),
+where exactly one quoted string or element says the old value. A name in
+Outboard that none of those hold is kept in the settings file, and the
+index reads it from there. Anything else comes back on the saved entry as
+`ask`, words for an agent, which the overlay posts to the release's chat;
+until the site's build shows a value saved outside an HTML file, the
+editor shows what was saved. `POST /outboard/api/page-image` `{ page,
+type, data (base64) }` adds a share picture to the site's own files
+(`images/` under its pages' folder, else `public/images/`) and returns
+`201 { url }`. An entry that a page shows (a site's own Markdown with a
+`route`) opens with that page's settings first, their paths prefixed
+`@page/` and grouped under "Page settings"; a standard setting its own
+fields already say (title, description, a share picture) isn't shown
+twice, and one save commits both files.
+
 **The Content panel** reads the index into sections it opens on:
 Pages, each collection (its entries no page row already opens), Globals,
 Claims and Assets, in that order, empty ones left out; a site with one

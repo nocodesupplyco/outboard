@@ -5,7 +5,7 @@
 // take out, a box to add one, and suggestions drawn from what it can hold
 // (HIG › Token fields, Pickers, Toggles).
 
-import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { Fragment, useEffect, useId, useMemo, useRef, useState } from "react";
 import type { EntryField, IndexItem } from "../server/types.js";
 import { useIndex } from "./index-cache.js";
 import { ChevronDown, Close } from "./ui/icons.js";
@@ -222,7 +222,67 @@ function Tokens({ f, items, onItems, disabled, max, labelId, self }: { f: EntryF
 }
 
 /** One field, drawn as what it is. */
-function Field({ f, onChange, disabled, self }: { f: EntryField; onChange: (f: EntryField) => void; disabled: boolean; self?: string }) {
+/** Pictures uploaded here, by the address they'll have: shown from the device until the site's build serves them. */
+const uploadedHere = new Map<string, string>();
+const PICTURE_TYPES = "image/png,image/jpeg,image/webp,image/gif";
+
+/** A picture by its address: shown, and replaced by an upload or taken out (HIG › Image wells). */
+function ImageField({ f, onChange, disabled, onImage, label, help, labelId }: { f: EntryField; onChange: (f: EntryField) => void; disabled: boolean; onImage: (file: File) => Promise<string>; label: React.ReactNode; help: React.ReactNode; labelId: string }) {
+  const input = useRef<HTMLInputElement>(null);
+  const [busy, setBusy] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [broken, setBroken] = useState<string | null>(null);
+  const src = busy ?? (f.value ? (uploadedHere.get(f.value) ?? f.value) : null);
+  const pick = async (file: File) => {
+    const local = URL.createObjectURL(file);
+    setBusy(local);
+    setError(null);
+    try {
+      const address = await onImage(file);
+      uploadedHere.set(address, local);
+      onChange({ ...f, value: address });
+    } catch (err) {
+      URL.revokeObjectURL(local);
+      setError(err instanceof Error ? err.message : "Couldn’t upload the picture.");
+    } finally {
+      setBusy(null);
+    }
+  };
+  return (
+    <div className="ed__field" role="group" aria-labelledby={labelId}>
+      {label}
+      <div className={`ed__stage ed__stage--field${busy ? " is-busy" : ""}`}>{src && broken !== src ? <img src={src} alt="" decoding="async" onError={() => setBroken(src)} /> : <span className="ed__help">{src ? "This picture isn’t on the site yet" : "No picture"}</span>}</div>
+      <div className="ed__asset ed__asset--field">
+        <span className="ed__facts">{f.value}</span>
+        <span className="ed__actions">
+          {f.value && !busy && (
+            <button type="button" className="btn btn--mini" disabled={disabled} onClick={() => onChange({ ...f, value: "" })}>
+              Remove
+            </button>
+          )}
+          <button type="button" className="btn btn--mini" disabled={disabled || !!busy} onClick={() => input.current?.click()}>
+            {busy ? "Uploading…" : f.value ? "Replace…" : "Upload…"}
+          </button>
+        </span>
+        <input
+          ref={input}
+          type="file"
+          accept={PICTURE_TYPES}
+          hidden
+          onChange={(e) => {
+            const file = e.target.files?.[0];
+            e.target.value = "";
+            if (file) void pick(file);
+          }}
+        />
+      </div>
+      {error && <span className="ed__help ed__help--error" role="alert">{error}</span>}
+      {help}
+    </div>
+  );
+}
+
+function Field({ f, onChange, disabled, self, onImage }: { f: EntryField; onChange: (f: EntryField) => void; disabled: boolean; self?: string; onImage?: (file: File) => Promise<string> }) {
   const labelId = useId();
   const set = (value: string) => onChange({ ...f, value });
   const help = f.description ? <span className="ed__help">{f.description}</span> : null;
@@ -235,6 +295,7 @@ function Field({ f, onChange, disabled, self }: { f: EntryField; onChange: (f: E
       </div>
     );
   }
+  if (f.kind === "image" && onImage) return <ImageField f={f} onChange={onChange} disabled={disabled} onImage={onImage} label={label} help={help} labelId={labelId} />;
   switch (f.kind) {
     case "boolean":
       return (
@@ -290,13 +351,20 @@ function Field({ f, onChange, disabled, self }: { f: EntryField; onChange: (f: E
   }
 }
 
-/** An entry's fields, each as what it is. */
-export function Fields({ fields, onChange, disabled, self }: { fields: EntryField[]; onChange: (f: EntryField[]) => void; disabled: boolean; self?: string }) {
+/** An entry's fields, each as what it is, a heading over each group's first.
+ *  `extra` sits before the field at `extraBefore`, or after the last. */
+export function Fields({ fields, onChange, disabled, self, onImage, extra, extraBefore }: { fields: EntryField[]; onChange: (f: EntryField[]) => void; disabled: boolean; self?: string; onImage?: (file: File) => Promise<string>; extra?: React.ReactNode; extraBefore?: string }) {
+  const at = extra ? fields.findIndex((f) => f.path === extraBefore) : -1;
   return (
     <div className="ed__fields">
       {fields.map((f, i) => (
-        <Field key={f.path} f={f} self={self} disabled={disabled} onChange={(next) => onChange(fields.map((x, j) => (j === i ? next : x)))} />
+        <Fragment key={f.path}>
+          {i === at && extra}
+          {f.group && f.group !== fields[i - 1]?.group && <h3 className="ed__group">{f.group}</h3>}
+          <Field f={f} self={self} disabled={disabled} onImage={onImage} onChange={(next) => onChange(fields.map((x, j) => (j === i ? next : x)))} />
+        </Fragment>
       ))}
+      {at === -1 && extra}
     </div>
   );
 }

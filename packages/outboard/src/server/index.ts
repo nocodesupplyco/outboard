@@ -33,7 +33,7 @@ import { defaultFollower, followerOf, followRequest, keywordFollower, queueFollo
 import { dueSlot } from "./schedule.js";
 import { dueInThread, handoffTo, mayBeDue, type TaskEvent } from "./triggers.js";
 import { addAgentTags, addReply, agentReply, agentStart, agentStop, defaultAgent, commitMessages, qaAsk, type QaAsk, passReply, conversationOf, createThread, deleteComment, editComment, isChat, isScope, nextCommentId, parseMentions, parseThreadId, setResolved, setTags, threadAuthor } from "./threads.js";
-import { NOTIFICATION_KINDS, type AgentConfig, type Anchor, type Comment, type CommentRef, type ContentIndex, type SiteCollectionConfig, type OutboardConfig, type SiteLogo, type NotificationKind, type PublishedBuild, type PublishStep, type Release, type TaskConfig, type Thread, type ThreadMeta, type User } from "./types.js";
+import { NOTIFICATION_KINDS, type AgentConfig, type Anchor, type Comment, type CommentRef, type ContentIndex, type EntryField, type EntryView, type SiteCollectionConfig, type OutboardConfig, type SiteLogo, type NotificationKind, type PublishedBuild, type PublishStep, type Release, type TaskConfig, type Thread, type ThreadMeta, type User } from "./types.js";
 import { buildIndex, Corpus, resolveCorpusRoot, searchContent, titleOf } from "./content.js";
 import { type CorpusFiles, type OutboardData } from "@nocodesupplyco/outboard-data";
 import { SiteCollections } from "./collections.js";
@@ -41,7 +41,7 @@ import { addAsset, applyEdit, SAVED_SINCE, applyField, applyFieldRuns, applyFiel
 import { pagesCiting } from "./claims.js";
 import { liveChanges } from "./live.js";
 import { findText, textElements, parseSource, replaceText } from "./markup.js";
-import { blankPage, cleanPagePath, SiteIndex } from "./site.js";
+import { blankPage, cleanPagePath, SiteIndex, type SitePage } from "./site.js";
 import { releaseChanges } from "./changes.js";
 import { checkCorpus, type CorpusCheck } from "./check.js";
 import { checkFormatting, type FormattingFinding, formattingWords, reconcileFormatting } from "./formatting.js";
@@ -57,7 +57,8 @@ import { GithubRateLimitError, type ObjectKeep } from "./github.js";
 import { forward, forwardedFrom, forwardTarget, releaseAddresses, trustedOrigin } from "./forward.js";
 import { joinOrStart, waitAtMost } from "./store.js";
 import { cleanProblems } from "./problems.js";
-import { ownPath } from "./own.js";
+import { keptPath, ownPath } from "./own.js";
+import { askText, fileLabels, htmlFilesOf, isRouteOf, pageOfId, PageSettings, type PageSettingsContext, settingsName, splitPageFields, withPageFields } from "./page-settings.js";
 
 export * from "./types.js";
 export * from "./threads.js";
@@ -649,6 +650,7 @@ export function createOutboard(options: OutboardOptions = {}): Outboard {
     };
   };
   const site = new SiteIndex({ basePath, fetch: passFetch });
+  const pageSettings = new PageSettings();
   const outboardUrl = options.outboardUrl ?? liveUrl();
   const local = (req: Request, ctx: HandleContext | undefined) => isLocalRequest(req, ctx, options.dev === true);
   /** Where a sign-in link this request asks for points: the address it
@@ -1969,7 +1971,7 @@ export function createOutboard(options: OutboardOptions = {}): Outboard {
       // nothing: it's live already, and no build of it will come.
       if (served !== null) {
         const since = await svc.store.changes(served, commit).catch(() => null);
-        if (since && since.length > 0 && since.every((f) => ownPath(svc.root, f.path))) return json({ state: "live" } satisfies PublishedBuild);
+        if (since && since.length > 0 && since.every((f) => keptPath(svc.root, f.path))) return json({ state: "live" } satisfies PublishedBuild);
       }
       const built = svc.store.build ? await svc.store.build(commit, await svc.store.defaultBranch()).catch(() => null) : null;
       const answer: PublishedBuild = !built
@@ -1997,7 +1999,7 @@ export function createOutboard(options: OutboardOptions = {}): Outboard {
       const [releases, preview, changed] = await Promise.all([
         allReleases,
         live && svc.store.preview ? svc.store.preview(live.branch).catch(() => null) : null,
-        live ? svc.store.changes(await svc.baseOf(live), live.branch).then((files) => files.filter((f) => !ownPath(svc.root, f.path)).length).catch(() => null) : null,
+        live ? svc.store.changes(await svc.baseOf(live), live.branch).then((files) => files.filter((f) => !keptPath(svc.root, f.path)).length).catch(() => null) : null,
       ]);
       // What general updates resolved before their draft began is live
       // already: null with nothing in draft, at no cost; else asked
@@ -2779,10 +2781,15 @@ export function createOutboard(options: OutboardOptions = {}): Outboard {
       return json({ people: presence.list() });
     }
 
+    // Pages under the names their settings files give them, where a built page's head doesn't.
+    const named = async (reading: Promise<SitePage[]>): Promise<SitePage[]> => {
+      const [pages, labels] = await Promise.all([reading, svc.workBranch((await activeScope()).scope).then((branch) => fileLabels(svc.store, branch, svc.root)).catch(() => new Map<string, string>())]);
+      return labels.size === 0 ? pages : pages.map((p) => (labels.has(p.path) ? { ...p, label: labels.get(p.path)! } : p));
+    };
     // Search and the navigator (contracts §6).
     if (sub === "/api/index" && method === "GET") {
       // The arrangement rides with the index: opening Content is one request.
-      const [pages, structure, settings] = await Promise.all([site.pages(siteOrigin(), await seeds()), svc.structure(), svc.settings()]);
+      const [pages, structure, settings] = await Promise.all([named(site.pages(siteOrigin(), await seeds())), svc.structure(), svc.settings()]);
       const data = (await activeCorpus())?.data ?? null;
       return json({ ...(await withOwn(buildIndex(pages, data, settings.config.ui?.content?.gated), data)), structure }, 200, { "Cache-Control": "no-store" });
     }
@@ -2799,7 +2806,7 @@ export function createOutboard(options: OutboardOptions = {}): Outboard {
     }
     if (sub === "/api/search" && method === "GET") {
       const q = (url.searchParams.get("q") ?? "").slice(0, 200);
-      const pages = await site.pages(siteOrigin(), await seeds());
+      const pages = await named(site.pages(siteOrigin(), await seeds()));
       const data = (await activeCorpus())?.data ?? null;
       const hits = searchContent(q, pages, data);
       if (own.any) {
@@ -2834,23 +2841,96 @@ export function createOutboard(options: OutboardOptions = {}): Outboard {
     // Edit mode's one-field write — each a commit as the person on the
     // active draft. Commenters read; everyone else may edit.
     // An entry of the site's own Markdown: the same editor, the file where the site keeps it.
+    // A page's settings: its head's four, and its settings file's (page-settings.ts).
+    const siteFile = (file: string) => !file.split("/").some((p) => p === ".." || p === "" || p.startsWith(".") || p === "node_modules") && !keptPath(svc.root, file);
+    const pageCtx = async (branch: string, at: string): Promise<PageSettingsContext> => {
+      const built = (await site.pages(siteOrigin(), await seeds())).find((p) => p.path === at);
+      return { store: svc.store, branch, root: svc.root, ...(options.pagesDir !== undefined ? { pagesDir: options.pagesDir } : {}), ...(built ? { built } : {}), editable: siteFile };
+    };
+    if ((sub === "/api/entries" && (method === "GET" || method === "PUT") && pageOfId(url.searchParams.get("id") ?? "") !== null) || (sub === "/api/page-image" && method === "POST")) {
+      const branch = await svc.workBranch((await activeScope()).scope);
+      const editable = siteFile;
+      if (sub === "/api/page-image") {
+        if (!role.edit) return fail(403, "Your role can comment but not edit content.");
+        const body = await readBody(req, MAX_COMMENT_BYTES);
+        const { page: at, type, data } = body as { page?: unknown; type?: unknown; data?: unknown };
+        if (typeof at !== "string" || !at.startsWith("/") || typeof type !== "string" || typeof data !== "string") return fail(400, "Send { page, type, data }.");
+        const bytes = new Uint8Array(Buffer.from(data.replace(/\s+/g, ""), "base64"));
+        if (bytes.length === 0) return fail(400, "That file is empty.");
+        if (bytes.length > MAX_FILE_BYTES) return fail(413, `Pictures can be up to ${MAX_FILE_BYTES / 1024 / 1024} MB.`);
+        const ext = ({ "image/png": "png", "image/jpeg": "jpg", "image/webp": "webp", "image/gif": "gif" } as Record<string, string>)[type];
+        if (!ext || sniffPicture(bytes) !== type) return fail(415, "A share picture is a PNG, JPEG, WebP or GIF.");
+        // Where the site serves files from as they are: its pages' folder, or its framework's `public/`.
+        const dir = options.pagesDir !== undefined ? options.pagesDir.replace(/^\.?\/+|\/+$/g, "").replace(/^\.$/, "") : (await svc.store.tree(branch, "public")).length > 0 ? "public" : null;
+        if (dir === null) return fail(422, "Outboard can’t tell where this site keeps its pictures. Type the picture’s address, or ask an agent to add it.");
+        const name = `${settingsName(at) ?? "page"}`.replace(/\//g, "-");
+        const digest = Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", bytes)).slice(0, 4), (b) => b.toString(16).padStart(2, "0")).join("");
+        const address = `/images/${name}-share-${digest}.${ext}`;
+        const file = `${dir ? `${dir}/` : ""}${address.slice(1)}`;
+        if (!editable(file)) return fail(422, "Outboard can’t add a picture there.");
+        if ((await svc.store.read(branch, file)) === null) await svc.store.commit(branch, [{ path: file, content: bytes }], `Add ${file}`, userAuthor(user));
+        return json({ url: address }, 201);
+      }
+      const at = pageOfId(url.searchParams.get("id") ?? "")!;
+      const ctx = await pageCtx(branch, at);
+      if (method === "GET") {
+        const entry = await pageSettings.view(ctx, at);
+        return json(entry.readOnly || role.edit ? entry : { ...entry, readOnly: "Your role can comment but not edit content." }, 200, { "Cache-Control": "no-store" });
+      }
+      if (!role.edit) return fail(403, "Your role can comment but not edit content.");
+      const body = await readBody(req, MAX_JSON_BYTES);
+      const doc = body.doc as { kind?: unknown; fields?: unknown } | null;
+      if (typeof body.version !== "string" || typeof doc !== "object" || doc === null || doc.kind !== "json" || !Array.isArray(doc.fields)) return fail(400, "Send { version, doc }.");
+      const change = await pageSettings.edit(ctx, at, body.version, doc.fields as EntryField[]);
+      if (change.changes.length > 0) {
+        try {
+          await svc.store.commit(branch, change.changes, change.message, userAuthor(user));
+        } catch (error) {
+          if (error instanceof StoreChangedError) return fail(409, SAVED_SINCE);
+          throw error;
+        }
+        site.invalidate();
+      }
+      const entry = await pageSettings.view(ctx, at);
+      return json(change.asks.length > 0 ? { ...entry, ask: askText(at, change.asks, svc.root) } : entry);
+    }
     if (sub === "/api/entries" && (method === "GET" || method === "PUT")) {
       const id = url.searchParams.get("id") ?? "";
       const mine = own.of(id);
       if (mine && !(await activeCorpus())?.data.collections().includes(mine.name)) {
         const branch = await svc.workBranch((await activeScope()).scope);
+        // An entry a page shows opens with that page's settings first (one editor).
+        const paged = async (entry: EntryView): Promise<EntryView> => {
+          if (!entry.path) return entry;
+          const settings = await pageSettings.view(await pageCtx(branch, entry.path), entry.path).catch(() => null);
+          return settings ? withPageFields(entry, settings) : entry;
+        };
         if (method === "GET") {
-          const entry = await own.view(svc.store, branch, id);
+          const entry = await paged(await own.view(svc.store, branch, id));
           return json(entry.readOnly || role.edit ? entry : { ...entry, readOnly: "Your role can comment but not edit content." }, 200, { "Cache-Control": "no-store" });
         }
         if (!role.edit) return fail(403, "Your role can comment but not edit content.");
         const body = await readBody(req, MAX_JSON_BYTES);
         if (typeof body.version !== "string" || typeof body.doc !== "object" || body.doc === null) return fail(400, "Send { version, doc }.");
-        const change = await own.edit(svc.store, branch, id, body.version, body.doc as never);
-        await svc.store.commit(branch, [{ path: change.file, content: new TextEncoder().encode(change.text) }], change.message, userAuthor(user));
+        const sent = body.doc as { fields?: unknown };
+        const parts = Array.isArray(sent.fields) ? splitPageFields(sent.fields as EntryField[]) : null;
+        const [version, pageVersion] = parts && parts.page.length > 0 ? body.version.split(".") : [body.version, undefined];
+        const change = await own.edit(svc.store, branch, id, version!, (parts ? { ...sent, fields: parts.own } : sent) as never);
+        // A save of the page's settings alone leaves the entry's file as it is.
+        const was = await svc.store.read(branch, change.file);
+        const files: StoreChange[] = was && new TextDecoder().decode(was) === change.text ? [] : [{ path: change.file, content: new TextEncoder().encode(change.text) }];
+        let ask: string | undefined;
+        const at = parts && pageVersion ? (await own.view(svc.store, branch, id)).path : undefined;
+        if (at) {
+          const settings = await pageSettings.edit(await pageCtx(branch, at), at, pageVersion!, parts!.page);
+          files.push(...settings.changes);
+          if (settings.asks.length > 0) ask = askText(at, settings.asks, svc.root);
+        }
+        if (files.length > 0) await svc.store.commit(branch, files, change.message, userAuthor(user));
         own.refresh();
         site.invalidate();
-        return json(await own.view(svc.store, branch, id));
+        const entry = await paged(await own.view(svc.store, branch, id));
+        return json(ask ? { ...entry, ask } : entry);
       }
     }
     if (sub === "/api/entries" || sub === "/api/fields" || sub === "/api/assets" || sub === "/api/moves") {
@@ -3038,10 +3118,8 @@ export function createOutboard(options: OutboardOptions = {}): Outboard {
       const src = typeof body.src === "string" ? parseSource(body.src) : null;
       // A page's HTML, or a template whose words are hard-coded (Astro, JSX): static mode's "source file and line".
       const editable = (file: string) => /\.(html?|astro|jsx|tsx)$/i.test(file) && !file.split("/").some((p) => p === ".." || p === "" || p.startsWith(".") || p === "node_modules") && !ownPath(svc.root, file);
-      const dir = (options.pagesDir ?? "").replace(/^\.?\/+|\/+$/g, "").replace(/^\.$/, "");
-      const at = (f: string) => (dir ? `${dir}/${f}` : f);
       const name = page.replace(/^\/+|\/+$/g, "");
-      const files = src && editable(src.file) ? [src.file] : name === "" ? [at("index.html")] : /\.html?$/i.test(name) ? [at(name)] : page.endsWith("/") ? [at(`${name}/index.html`)] : [at(`${name}.html`), at(`${name}/index.html`)];
+      const files = src && editable(src.file) ? [src.file] : htmlFilesOf(page, options.pagesDir);
       const branch = await svc.workBranch((await activeScope()).scope);
       // The tag the page showed the words in: it settles which of two elements with the same words.
       const tag = typeof body.tag === "string" && /^[a-z][a-z0-9-]*$/i.test(body.tag) ? body.tag.toLowerCase() : undefined;
@@ -3086,10 +3164,7 @@ export function createOutboard(options: OutboardOptions = {}): Outboard {
       // words where exactly one element shows them.
       if (!ambiguous) {
         const rest = (await svc.store.tree(branch, "")).filter((f) => /\.(astro|jsx|tsx)$/i.test(f) && editable(f) && !tried.includes(f) && !/(^|\/)(dist|build|out|coverage|vendor|public)\//.test(f) && !/\.(test|spec|stories)\.[a-z]+$/i.test(f));
-        const route = (f: string) => {
-          const bare = f.replace(/\.[a-z]+$/i, "").replace(/\/(index|page)$/, "");
-          return name === "" ? /(^|\/)(pages|app)(\/index)?$/.test(bare) : bare.endsWith(`/pages/${name}`) || bare.endsWith(`/app/${name}`) || bare === `pages/${name}` || bare === `app/${name}`;
-        };
+        const route = (f: string) => isRouteOf(f, name);
         for (const file of rest.filter(route)) {
           const got = await saveIn(file);
           if (typeof got !== "string") return got;

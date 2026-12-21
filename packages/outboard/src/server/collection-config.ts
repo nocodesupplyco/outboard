@@ -19,7 +19,7 @@ const RESERVED = new Set(["pages", "globals"]);
 const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
 
 /** One declared field, or null with why. */
-function parseField(raw: unknown): FieldSpecLike | string {
+export function parseField(raw: unknown): FieldSpecLike | string {
   // Shorthand: `"date": "date"`.
   const r = typeof raw === "string" ? { type: raw } : raw;
   if (!isRecord(r) || typeof r.type !== "string" || !TYPES.has(r.type)) return `needs a type: ${[...TYPES].join(", ")}`;

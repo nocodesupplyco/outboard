@@ -90,6 +90,9 @@ export function prefetchContent(item: IndexItem): void {
 }
 
 /** Open an entry, global, claim or asset in the editor; a page goes to the page. */
+/** A page's settings as something the editor opens: every page has them, with or without content. */
+export const settingsOf = (path: string, title: string): IndexItem => ({ kind: "entry", id: `page:${normalizePath(path)}`, title, path });
+
 export function openContent(item: IndexItem): void {
   if (item.kind === "page") {
     openPage(item.path ?? item.id);
@@ -288,7 +291,7 @@ export function Navigator() {
   /** A thing's row; `tail` (its menu, or a grip while arranging) takes the place of its pencil. */
   const row = (i: IndexItem, tail?: React.ReactNode, attrs?: React.LiHTMLAttributes<HTMLLIElement>) => {
     const isHere = i.kind === "page" && normalizePath(i.id) === here;
-    const entry = i.kind === "page" ? entryFor.get(normalizePath(i.id)) : undefined;
+    const entry = i.kind === "page" ? (entryFor.get(normalizePath(i.id)) ?? (i.gated ? undefined : settingsOf(i.id, i.title))) : undefined;
     const pending = !!unsaved[i.id] || (!!entry && !!unsaved[entry.id]);
     const place = searching ? folders.get(`${i.kind}-${i.id}`) : undefined;
     return (
@@ -340,7 +343,7 @@ export function Navigator() {
                   const tag = d.status ? STATUS_TAG[d.status] : "";
                   const title = d.page?.title ?? titleFromPath(d.path);
                   // A page already in the release opens its content as any other does.
-                  const entry = d.status === "deleted" ? undefined : entryFor.get(normalizePath(d.path));
+                  const entry = d.status === "deleted" ? undefined : (entryFor.get(normalizePath(d.path)) ?? (d.page && !d.page.gated ? settingsOf(d.path, title) : undefined));
                   const pending = !!entry && !!unsaved[entry.id];
                   return (
                     <li key={d.path} className="nav__row">

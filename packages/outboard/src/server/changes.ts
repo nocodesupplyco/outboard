@@ -10,7 +10,7 @@ import { pageBlocks, pageWordChanges } from "./markup.js";
 import { parse as parseYaml } from "yaml";
 import type { ChangedFile, RepoStore, StoreLogEntry } from "./store.js";
 import type { CodeChange, ContentChange, DiffItem, Release, ReleaseChanges } from "./types.js";
-import { ownPath } from "./own.js";
+import { keptPath } from "./own.js";
 
 export type { CodeChange, ContentChange, DiffItem, ReleaseChanges } from "./types.js";
 
@@ -46,7 +46,7 @@ export async function releaseChanges(input: ChangesInput): Promise<ReleaseChange
   const [files, log, mergeBase] = await Promise.all([store.changes(base, head), store.log(base, head), store.mergeBase(base, head)]);
   const commits = input.thread === undefined ? log : log.filter((c) => threadRefs(c.subject).includes(input.thread!));
   const touched = new Set(commits.flatMap((c) => c.paths));
-  const relevant = files.filter((f) => !ownPath(input.outboardRoot, f.path) && (input.thread === undefined || touched.has(f.path)));
+  const relevant = files.filter((f) => !keptPath(input.outboardRoot, f.path) && (input.thread === undefined || touched.has(f.path)));
 
   const byFile = new Map<string, StoreLogEntry[]>();
   for (const c of commits) for (const p of c.paths) byFile.set(p, [...(byFile.get(p) ?? []), c]);
