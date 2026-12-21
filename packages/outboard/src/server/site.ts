@@ -16,6 +16,9 @@ export interface SitePage {
   /** The page's name in Outboard, when it says one apart from its title:
    *  `<meta name="outboard:label" content="Home">`. */
   label?: string;
+  /** Its meta description and the picture a shared link shows (`og:image`), when its head says them. */
+  description?: string;
+  image?: string;
   /** The page's readable text — its <main>, else its <body> without header,
    *  nav and footer — whitespace collapsed, at most 20,000 characters. */
   text: string;
@@ -83,15 +86,19 @@ export function htmlText(html: string): string {
   return decodeEntities(stripped).replace(/\s+/g, " ").trim();
 }
 
-/** A page's own name for Outboard: the content of its `outboard:label` meta tag, or "". */
-export function readLabel(html: string): string {
+/** The content of the first `<meta name|property="key">`, or "". */
+export function readMeta(html: string, key: string, max = 1000): string {
   for (const m of html.matchAll(/<meta\b[^>]*>/gi)) {
-    if (!/\bname\s*=\s*(["']?)outboard:label\1(?=[\s/>])/i.test(m[0])) continue;
+    const named = /\b(?:name|property)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'>/]+))/i.exec(m[0]);
+    if ((named?.[1] ?? named?.[2] ?? named?.[3] ?? "").toLowerCase() !== key) continue;
     const c = /\bcontent\s*=\s*(?:"([^"]*)"|'([^']*)')/i.exec(m[0]);
-    return decodeEntities(c?.[1] ?? c?.[2] ?? "").replace(/\s+/g, " ").trim().slice(0, 200);
+    return decodeEntities(c?.[1] ?? c?.[2] ?? "").replace(/\s+/g, " ").trim().slice(0, max);
   }
   return "";
 }
+
+/** A page's own name for Outboard: the content of its `outboard:label` meta tag, or "". */
+export const readLabel = (html: string): string => readMeta(html, "outboard:label", 200);
 
 /** Title, label, readable text, links and field entries of one page. */
 export function readPage(html: string, path: string): SitePage & { links: string[] } {
@@ -105,7 +112,9 @@ export function readPage(html: string, path: string): SitePage & { links: string
   const links: string[] = [];
   for (const m of body.matchAll(/<a\b[^>]*?\bhref\s*=\s*("([^"]*)"|'([^']*)')/gi)) links.push(decodeEntities(m[2] ?? m[3] ?? ""));
   const label = readLabel(html);
-  return { path, title: title || path, ...(label ? { label } : {}), text, entries: [...entries].sort(), links };
+  const description = readMeta(html, "description");
+  const image = readMeta(html, "og:image");
+  return { path, title: title || path, ...(label ? { label } : {}), ...(description ? { description } : {}), ...(image ? { image } : {}), text, entries: [...entries].sort(), links };
 }
 
 /** `<loc>` URLs of a sitemap, and whether it is an index of sitemaps. */

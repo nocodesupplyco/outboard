@@ -16,3 +16,19 @@ export function ownPath(root: string, path: string): boolean {
   const content = `${dir}/${CONTENT_DIR}`;
   return path !== content && !path.startsWith(`${content}/`);
 }
+
+/** The pages' settings inside Outboard's folder: a file per page that the page's own code reads. */
+export const PAGES_DIR = "pages";
+
+/** Whether `path` is a page's settings file (`<root>/pages/…json`): the site's, like its content. */
+export function pageSettingsPath(root: string, path: string): boolean {
+  const dir = `${root.replace(/^\/+|\/+$/g, "")}/${PAGES_DIR}/`.toLowerCase();
+  path = path.toLowerCase();
+  return path.startsWith(dir) && path.endsWith(".json");
+}
+
+/** One of Outboard's own files that a release doesn't ship and an agent doesn't write:
+ *  `ownPath`, but for the pages' settings, which the site's build reads. */
+export function keptPath(root: string, path: string): boolean {
+  return ownPath(root, path) && !pageSettingsPath(root, path);
+}

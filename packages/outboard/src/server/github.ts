@@ -14,7 +14,7 @@
 import { cloudflareBuildLog } from "./build-log.js";
 import { changedSince, joinOrStart, serialised, StoreChangedError, StoreConflictError, type ChangedFile, type CommitBuild, type Preview, type Proposal, type RepoStore, type StoreAuthor, type StoreChange, type StoreLogEntry } from "./store.js";
 import { previewAddress, releaseAddresses } from "./preview.js";
-import { ownPath } from "./own.js";
+import { keptPath } from "./own.js";
 
 export interface GithubAppAuth {
   appId: string | number;
@@ -1208,7 +1208,7 @@ export function githubStore(options: GithubStoreOptions): GithubStore {
    *  the corpus's words show as they are now — never its assets,
    *  which are the build's files. */
   const keepsCurrent = (path: string, onRequest: boolean): boolean => {
-    if (ignore.some((dir) => ownPath(dir, path))) return true;
+    if (ignore.some((dir) => keptPath(dir, path))) return true;
     if (!onRequest) return false;
     const corpus = options.previewContent?.();
     if (corpus === null || corpus === undefined) return false;

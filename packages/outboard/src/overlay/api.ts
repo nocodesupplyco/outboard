@@ -192,6 +192,8 @@ export function createApi(base: string) {
     index: () => call<ContentIndex>("GET", "/api/index"),
     /** Arrange the Content panel: folders made by hand and dragged orders, for everyone. */
     arrange: (ops: StructureOp[]) => call<{ structure: Structure }>("PUT", "/api/structure", { ops }),
+    /** A share picture for a page: added to the site's own files, and its address there. */
+    pageImage: (body: { page: string; type: string; data: string }) => call<{ url: string }>("POST", "/api/page-image", body),
     entry: (id: string) => call<EntryView>("GET", `/api/entries?id=${encodeURIComponent(id)}`),
     saveEntry: (id: string, version: string, doc: EntryDoc) => call<EntryView>("PUT", `/api/entries?id=${encodeURIComponent(id)}`, { version, doc }),
     setField: (entry: string, path: string, value: string) => call<{ ok: true; version: string }>("PATCH", "/api/fields", { entry, path, value }),

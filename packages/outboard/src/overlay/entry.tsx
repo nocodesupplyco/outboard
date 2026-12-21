@@ -59,6 +59,7 @@ function listed(parts: string[]): string {
 }
 
 function kindLabel(e: EntryView): string {
+  if (e.id.startsWith("page:")) return "Page settings";
   if (e.itemKind === "claim") return "Claim";
   if (e.itemKind === "asset") return "Asset";
   if (e.itemKind === "global") return "Site-wide content";
@@ -222,6 +223,13 @@ export function EntryEditor({ id }: { id: string }) {
       // moves whatever serves the page there.
       const from = before.kind === "page" ? before.path : undefined;
       const to = next.doc.kind === "page" ? next.doc.path : undefined;
+      // What Outboard couldn't write into the page's own code goes to the agent, in the release's chat.
+      if (next.ask) {
+        if (agent) {
+          void postMessage(`@${agent.id} ${next.ask}`).catch(() => setError(`Couldn’t ask ${agent.name}. Post it in chat: ${next.ask}`));
+          flash(`${agent.name} is saving the rest`, "info");
+        } else setError(`Some of this is set in the site’s shared code, which Outboard can’t change without an agent. For a developer: ${next.ask}`);
+      }
       if (from && to && from !== to && agent) void postMessage(`@${agent.id} ${next.title} moved from ${from} to ${to} in its page settings. Make sure the site serves it at ${to}, and that ${from} redirects there.`).catch(() => undefined);
     } catch (err) {
       // Not saved: the page goes back to what is saved.
@@ -367,7 +375,7 @@ export function EntryEditor({ id }: { id: string }) {
           ) : (
             <Loading label="Opening…" />
           ))}
-        {doc && <DocFields self={id} doc={doc} saved={entry?.doc ?? null} onChange={change} disabled={!!entry?.readOnly} firstRef={first} onReplace={entry?.readOnly ? undefined : (f) => void replace(f)} replacing={replacing} hasAgent={!!agent} onUpload={entry?.readOnly ? undefined : (f) => void upload(f)} uploading={uploading} />}
+        {doc && <DocFields page={entry?.path} agent={entry?.readOnly ? undefined : agent} self={id} doc={doc} saved={entry?.doc ?? null} onChange={change} disabled={!!entry?.readOnly} firstRef={first} onReplace={entry?.readOnly ? undefined : (f) => void replace(f)} replacing={replacing} hasAgent={!!agent} onUpload={entry?.readOnly ? undefined : (f) => void upload(f)} uploading={uploading} />}
         {entry && !entry.readOnly && (
           <div className={`ed__foot${doc && doc.kind !== "page" && doc.kind !== "markdown" ? " ed__foot--wide" : ""}`}>
             {release ? (
@@ -387,8 +395,56 @@ export function EntryEditor({ id }: { id: string }) {
   );
 }
 
-function DocFields({ self, doc, saved, onChange, disabled, firstRef, onReplace, replacing, hasAgent, onUpload, uploading }: { self: string; doc: EntryDoc; saved: EntryDoc | null; onChange: (d: EntryDoc) => void; disabled: boolean; firstRef: React.RefObject<HTMLInputElement | HTMLTextAreaElement | null>; onReplace?: (file: File) => void; replacing: boolean; hasAgent: boolean; onUpload?: (file: File) => void; uploading: string | null }) {
+/** Ask the agent for a control on this page: a line of words, sent to the release's chat. */
+function AskSetting({ page: at, agent }: { page: string; agent: { id: string; name: string } }) {
+  const [open, setOpen] = useState(false);
+  const [text, setText] = useState("");
+  const send = () => {
+    const words = text.trim();
+    if (!words) return;
+    void postMessage(`@${agent.id} Add a page setting to ${at}: ${words}`).catch(() => flash("Couldn’t send that. Ask in chat instead.", "info"));
+    flash(`Asked ${agent.name}. The setting shows here once it’s built.`);
+    setText("");
+    setOpen(false);
+  };
+  return (
+    <div className="ed__field ed__ask">
+      {open ? (
+        <>
+          <AutoText className="ed__input" value={text} onChange={setText} label="The setting you want" placeholder="A switch that hides the news section" />
+          <span className="ed__actions">
+            <button type="button" className="btn btn--mini" onClick={() => setOpen(false)}>
+              Cancel
+            </button>
+            <button type="button" className="btn btn--mini btn--primary" disabled={!text.trim()} onClick={send}>
+              Ask {agent.name}
+            </button>
+          </span>
+        </>
+      ) : (
+        <div>
+          <button type="button" className="btn btn--mini" onClick={() => setOpen(true)}>
+            Ask for a setting
+          </button>
+        </div>
+      )}
+      <span className="ed__help">Describe a control you want here, like a switch that hides a section. {agent.name} builds it and it appears in this list.</span>
+    </div>
+  );
+}
+
+const PAGE_FIELD = "@page/";
+
+function DocFields({ page: at, agent, self, doc, saved, onChange, disabled, firstRef, onReplace, replacing, hasAgent, onUpload, uploading }: { page?: string; agent?: { id: string; name: string }; self: string; doc: EntryDoc; saved: EntryDoc | null; onChange: (d: EntryDoc) => void; disabled: boolean; firstRef: React.RefObject<HTMLInputElement | HTMLTextAreaElement | null>; onReplace?: (file: File) => void; replacing: boolean; hasAgent: boolean; onUpload?: (file: File) => void; uploading: string | null }) {
   const assetUrl = useAssetUrl();
+  // A page's settings: alone (a page built by hand), or first among its content's fields.
+  const settings = !!at && (doc.kind === "json" || doc.kind === "markdown") && (self.startsWith("page:") || doc.fields.some((f) => f.path.startsWith(PAGE_FIELD)));
+  const pageProps = settings
+    ? {
+        onImage: async (file: File) => (await getApi().pageImage({ page: at!, type: file.type, data: await base64Of(file) })).url,
+        ...(agent ? { extra: <AskSetting page={at!} agent={agent} />, extraBefore: (doc as { fields: { path: string }[] }).fields.find((f) => !self.startsWith("page:") && !f.path.startsWith(PAGE_FIELD))?.path } : {}),
+      }
+    : {};
   switch (doc.kind) {
     case "page":
       return (
@@ -403,14 +459,14 @@ function DocFields({ self, doc, saved, onChange, disabled, firstRef, onReplace, 
     case "markdown":
       return (
         <div className="ed__doc">
-          <Fields self={self} fields={doc.fields} onChange={(fields) => onChange({ ...doc, fields })} disabled={disabled} />
+          <Fields self={self} fields={doc.fields} onChange={(fields) => onChange({ ...doc, fields })} disabled={disabled} {...pageProps} />
           <BlockEditor className="ed__blocks" value={doc.body} onChange={(body) => onChange({ ...doc, body })} placeholder="Write, or type / for blocks" label="Body" disabled={disabled} notice={flash} assetUrl={assetUrl} />
         </div>
       );
     case "json":
       return (
         <div className="ed__doc ed__doc--wide">
-          <Fields self={self} fields={doc.fields} onChange={(fields) => onChange({ ...doc, fields })} disabled={disabled} />
+          <Fields self={self} fields={doc.fields} onChange={(fields) => onChange({ ...doc, fields })} disabled={disabled} {...pageProps} />
         </div>
       );
     case "claim":

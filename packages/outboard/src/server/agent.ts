@@ -32,7 +32,7 @@ import type { AgentConfig, AgentTiming, EntryDoc, LiveChanges, Thread, ThreadAge
 import { extOf, fileLabel, fileType } from "./attachments.js";
 import { findLinks, googleExport, readLink, type LinkRead } from "./links.js";
 import { officeText } from "./office.js";
-import { ownPath } from "./own.js";
+import { keptPath, ownPath, PAGES_DIR } from "./own.js";
 
 /** One turn of the conversation. Production: the writer's; tests: a script. */
 export type AgentModel = WriterClient["turn"];
@@ -246,15 +246,20 @@ export const PROBLEMS_NOTE =
 export const LABEL_NOTE =
   'Outboard lists a page by its <title>. To name a page differently in Outboard alone (in Pages, search, comments), add `<meta name="outboard:label" content="…">` to that page\'s <head> in the site\'s own code and leave its <title> as it is; change the <title> only when the name visitors and search engines see should change.';
 
+/** How a page's settings work, for an ask to add one or to set one Outboard couldn't. */
+export const pageSettingsNote = (root: string): string =>
+  `Each page has settings in Outboard (the pencil beside it in Pages): its name in Outboard, <title>, meta description and og:image, read from its <head>, and any controls kept in its settings file, ${root}/${PAGES_DIR}/<path>.json (${root}/${PAGES_DIR}/index.json for /, ${root}/${PAGES_DIR}/work.json for /work), which is yours to write: {"fields": {"showNews": {"type": "boolean", "label": "Show latest news", "description": "The news slider above the footer."}}, "values": {"showNews": true}}. A field's type is string (with "options" for a choice), number, boolean, date or list. When asked for a setting or a control on a page (a switch that hides a section, a choice of layout), declare it there with the value the page has now, and make the page's own code import that file and read values.<key>, so changing the value changes the page. The keys label, title, description and image are the standard four: once one is in "values", Outboard saves it there, so the page's code must read it from the file. A site with no build step can't read the file: there, change the page's HTML and say a control isn't possible, rather than add one that does nothing.`;
+
 function requestText(thread: Thread, branch: string, pageUrl: string, corpusPath: string | null, outboardRoot: string, earlier: string[] = [], manages = false): string {
   const allow = thread.agent?.allow;
   return [
     `Request ${thread.id} on ${thread.page.path}${thread.page.title ? ` (“${thread.page.title}”)` : ""} — ${pageUrl}`,
     `Commit on: ${branch}`,
     corpusPath !== null ? `The corpus is at ${corpusPath || "the repository root"}/.` : "This site has no corpus: its words live in its pages.",
-    `Outboard's own files (${outboardRoot}/) are not yours to change${corpusPath !== null && !ownPath(outboardRoot, corpusPath) && corpusPath.startsWith(`${outboardRoot}/`) ? `, apart from the corpus inside it` : ""}.`,
+    `Outboard's own files (${outboardRoot}/) are not yours to change (the pages' settings files in ${outboardRoot}/${PAGES_DIR}/ aside)${corpusPath !== null && !ownPath(outboardRoot, corpusPath) && corpusPath.startsWith(`${outboardRoot}/`) ? `, apart from the corpus inside it` : ""}.`,
     allow === "content" ? "The person who asked may change content only: change corpus entries, claims and assets, never the site's code. If the request needs code, reply with a question saying so, and that someone whose role allows it can ask." : "",
     LABEL_NOTE,
+    pageSettingsNote(outboardRoot),
     manages ? SETTINGS_NOTE : "",
     thread.about === "settings" ? "This message was started from Settings › Ask an agent: it is about Outboard's own settings." : "",
     followUpGuidance(thread).trim(),
@@ -277,9 +282,10 @@ function conversationText(conv: Conversation, branch: string, corpusPath: string
     conv.scope ? `Commit on: ${branch}, the release this conversation already has.` : `There is no release yet: you are reading the live site (${branch}). Your first commit starts a release named after the request, and every change after it goes there too; a question needs no release, so answer it without committing.`,
     conv.releases.length ? `The site's open releases: ${conv.releases.map((r) => `“${r.name}” (${r.slug})`).join(", ")}. When the person names one of them, or means one, use_release it before changing anything; ask if it's unclear which.` : "",
     corpusPath !== null ? `The corpus is at ${corpusPath || "the repository root"}/.` : "This site has no corpus: its words live in its pages.",
-    `Outboard's own files (${outboardRoot}/) are not yours to change${corpusPath !== null && !ownPath(outboardRoot, corpusPath) && corpusPath.startsWith(`${outboardRoot}/`) ? `, apart from the corpus inside it` : ""}.`,
+    `Outboard's own files (${outboardRoot}/) are not yours to change (the pages' settings files in ${outboardRoot}/${PAGES_DIR}/ aside)${corpusPath !== null && !ownPath(outboardRoot, corpusPath) && corpusPath.startsWith(`${outboardRoot}/`) ? `, apart from the corpus inside it` : ""}.`,
     conv.thread.agent?.allow === "content" ? "The person who asked may change content only: change corpus entries, claims and assets, never the site's code. If the request needs code, reply with a question saying so, and that someone whose role allows it can ask." : "",
     LABEL_NOTE,
+    pageSettingsNote(outboardRoot),
     manages ? SETTINGS_NOTE : "",
     "If it asks for a new page, choose a path no page uses yet (lowercase words joined by hyphens, like /careers) and build it as a new-page request is built: corpus entries and claims first when the site has a corpus, then the page in the site's own code, reusing its components and layout; say the page's path in your reply. Outboard adds the release's preview link to your reply, so don't write one.",
     "",
@@ -640,7 +646,7 @@ async function work(deps: AgentDeps, agent: AgentConfig, target: WorkTarget): Pr
   const system: Anthropic.TextBlockParam[] = [{ type: "text", text: systemPrompt(agent, settings.config.site.name, skillSet ? skillsPrompt(skillSet, skillsFor(skillSet.skills, agent.skills)) : ""), cache_control: { type: "ephemeral" } }];
 
   const writable = (path: string) => {
-    if (ownPath(svc.root, path)) throw new ToolFailure(`${path} is Outboard’s own file; reply in the thread instead.`);
+    if (keptPath(svc.root, path)) throw new ToolFailure(`${path} is Outboard’s own file; reply in the thread instead.`);
     if (SKIP_DIR.test(path) || SECRET_FILE.test(path)) throw new ToolFailure(`${path} isn’t a file to change.`);
     // The site's instructions and skills are an admin's, changed in Settings › Skills.
     if (isSkillPath(path)) throw new ToolFailure(`${path} is one of the site's skills, which an admin changes in Settings › Skills. Follow it; if it needs changing, say so in your reply.`);
@@ -844,7 +850,7 @@ async function work(deps: AgentDeps, agent: AgentConfig, target: WorkTarget): Pr
       case "list_files": {
         const dir = typeof input.dir === "string" ? input.dir.trim().replace(/^\.?\/+|\/+$/g, "") : "";
         if (dir.split("/").includes("..")) throw new ToolFailure("`dir` must be inside the repository.");
-        const files = (await svc.store.tree(branch, dir)).filter((f) => !SKIP_DIR.test(f) && !ownPath(svc.root, f));
+        const files = (await svc.store.tree(branch, dir)).filter((f) => !SKIP_DIR.test(f) && !keptPath(svc.root, f));
         if (files.length === 0) return `Nothing under ${dir || "the repository"}.`;
         return files.length > 400 ? `${files.slice(0, 400).join("\n")}\n… and ${files.length - 400} more: narrow the directory.` : files.join("\n");
       }
@@ -881,7 +887,7 @@ async function work(deps: AgentDeps, agent: AgentConfig, target: WorkTarget): Pr
         const needle = typeof input.text === "string" ? input.text.toLowerCase() : "";
         if (needle.trim().length < 2) throw new ToolFailure("Search for at least two characters.");
         const dir = typeof input.dir === "string" ? input.dir.trim().replace(/^\.?\/+|\/+$/g, "") : "";
-        const files = (await svc.store.tree(branch, dir)).filter((f) => TEXT_FILE.test(f) && !SKIP_DIR.test(f) && !ownPath(svc.root, f)).slice(0, 3000);
+        const files = (await svc.store.tree(branch, dir)).filter((f) => TEXT_FILE.test(f) && !SKIP_DIR.test(f) && !keptPath(svc.root, f)).slice(0, 3000);
         const hits: string[] = [];
         // Read in batches, several asked at once: one file at a time
         // over GitHub made a first search of the repository take 20 seconds.
