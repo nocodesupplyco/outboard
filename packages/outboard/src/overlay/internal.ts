@@ -24,6 +24,7 @@ import { arrangeContent as overlay_index_cache__arrangeContent, useIndex as over
 import { activeInside as overlay_layers__activeInside, isCompact as overlay_layers__isCompact, useCoarse as overlay_layers__useCoarse, useEscape as overlay_layers__useEscape, useScrollEdges as overlay_layers__useScrollEdges, useViewport as overlay_layers__useViewport } from "./layers.js";
 import { EntryEditor as overlay_lazy__EntryEditor } from "./lazy.js";
 import { normalizePath as overlay_list__normalizePath, openByPage as overlay_list__openByPage } from "./list.js";
+import { MINIMIZE_KEY as overlay_minimize__MINIMIZE_KEY, setMinimized as overlay_minimize__setMinimized } from "./minimize.js";
 import { getBottomInset as overlay_page__getBottomInset, page as overlay_page__page, pagePath as overlay_page__pagePath, revealElement as overlay_page__revealElement, samePage as overlay_page__samePage } from "./page.js";
 import { openPalette as overlay_palette__openPalette } from "./palette.js";
 import { panelById as overlay_panel_registry__panelById, registerPanel as overlay_panel_registry__registerPanel, usePill as overlay_panel_registry__usePill, useTabLabel as overlay_panel_registry__useTabLabel } from "./panel-registry.js";
@@ -65,6 +66,7 @@ export const modules: Record<string, Record<string, unknown>> = {
   "overlay/layers": { activeInside: overlay_layers__activeInside, isCompact: overlay_layers__isCompact, useCoarse: overlay_layers__useCoarse, useEscape: overlay_layers__useEscape, useScrollEdges: overlay_layers__useScrollEdges, useViewport: overlay_layers__useViewport },
   "overlay/lazy": { EntryEditor: overlay_lazy__EntryEditor },
   "overlay/list": { normalizePath: overlay_list__normalizePath, openByPage: overlay_list__openByPage },
+  "overlay/minimize": { MINIMIZE_KEY: overlay_minimize__MINIMIZE_KEY, setMinimized: overlay_minimize__setMinimized },
   "overlay/page": { getBottomInset: overlay_page__getBottomInset, page: overlay_page__page, pagePath: overlay_page__pagePath, revealElement: overlay_page__revealElement, samePage: overlay_page__samePage },
   "overlay/palette": { openPalette: overlay_palette__openPalette },
   "overlay/panel-registry": { panelById: overlay_panel_registry__panelById, registerPanel: overlay_panel_registry__registerPanel, usePill: overlay_panel_registry__usePill, useTabLabel: overlay_panel_registry__useTabLabel },

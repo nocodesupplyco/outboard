@@ -43,3 +43,7 @@
 .app.is-compact .dock--capsule { padding: 5px; gap: 4px; box-shadow: var(--hud-shadow); }
 .app.is-compact .dock--capsule .pill { gap: 4px; }
 .app.is-compact .sb--sheet-islands .pill__mode { padding-left: calc(var(--uf) * 2); }
+/* Minimized: the release's island alone, dark, on the bottom edge. */
+.mintab { color: var(--ink); }
+.mintab__bg { background: var(--paper); border-color: transparent; border-radius: 12px 12px 0 0; }
+.mintab:hover > .mintab__bg { background: color-mix(in oklab, var(--ink) 10%, var(--paper)); }
