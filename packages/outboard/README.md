@@ -220,6 +220,15 @@ Without it a keyword tagger tags comments, and agents wait for a session
 connected over MCP. Agents connected over MCP need neither the package nor
 the key.
 
+For someone who manages Outboard, a built-in agent also changes Outboard's
+own settings when asked: it sets up or changes agents, tasks, skills,
+prompts and the theme, with the same checks Settings makes ("@claude set
+up a task that checks every page for broken links each Monday").
+Settings › Ask an agent opens the chat with the agent named and an
+"Outboard settings" chip on the message. People,
+roles and `outboard/mods/` stay out of its reach, and a task's own run
+never changes settings.
+
 Agents are listed in `outboard.json`:
 
 ```json

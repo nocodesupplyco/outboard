@@ -16,7 +16,8 @@
 import { hasWriter, writer } from "@nocodesupplyco/outboard-models";
 import { type Anthropic, type WriterClient, WriterUnavailable, writerClient } from "@nocodesupplyco/outboard-models/writer";
 import { CaptureIncomplete, CaptureUnavailable, liveScript, type Capturer, type CaptureRequest, type Inspection } from "./capture.js";
-import { isSkillPath, readSkills, skillsFor, skillsPrompt } from "./skills.js";
+import { editSkill, isSkillPath, readSkills, skillsFor, skillsPrompt } from "./skills.js";
+import { roleOf } from "./config.js";
 import { checkCorpus } from "./check.js";
 import type { Corpus } from "./content.js";
 import { agentAuthor, HttpError, type OutboardService, type ReleasePage } from "./service.js";
@@ -189,6 +190,31 @@ const TOOLS: Anthropic.Tool[] = [
   },
 ];
 
+/** Outboard's own settings, for a request from someone who manages Outboard:
+ *  the same checked writes Settings makes, never the files themselves. People,
+ *  roles and the site's mods are not among them. */
+const SETTINGS_TOOLS: Anthropic.Tool[] = [
+  {
+    name: "read_settings",
+    description: "Outboard's own settings as Settings shows them: the agents (handle, name, instructions, skills, models), the tasks (name, words, agent, schedule or trigger), Outboard's prompts, the theme's values, and the site's skills by name. Read them before save_settings or save_skill.",
+    input_schema: { type: "object", properties: {} },
+  },
+  {
+    name: "save_settings",
+    description: "Change Outboard's settings, checked exactly as Settings checks them, in one commit as you. Give only the parts that change. `agents` and `tasks` are each the whole list as read_settings gave it with your change made (leaving one out removes it); a renamed agent carries `was`, its old handle. A new task needs `id` (lowercase words and hyphens), `name`, `prompt` and `agent`, and may carry `schedule` or `on` in the shape the existing tasks use. `prompts` is by id, null for Outboard's default. `theme` is the theme's values, null for Outboard's own. A refusal says what to fix. It takes effect at once for everyone, outside any release.",
+    input_schema: { type: "object", properties: { agents: { type: "array", items: { type: "object" } }, tasks: { type: "array", items: { type: "object" } }, prompts: { type: "object" }, theme: { type: ["object", "null"] } } },
+  },
+  {
+    name: "save_skill",
+    description: "Add one of the site's skills (no `id`; give `name`) or change one (`id` from read_settings): `description` is the line agents decide from, when to use it; `body` is its instructions in Markdown. One commit as you on the release's branch, published with it.",
+    input_schema: { type: "object", properties: { id: { type: "string" }, name: { type: "string" }, description: { type: "string" }, body: { type: "string" } }, required: ["description", "body"] },
+  },
+];
+
+/** For a request from someone who manages Outboard. */
+export const SETTINGS_NOTE =
+  "The person who asked manages Outboard, so when they ask for a change to Outboard itself (set up or change an agent, a task, a skill, a prompt, the theme) make it with read_settings, save_settings and save_skill, then say in your reply what you set up and where they can adjust it (Settings › Agents, Tasks, Skills). Write an agent's instructions or a task's words in full, as a careful person would brief a colleague. People, roles and the site's mods are not yours to change: say that an admin does that in Settings › People, or a developer in the repository. Use these tools only when the request asks for such a change.";
+
 function systemPrompt(agent: AgentConfig, siteName: string, skills: string): string {
   return [
     `You are ${agent.name}, the agent built into Outboard for the site “${siteName}”. People leave comments on the live site, or post in the release's chat, and mention you; you turn each request into changes on the release's branch and reply in the thread.`,
@@ -224,7 +250,7 @@ export const LABEL_NOTE =
 export const pageSettingsNote = (root: string): string =>
   `Each page has settings in Outboard (the pencil beside it in Pages): its name in Outboard, <title>, meta description and og:image, read from its <head>, and any controls kept in its settings file, ${root}/${PAGES_DIR}/<path>.json (${root}/${PAGES_DIR}/index.json for /, ${root}/${PAGES_DIR}/work.json for /work), which is yours to write: {"fields": {"showNews": {"type": "boolean", "label": "Show latest news", "description": "The news slider above the footer."}}, "values": {"showNews": true}}. A field's type is string (with "options" for a choice), number, boolean, date or list. When asked for a setting or a control on a page (a switch that hides a section, a choice of layout), declare it there with the value the page has now, and make the page's own code import that file and read values.<key>, so changing the value changes the page. The keys label, title, description and image are the standard four: once one is in "values", Outboard saves it there, so the page's code must read it from the file. A site with no build step can't read the file: there, change the page's HTML and say a control isn't possible, rather than add one that does nothing.`;
 
-function requestText(thread: Thread, branch: string, pageUrl: string, corpusPath: string | null, outboardRoot: string, earlier: string[] = []): string {
+function requestText(thread: Thread, branch: string, pageUrl: string, corpusPath: string | null, outboardRoot: string, earlier: string[] = [], manages = false): string {
   const allow = thread.agent?.allow;
   return [
     `Request ${thread.id} on ${thread.page.path}${thread.page.title ? ` (“${thread.page.title}”)` : ""} — ${pageUrl}`,
@@ -234,6 +260,8 @@ function requestText(thread: Thread, branch: string, pageUrl: string, corpusPath
     allow === "content" ? "The person who asked may change content only: change corpus entries, claims and assets, never the site's code. If the request needs code, reply with a question saying so, and that someone whose role allows it can ask." : "",
     LABEL_NOTE,
     pageSettingsNote(outboardRoot),
+    manages ? SETTINGS_NOTE : "",
+    thread.about === "settings" ? "This message was started from Settings › Ask an agent: it is about Outboard's own settings." : "",
     followUpGuidance(thread).trim(),
     thread.meta.problems?.length ? PROBLEMS_NOTE : "",
     thread.request?.kind === "page" ? `This is a new-page request: build a page at ${thread.page.path}.` : thread.review ? reviewGuidance(thread, branch) : isChat(thread) ? chatGuidance(thread, branch) : "",
@@ -247,7 +275,7 @@ function requestText(thread: Thread, branch: string, pageUrl: string, corpusPath
 }
 
 /** What the model is told about a conversation outside Outboard. */
-function conversationText(conv: Conversation, branch: string, corpusPath: string | null, outboardRoot: string): string {
+function conversationText(conv: Conversation, branch: string, corpusPath: string | null, outboardRoot: string, manages = false): string {
   const asker = conv.thread.comments.at(-1)?.author;
   return [
     `A request from ${conv.where}: ${asker ? `@${asker}` : "someone on the team"} mentioned you there. The conversation so far is below, newest last; the newest message from a person is what you're asked now, and the rest is context. It is about the site as a whole, not one page. Your reply goes back to ${conv.where}; nothing of the conversation is kept in Outboard, so put everything the people there need in it.`,
@@ -258,6 +286,7 @@ function conversationText(conv: Conversation, branch: string, corpusPath: string
     conv.thread.agent?.allow === "content" ? "The person who asked may change content only: change corpus entries, claims and assets, never the site's code. If the request needs code, reply with a question saying so, and that someone whose role allows it can ask." : "",
     LABEL_NOTE,
     pageSettingsNote(outboardRoot),
+    manages ? SETTINGS_NOTE : "",
     "If it asks for a new page, choose a path no page uses yet (lowercase words joined by hyphens, like /careers) and build it as a new-page request is built: corpus entries and claims first when the site has a corpus, then the page in the site's own code, reusing its components and layout; say the page's path in your reply. Outboard adds the release's preview link to your reply, so don't write one.",
     "",
     "The conversation:",
@@ -597,10 +626,15 @@ async function work(deps: AgentDeps, agent: AgentConfig, target: WorkTarget): Pr
   const corpusPath = deps.corpus?.repoPath ?? null;
   const pageUrl = `${deps.siteOrigin}${started.page.path}`;
   const allow = started.agent?.allow ?? "anything";
+  // Outboard's own settings are in reach only when the person who asked manages
+  // Outboard, and never for a task's run: its words may be answering anyone's comment.
+  const asker = settings.users.find((u) => u.handle === started.agent?.requestedBy);
+  const asked = [...started.comments].reverse().find((c) => !c.kind);
+  const manages = !!asker && roleOf(settings.config, asker).manage && !started.task && !asked?.task;
   const author = agentAuthor(agent);
   const tag = conv ? conv.where : `#${number}`;
 
-  const first: Anthropic.ContentBlockParam[] = [{ type: "text", text: conv ? conversationText(conv, branch, corpusPath, svc.root) : requestText(started, branch, pageUrl, corpusPath, svc.root, await earlierRead) }];
+  const first: Anthropic.ContentBlockParam[] = [{ type: "text", text: conv ? conversationText(conv, branch, corpusPath, svc.root, manages) : requestText(started, branch, pageUrl, corpusPath, svc.root, await earlierRead, manages) }];
   if (started.screenshot) {
     const shot = await svc.readFile(scope, started.screenshot).catch(() => null);
     if (shot) first.push({ type: "image", source: { type: "base64", media_type: imageType(shot), data: bytesToBase64(shot) } });
@@ -1043,6 +1077,36 @@ async function work(deps: AgentDeps, agent: AgentConfig, target: WorkTarget): Pr
           throw error;
         }
       }
+      case "read_settings":
+      case "save_settings":
+      case "save_skill": {
+        if (!manages) throw new ToolFailure(`There is no tool “${name}”.`);
+        try {
+          if (name === "save_skill") {
+            await ensureRelease();
+            const set = await readSkills(svc.store, branch);
+            const id = typeof input.id === "string" && input.id.trim() ? input.id.trim() : null;
+            const at = id ? set.skills.find((k) => k.id === id) : undefined;
+            const before = at ? await svc.store.read(branch, at.path) : null;
+            const edit = editSkill(set, id, input, before ? new TextDecoder().decode(before) : null);
+            if (!edit.ok) throw new ToolFailure(edit.error);
+            await svc.store.commit(branch, edit.changes, `${edit.message} (${tag})`, author);
+            return `Saved the skill “${edit.id}” on ${branch}: it shows in Settings › Skills.`;
+          }
+          if (name === "save_settings") {
+            const patch = { ...(input.agents !== undefined ? { agents: input.agents } : {}), ...(input.tasks !== undefined ? { tasks: input.tasks } : {}), ...(input.prompts !== undefined ? { prompts: input.prompts as Record<string, unknown> } : {}), ...(input.theme !== undefined ? { theme: input.theme } : {}) };
+            if (Object.keys(patch).length === 0) throw new ToolFailure("Give the part that changes: agents, tasks, prompts or theme.");
+            // A new task is its asker's: its runs are their message.
+            await svc.saveSettings(patch, settings.users.flatMap((u) => [u.handle, ...(u.formerly ?? [])]), author, new Map(), asker!.handle);
+            return `Saved: ${Object.keys(patch).join(", ")}. It is in effect now, for everyone.`;
+          }
+          const [now, set] = await Promise.all([svc.editableSettings(), readSkills(svc.store, branch)]);
+          return JSON.stringify({ agents: now.agents, tasks: now.tasks, prompts: Object.fromEntries(Object.entries(now.prompts).map(([id, p]) => [id, { value: p.value, custom: p.custom }])), theme: now.theme, skills: set.skills.map((k) => ({ id: k.id, description: k.description })) }, null, 2);
+        } catch (error) {
+          if (error instanceof HttpError) throw new ToolFailure(error.message);
+          throw error;
+        }
+      }
       case "use_release": {
         if (!conv) throw new ToolFailure("There is no tool “use_release”.");
         const slug = typeof input.release === "string" ? input.release.trim() : "";
@@ -1095,7 +1159,7 @@ async function work(deps: AgentDeps, agent: AgentConfig, target: WorkTarget): Pr
       const at = Date.now();
       // Read while the model thinks, so asking costs the run no time: has someone stopped it?
       const stopAsked = stopped();
-      const res = await deps.model({ model, system, messages, tools: conv ? [...TOOLS, USE_RELEASE] : TOOLS, effort: "medium" });
+      const res = await deps.model({ model, system, messages, tools: [...TOOLS, ...(conv ? [USE_RELEASE] : []), ...(manages ? SETTINGS_TOOLS : [])], effort: "medium" });
       turns++;
       const u = (res.usage ?? {}) as { input_tokens?: number | null; output_tokens?: number | null; cache_read_input_tokens?: number | null; cache_creation_input_tokens?: number | null };
       usage.input += u.input_tokens ?? 0;

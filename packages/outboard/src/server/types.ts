@@ -435,6 +435,11 @@ export interface Thread {
    *  finding, a proposal. It reads in the inbox by its `type`; its
    *  comments are the conversation about it, like any thread's. */
   review?: ReviewItem;
+  /** What the message is about, when it was started from somewhere that
+   *  says so: `settings`, from Settings › Ask an agent, is about Outboard's
+   *  own settings. It grants nothing: what an agent may change is the
+   *  asker's role's say. */
+  about?: "settings";
   /** A task's run: which task's words its first comment carries. */
   task?: { id: string; name: string; slot?: string; event?: string; draft?: { slug: string; name: string } };
   /** Only in the answer to the comment that asked, never saved:

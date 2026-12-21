@@ -159,8 +159,12 @@ export function ListView({ layout }: { layout: Layout }) {
   const send = (text: string, files: PendingFile[], picked: PageRef | null) => {
     const drafted = store.get().chatDraft !== null;
     if (drafted) store.set({ chatDraft: null });
+    // What the box said the message is about goes with it, and comes back with the words if it can't be saved.
+    const about = store.get().chatAbout;
+    if (about) store.set({ chatAbout: null });
     const before = store.get().selected;
-    const saved = postMessage(text, files, picked);
+    const saved = postMessage(text, files, picked, about);
+    if (about) saved.catch(() => store.set((s) => (s.chatAbout ? {} : { chatAbout: about })));
     const sent = store.get().selected;
     if (drafted && sent && sent !== before) openThread(sent);
     else requestAnimationFrame(toEnd);
